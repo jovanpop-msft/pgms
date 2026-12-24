@@ -21,6 +21,14 @@ any decision taken; what could not be decided is under § Needs the author.
    parameters, though a database stores defaults for them and `db info` lists
    them: one could be neither set nor reset. `pg_settings` leaves the two out.
    Checked on pg15 and pg18.
+4. **A negative number was taken for an option on the command line** (pgms):
+   `server config set log_min_duration_statement -1` was "unknown option -1",
+   though the command's help said only a value starting with `--` needs a `--`
+   first. *Decision:* a token that is a number is a value everywhere, as no
+   option's short name is a digit. The restart warning of a parameter whose
+   running value is empty reads "runs empty until" now. Found by driving
+   `server config set`, `reset`, `get` and `list` on scratch pg15 and pg18
+   clusters.
 
 ## Needs the author
 
