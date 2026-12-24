@@ -97,16 +97,34 @@ var droppedBySchemaOwner = map[NodeType]bool{
 	NodeDomain: true, NodeStatistic: true,
 }
 
-// readSchemaOwners fills in SchemaOwner on the nodes of database dbName whose
-// Delete turns on it: those in a schema whose owner's privileges the connected
-// role does not hold. One read, and none for a superuser or a role listing its
-// own objects. A read that fails leaves it unknown, and Delete offered.
-func (l loaderCtx) readSchemaOwners(dbName string, nodes []*explorerNode) {
+// namedInSchema reports whether t's statements name an object in a schema, and so
+// need USAGE on it: the object itself, or the relation a part is on. An
+// extension's schema is not one: ALTER and DROP EXTENSION name the extension alone.
+func namedInSchema(t NodeType) bool {
+	switch t {
+	case NodeColumn, NodeConstraint, NodeTrigger, NodePolicy, NodeRule:
+		return true
+	}
+	return droppedBySchemaOwner[t]
+}
+
+// readSchemas fills in SchemaOwner and SchemaGrants on the nodes of database
+// dbName whose menus turn on them: Delete, on an object whose owner's
+// privileges the connected role does not hold; Delete, Rename, Move and
+// Maintenance on any, unless the role may use every schema. Not on another
+// owner's relation's part, which ownership alone withholds. One read, and none
+// for a superuser. A read that fails leaves both unknown, and the actions offered.
+func (l loaderCtx) readSchemas(dbName string, nodes []*explorerNode) {
 	f := gate.FactsOf(l.sc)
+	everySchema := gate.RightsAllow(f, gate.Target{SchemaGrants: []pgmo.PrivilegeGrant{}}, gate.SchemaUsageRights()...)
 	var asked []*explorerNode
 	for _, n := range nodes {
-		if d := &n.data; droppedBySchemaOwner[d.Type] && !d.System &&
-			!gate.RightsAllow(f, gate.Target{Owner: d.Owner}, gate.Ownership) {
+		d := &n.data
+		if d.System || !namedInSchema(d.Type) {
+			continue
+		}
+		held := gate.RightsAllow(f, gate.Target{Owner: d.Owner}, gate.Ownership)
+		if held && !everySchema || !held && droppedBySchemaOwner[d.Type] {
 			asked = append(asked, n)
 		}
 	}
@@ -117,28 +135,42 @@ func (l loaderCtx) readSchemaOwners(dbName string, nodes []*explorerNode) {
 	if err != nil {
 		return
 	}
-	owners := make(map[string]string, len(schemas))
+	byName := make(map[string]*pgmo.Schema, len(schemas))
 	for _, s := range schemas {
-		owners[s.Name] = s.Owner
+		byName[s.Name] = s
 	}
 	for _, n := range asked {
-		n.data.SchemaOwner = owners[n.data.Schema]
+		if s := byName[n.data.Schema]; s != nil {
+			n.data.SchemaOwner, n.data.SchemaGrants = s.Owner, schemaGrants(s)
+		}
 	}
+}
+
+// schemaGrants is s's ACL as gate.Target.SchemaGrants takes it: never nil,
+// which there is an ACL not read.
+func schemaGrants(s *pgmo.Schema) []pgmo.PrivilegeGrant {
+	if s.Privileges == nil {
+		return []pgmo.PrivilegeGrant{}
+	}
+	return s.Privileges
 }
 
 // objectGate is the gate's question for act on n: the target and the right
 // groups, every group passing (gate.AllowsAll), each any-of. Checked live on
 // pg15 and pg18 (docs/db-rules.md § Permission gating).
 func objectGate(n nodeData, act objectAction) (gate.Target, [][]gate.Right) {
-	t := gate.Target{Owner: n.Owner, RelationOwner: n.RelationOwner, SchemaOwner: n.SchemaOwner, Database: n.DBName}
+	t := gate.Target{Owner: n.Owner, RelationOwner: n.RelationOwner, SchemaOwner: n.SchemaOwner,
+		SchemaGrants: n.SchemaGrants, Database: n.DBName}
 	switch {
 	case n.Type == NodeLoginRole || n.Type == NodeGroupRole:
 		t = gate.Target{Role: n.Name, RoleSuperuser: n.Superuser, RoleReplication: n.Replication}
 		return t, [][]gate.Right{gate.RoleDropRights()}
 	case n.Type == NodeStatistic && act == actionDelete:
-		return t, [][]gate.Right{gate.StatisticsDropRights()}
+		return t, [][]gate.Right{gate.StatisticsDropRights(), gate.SchemaUsageRights()}
 	case droppedBySchemaOwner[n.Type] && act == actionDelete:
-		return t, [][]gate.Right{gate.InSchemaDropRights()}
+		return t, [][]gate.Right{gate.InSchemaDropRights(), gate.SchemaUsageRights()}
+	case namedInSchema(n.Type):
+		return t, [][]gate.Right{gate.DropRights(), gate.SchemaUsageRights()}
 	case n.Type == NodeUserMapping:
 		t.Role, t.Grants = n.Name, n.Grants
 		return t, gate.UserMappingDropRights()
@@ -160,17 +192,7 @@ func gatedObjectItem(item controls.MenuItem, sc *db.ServerConn, n nodeData, act 
 		return item
 	}
 	t, groups := objectGate(n, act)
-	// Gated on the first group that refuses (its note the item's), or the first
-	// when none does: the menu is rebuilt on each open, from the cached probe,
-	// so which group refuses is settled here.
-	f, group := gate.FactsOf(sc), groups[0]
-	for _, g := range groups {
-		if !gate.RightsAllow(f, t, g...) {
-			group = g
-			break
-		}
-	}
-	return gate.Item(item, sc, t, group...)
+	return gate.ItemAll(item, sc, t, groups...)
 }
 
 // objectOpsMenuItems is the Rename / Move to Schema / Delete group a node

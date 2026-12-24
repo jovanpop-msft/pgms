@@ -24,6 +24,7 @@ const (
 	kindRoleGrantor
 	kindRelationOwner
 	kindSchemaOwner
+	kindSchemaUsage
 	kindDatabaseCreate
 	kindPrivilege
 	kindDatabaseOwner
@@ -122,6 +123,11 @@ var (
 	// Target.Grants (PrivilegeOn): CREATE SEQUENCE and every other object
 	// created in a schema need it ("permission denied for schema s").
 	SchemaCreate = PrivilegeOn(pgmo.PrivilegeCreate, "the schema")
+	// SchemaUsage is the USAGE privilege on the schema whose ACL is
+	// Target.SchemaGrants: a statement naming an object in a schema needs it
+	// besides its right on the object ("permission denied for schema s"), the
+	// object's and the schema's owner included. Unknown (nil) is held.
+	SchemaUsage = Right{kind: kindSchemaUsage}
 	// DatabaseOwnership is holding the privileges of Target.DatabaseOwner:
 	// VACUUM and ANALYZE of any relation in the database but a shared
 	// catalog. Unknown (no owner read) is held.
@@ -179,6 +185,9 @@ type Target struct {
 	// Grants are the object's ACL as read (GrantOption). A NULL ACL is the
 	// owner's alone, which Ownership already answers for.
 	Grants []pgmo.PrivilegeGrant
+	// SchemaGrants are the ACL of the schema the object is in (SchemaUsage):
+	// nil where none was read, empty but not nil for one granting nothing.
+	SchemaGrants []pgmo.PrivilegeGrant
 
 	// Role is the role the action is aimed at (Self, RoleManage, RoleAlter,
 	// RoleGrantor), RoleSuperuser and RoleReplication its attributes.

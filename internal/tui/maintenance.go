@@ -31,7 +31,7 @@ type maintenanceVerb struct {
 // The verbs, by what they act on. A relation's VACUUM and ANALYZE are also
 // the database owner's (VacuumRights); REINDEX, CLUSTER and REFRESH its
 // owner's alone (MaintainRights); a database's its owner's
-// (DatabaseMaintainRights).
+// (DatabaseMaintainRights). All but a database's need USAGE on the schema too.
 var (
 	vacuumVerbs = []maintenanceVerb{
 		{label: "Vacuum...", op: maintenance.Op{Command: maintenance.Vacuum}},
@@ -94,25 +94,27 @@ func maintenanceVerbsFor(n nodeData) [][]maintenanceVerb {
 	return nil
 }
 
-// maintenanceRights is the right set op needs on n's kind of target.
-func maintenanceRights(sc *db.ServerConn, t maintenance.Target, op maintenance.Op) []gate.Right {
+// maintenanceRights is the right groups op needs on t's kind of target, each
+// any-of (gate.AllowsAll): the right to maintain it, and USAGE on the schema of
+// what the statement names, which the relation's own owner needs too.
+func maintenanceRights(sc *db.ServerConn, t maintenance.Target, op maintenance.Op) [][]gate.Right {
 	v := gate.FactsOf(sc).Version
 	switch {
 	case t.Scope == maintenance.ScopeDatabase:
-		return gate.DatabaseMaintainRights(v)
+		return [][]gate.Right{gate.DatabaseMaintainRights(v)}
 	case op.Command == maintenance.Vacuum || op.Command == maintenance.Analyze:
-		return gate.VacuumRights(v)
+		return [][]gate.Right{gate.VacuumRights(v), gate.SchemaUsageRights()}
 	}
-	return gate.MaintainRights(v)
+	return [][]gate.Right{gate.MaintainRights(v), gate.SchemaUsageRights()}
 }
 
 // maintenanceGateTarget is the gate's Target for n: its (or its relation's)
-// owner and ACL, and the owner of the database it is in, read from the
+// owner and ACL, its schema's ACL, and the owner of the database it is in, read from the
 // tree's database node above it ("" when n is not under one: unknown,
 // which the gate offers).
 func maintenanceGateTarget(node *explorerNode) gate.Target {
 	d := node.data
-	t := gate.Target{Owner: d.Owner, Grants: d.Grants, Database: d.DBName}
+	t := gate.Target{Owner: d.Owner, Grants: d.Grants, SchemaGrants: d.SchemaGrants, Database: d.DBName}
 	for p := node; p != nil; p = p.Parent {
 		if p.data.Type == NodeDatabase {
 			t.DatabaseOwner = p.data.Owner
@@ -161,7 +163,7 @@ func (a *App) maintenanceMenuItems(node *explorerNode) []controls.MenuItem {
 				item.Enabled = func() bool { return false }
 				item.Note = why
 			} else {
-				item = gate.Item(item, sc, gt, maintenanceRights(sc, target, op)...)
+				item = gate.ItemAll(item, sc, gt, maintenanceRights(sc, target, op)...)
 			}
 			sub = append(sub, item)
 		}
@@ -256,7 +258,7 @@ func maintenanceAllowed(node *explorerNode, op maintenance.Op) bool {
 	if maintenanceWithheld(node.data, op) != "" || node.data.System {
 		return false
 	}
-	return gate.RightsAllow(gate.FactsOf(sc), maintenanceGateTarget(node), maintenanceRights(sc, op.Target, op)...)
+	return gate.AllowsAll(gate.FactsOf(sc), maintenanceGateTarget(node), maintenanceRights(sc, op.Target, op)...)
 }
 
 // confirmMaintenance asks before op runs on node's object; Script shows

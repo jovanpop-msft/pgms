@@ -38,12 +38,18 @@ func RightsAllow(f Facts, t Target, rights ...Right) bool {
 // refused with either half missing — from 16, ALTER ROLE … CREATEDB needs
 // RoleAlter on the role and CREATEDB of one's own.
 func AllowsAll(f Facts, t Target, groups ...[]Right) bool {
+	return Refusing(f, t, groups...) == nil
+}
+
+// Refusing is the first of groups that withholds the action (AllowsAll), nil
+// when none does: the one to word the note or the banner from.
+func Refusing(f Facts, t Target, groups ...[]Right) []Right {
 	for _, g := range groups {
 		if !RightsAllow(f, t, g...) {
-			return false
+			return g
 		}
 	}
-	return true
+	return nil
 }
 
 // AllowsAny reports whether rights permit the action on at least one of
@@ -84,6 +90,8 @@ func (f Facts) permits(r Right, t Target) bool {
 		return holds(c, t.RelationOwner)
 	case kindSchemaOwner:
 		return holds(c, t.SchemaOwner)
+	case kindSchemaUsage:
+		return t.SchemaGrants == nil || granted(c, t.SchemaGrants, pgmo.PrivilegeUsage)
 	case kindDatabaseOwner:
 		return holds(c, t.DatabaseOwner)
 	case kindPredefined:
@@ -104,11 +112,7 @@ func (f Facts) permits(r Right, t Target) bool {
 		p, known := f.Database(t.Database)
 		return p.Create || !known
 	case kindPrivilege:
-		for _, g := range t.Grants {
-			if g.Privilege == r.priv && (g.IsPublic() || holds(c, g.Grantee)) {
-				return true
-			}
-		}
+		return granted(c, t.Grants, r.priv)
 	case kindGrantOption:
 		for _, g := range t.Grants {
 			// PUBLIC cannot hold a grant option.
@@ -162,6 +166,17 @@ func (f Facts) superuserOnly(t Target) bool {
 	}
 	super, _ := f.Caps.IsSuperuserRole(t.Role)
 	return super
+}
+
+// granted reports whether grants give p to PUBLIC or to a role whose
+// privileges c holds.
+func granted(c *pgmo.Capabilities, grants []pgmo.PrivilegeGrant, p pgmo.Privilege) bool {
+	for _, g := range grants {
+		if g.Privilege == p && (g.IsPublic() || holds(c, g.Grantee)) {
+			return true
+		}
+	}
+	return false
 }
 
 // holds reports whether c holds role's privileges, unknown (a role created

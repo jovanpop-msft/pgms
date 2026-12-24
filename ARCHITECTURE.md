@@ -259,7 +259,7 @@ pgms/
 │       ├── log_viewer_load.go # its read (ServerLog, LogFiles, each file's last 16 MB through LogParser), Follow's step (new bytes, truncation, rotation; held during a gesture or popup), Rotate (pg_rotate_logfile)
 │       ├── log_viewer_rows.go # its grid columns (optional ones by what the entries carry), the filter, the summary line, the sort
 │       ├── log_viewer_toolbar.go # its toolbar cells, Rotate's gate (ServerLog.CanRotate), the selectors' labels
-│       ├── maintenance.go   # Object Explorer's Maintenance cascade (database, table, materialized view, index): verbs, gate (owner, database owner, MAINTAIN/pg_maintain on 17+), confirmation with Script, the run behind the progress dialog, server notices shown after (NoticesDialog)
+│       ├── maintenance.go   # Object Explorer's Maintenance cascade (database, table, materialized view, index): verbs, gate (owner, database owner, MAINTAIN/pg_maintain on 17+, USAGE on the schema), confirmation with Script, the run behind the progress dialog, server notices shown after (NoticesDialog)
 │       ├── menu.go          # the menu bar (buildMenus, newMenuBar; Global items own their shortcut, reportDisabledShortcut), Edit's Undo/Redo, About pgMS
 │       ├── new_cron_job_dialog.go # New Job (pg_cron): name, schedule, command, database, user, active — one cron.schedule or cron.schedule_in_database
 │       ├── new_database_dialog.go # New Database: General (name, owner, template, tablespace, strategy, encoding and locale), Options (connections, Is template) — one CREATE DATABASE — Privileges, Comment

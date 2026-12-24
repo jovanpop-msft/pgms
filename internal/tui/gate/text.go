@@ -38,6 +38,8 @@ func (f Facts) phrase(r Right, t Target) string {
 			return "ownership of its schema"
 		}
 		return "the privileges of its schema's owner (" + t.SchemaOwner + ")"
+	case kindSchemaUsage:
+		return "USAGE on the schema"
 	case kindDatabaseCreate:
 		return "CREATE on the database"
 	case kindDatabaseOwner:

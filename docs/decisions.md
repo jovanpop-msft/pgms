@@ -1098,6 +1098,7 @@ protocol.
   relation or pg_maintain as well. MAINTAIN is read from the relation's ACL,
   which tables, materialized views and their parts now carry
   (`nodeData.Grants`); the database's owner from the tree's database node.
+  All but a database's also need USAGE on the schema (`nodeData.SchemaGrants`).
 
 ## Activity collection: gossms's collector, PostgreSQL's counters, waits as a gauge
 

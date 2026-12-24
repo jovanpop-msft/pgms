@@ -73,6 +73,15 @@ PostgreSQL's rules:
     RENAME TO** are RoleManage (15: CREATEROLE; 16+: and ADMIN OPTION; a
     superuser role a superuser's); the connected role itself is refused both
     ("current user cannot be renamed") whatever it holds.
+  - **Naming an object needs USAGE on its schema**, its owner's and the
+    schema's owner's included ("permission denied for schema"):
+    `gate.SchemaUsageRights`, a group of its own beside the right on the
+    object. `pg_read_all_data` and `pg_write_all_data` stand in for it,
+    `pg_maintain` does not. A part names its relation, so needs it too
+    (`namedInSchema`); an extension and a database-wide command name nothing in
+    a schema. The Maintenance cascade, Delete, Rename and Move to Schema were
+    offered without it until 2026-12-24 (`TestLiveMaintenanceGate`,
+    `TestLiveObjectOpsGate`).
   - **CREATE** (P8.7b, `gate.*CreateRights`): CREATE SCHEMA and a trusted
     extension need CREATE on the database; any other extension, and CREATE
     TABLESPACE, a superuser; CREATE DATABASE CREATEDB; CREATE ROLE

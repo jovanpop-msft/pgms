@@ -230,7 +230,7 @@ type nodeData struct {
 	// relation's part's is its relation's owner — "" where none was read.
 	// RelationOwner is a statistics object's table's owner, which may drop
 	// it as well, and SchemaOwner its schema's, likewise, read only where the
-	// answer turns on it (readSchemaOwners). Superuser and Replication are a role node's attributes.
+	// answer turns on it (readSchemas). Superuser and Replication are a role node's attributes.
 	// What the gate (gate.Target) asks of the menus' writes.
 	Owner, RelationOwner   string
 	SchemaOwner            string
@@ -241,6 +241,10 @@ type nodeData struct {
 	// and later). On a foreign server, and its user mappings, the server's ACL.
 	// nil where none was read.
 	Grants []pgmo.PrivilegeGrant
+	// SchemaGrants is the ACL of the schema an object, or a part's relation, is
+	// in, whose USAGE every statement naming it needs: nil where it was not
+	// read (readSchemas), empty but not nil for one granting nothing.
+	SchemaGrants []pgmo.PrivilegeGrant
 
 	// NoCluster is why CLUSTER refuses an index (clusterRefusal), "" when it
 	// takes it.

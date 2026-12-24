@@ -291,7 +291,12 @@ func pageIndexFragmentation(d *PropDialog, r indexRelation, name string) propPag
 			if err != nil {
 				return nil, nil, err
 			}
-			rows = append(rows, indexActionRows(d, r, i, gate.Target{Owner: parent.owner, Grants: parent.grants, Database: r.dbName, DatabaseOwner: database.Owner})...)
+			schema, err := database.SchemaByName(ctx, r.schema)
+			if err != nil {
+				return nil, nil, err
+			}
+			rows = append(rows, indexActionRows(d, r, i, gate.Target{Owner: parent.owner, Grants: parent.grants,
+				SchemaGrants: schemaGrants(schema), Database: r.dbName, DatabaseOwner: database.Owner})...)
 			return propsheet.NewForm(rows...), nil, nil
 		},
 	}
@@ -300,7 +305,7 @@ func pageIndexFragmentation(d *PropDialog, r indexRelation, name string) propPag
 // indexActionRows are the Fragmentation page's actions on index i, each
 // offered while the gate permits it on t (the relation's owner, its
 // database's): REINDEX the maintainer's, ANALYZE of the relation the
-// database owner's too (maintenanceRights). Each runs as the tree's
+// database owner's too, both with USAGE on the schema (maintenanceRights). Each runs as the tree's
 // Maintenance cascade runs it (maintenance.Run), its progress in the status
 // row; a finished one stales the Details pane, and a REINDEX reloads the
 // relation's Indexes folder (CONCURRENTLY failing leaves an invalid
@@ -327,10 +332,9 @@ func indexActionRows(d *PropDialog, r indexRelation, i *pgmo.Index, t gate.Targe
 		if a.op.Concurrently && i.Exclusion {
 			continue // refused whoever asks: an exclusion constraint's index
 		}
-		rights := maintenanceRights(r.sc, a.op.Target, a.op)
-		if !gate.RightsAllow(facts, t, rights...) {
+		if missing := gate.Refusing(facts, t, maintenanceRights(r.sc, a.op.Target, a.op)...); missing != nil {
 			if refused == "" {
-				refused = gate.ReadOnlyReason(facts, t, rights...)
+				refused = gate.ReadOnlyReason(facts, t, missing...)
 			}
 			continue
 		}

@@ -57,6 +57,20 @@ One entry per issue, with any decision taken; what could not be decided is under
    granted MAINTAIN** (pgms, PostgreSQL 17 and later), while the tree's menu
    offered them: the page did not pass the relation's privileges to the
    permission check.
+9. **The Maintenance menu was offered on objects in a schema the role has no
+   USAGE on** (pgms, pgmo), which the server refuses ("permission denied for
+   schema"). Seen in the crawl of entry 7 as a database owner's Vacuum and
+   Analyze; it holds for every command on a table, view or index, their own
+   owner's and the schema's owner's included. Greyed with "needs USAGE on the
+   schema" now, on Index Properties' Fragmentation page too. pgmo's probe also
+   reads `pg_read_all_data` and `pg_write_all_data`, which stand in for it. A
+   live test runs every command as such roles on pg15 to pg18.
+10. **Delete, Rename and Move to Schema had the same gap** (pgms), on every kind
+   of object in a schema and on a relation's parts (columns, constraints,
+   indexes, triggers, policies, rules, statistics). Greyed the same way; a live
+   test runs each on every kind. *Decision:* a listing of objects in a schema,
+   or of parts of a relation the role owns, reads the schemas once for a role
+   that is not a superuser.
 
 ## Needs the author
 
@@ -78,7 +92,4 @@ Not checked:
 - plan text over the regression suite's EXPLAINs, and its SQL through the
   formatter and classifier on pg15;
 - the log viewer and Activity Monitor as a role that is not a superuser;
-- the permission crawls on pg16 and pg17, and anything on Windows;
-- Vacuum and Analyze offered to a database's owner on a table in a schema
-  they have no USAGE on: the server refuses them ("permission denied for
-  schema"). Seen in the crawl of entry 7, not fixed.
+- the permission crawls on pg16 and pg17, and anything on Windows.

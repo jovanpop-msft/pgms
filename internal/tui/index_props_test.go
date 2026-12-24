@@ -75,15 +75,27 @@ func TestIndexFragmentationActions(t *testing.T) {
 	database := databaseRow(pgmotest.DefaultDatabase, false, true, -1)
 	database[2] = "other"
 	f.On("FROM pg_catalog.pg_database d", rowsOf(databaseTypes, database))
+	schema := schemaRow("app")
+	f.On("FROM pg_catalog.pg_namespace n", func(q pgmotest.Query) pgmotest.Result { return rowsOf(schemaTypes, schema)(q) })
 	sc := &db.ServerConn{Server: f.Server()}
 	sc.ProbeCapabilities(t.Context())
 
 	a := newTestApp()
 	r := indexRelation{sc: sc, dbName: pgmotest.DefaultDatabase, schema: "app", rel: "t"}
-	for name, want := range map[string][]string{
-		"ex": {"Reindex", "Analyze"},
-		"h":  {"Reindex", "Reindex Concurrently", "Analyze"},
+	for _, tc := range []struct {
+		name  string
+		usage bool
+		want  []string
+	}{
+		{"ex", true, []string{"Reindex", "Analyze"}},
+		{"h", true, []string{"Reindex", "Reindex Concurrently", "Analyze"}},
+		{"h", false, nil}, // MAINTAIN without USAGE on the schema
 	} {
+		name, want := tc.name, tc.want
+		schema = schemaRow("app")
+		if tc.usage {
+			schema[6], schema[7], schema[8], schema[9] = []string{"app"}, []string{"own"}, []string{"USAGE"}, []bool{false}
+		}
 		form, _, err := pageIndexFragmentation(a.propDialog(), r, name).load(t.Context())
 		if err != nil {
 			t.Fatal(err)
@@ -98,6 +110,9 @@ func TestIndexFragmentationActions(t *testing.T) {
 		}
 		if !slices.Equal(got, want) {
 			t.Errorf("%s: actions %v, want %v", name, got, want)
+		}
+		if noted := formHasNote(form, "Requires USAGE on the schema"); noted == tc.usage {
+			t.Errorf("%s: USAGE held %v, the note asking for it shown %v", name, tc.usage, noted)
 		}
 	}
 }

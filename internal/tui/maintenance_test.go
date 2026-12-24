@@ -122,6 +122,33 @@ func TestMaintenanceGated(t *testing.T) {
 	idx := nodeData{Type: NodeIndex, Schema: "app", Name: "i", Table: "t", Relation: NodeTable, DBName: "d", Owner: "other", conn: sc18}
 	check("index of other's table on 18", underDB(sc18, "app", idx), "Cluster on This Index...", false, "needs ownership")
 
+	// Every command names its object, so needs USAGE on the schema as well, the
+	// owner too; nil is a schema not read.
+	for _, c := range []struct {
+		name   string
+		grants []pgmo.PrivilegeGrant
+		want   bool
+	}{
+		{"schema not read", nil, true},
+		{"no USAGE", []pgmo.PrivilegeGrant{}, false},
+		{"CREATE alone", []pgmo.PrivilegeGrant{{Grantee: "app", Privilege: pgmo.PrivilegeCreate}}, false},
+		{"other's USAGE", []pgmo.PrivilegeGrant{{Grantee: "other", Privilege: pgmo.PrivilegeUsage}}, false},
+		{"PUBLIC's USAGE", []pgmo.PrivilegeGrant{{Privilege: pgmo.PrivilegeUsage}}, true},
+		{"a held role's USAGE", []pgmo.PrivilegeGrant{{Grantee: "grp", Privilege: pgmo.PrivilegeUsage}}, true},
+	} {
+		inDB, own, ownIdx := other, owned, idx
+		ownIdx.Owner = "app"
+		inDB.SchemaGrants, own.SchemaGrants, ownIdx.SchemaGrants = c.grants, c.grants, c.grants
+		check(c.name+", database's owner", underDB(sc15, "app", inDB), "Vacuum...", c.want, "needs USAGE on the schema")
+		check(c.name+", database's owner", underDB(sc15, "app", inDB), "Analyze...", c.want, "needs USAGE on the schema")
+		check(c.name+", table's owner", underDB(sc15, "other", own), "Reindex...", c.want, "needs USAGE on the schema")
+		check(c.name+", index", underDB(sc18, "other", ownIdx), "Cluster on This Index...", c.want, "needs USAGE on the schema")
+		target, _ := maintenanceTarget(inDB)
+		if got := maintenanceAllowed(underDB(sc15, "app", inDB), maintenance.Op{Command: maintenance.Vacuum, Target: target}); got != c.want {
+			t.Errorf("%s: maintenanceAllowed %v, want %v", c.name, got, c.want)
+		}
+	}
+
 	idx.Owner = "app"
 	for _, c := range []struct {
 		ix   pgmo.Index

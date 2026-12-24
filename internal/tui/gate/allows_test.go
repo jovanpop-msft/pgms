@@ -42,8 +42,8 @@ const (
 // Nothing is withheld when nothing is known, nor from a superuser, nor by an
 // empty set.
 func TestRightsAllowFailsOpen(t *testing.T) {
-	every := []Right{Superuser, CreateDB, CreateRole, Replication, BypassRLS, Ownership, GrantOption, Self, RoleManage, RoleAlter, RoleGrantor, RelationOwnership, SchemaOwnership, DatabaseCreate, SchemaCreate, DatabaseOwnership, PgMaintain, Signal}
-	target := Target{Owner: "other", RelationOwner: "other", SchemaOwner: "other", DatabaseOwner: "other", Database: "db", Role: "su", RoleSuperuser: true, RoleReplication: true}
+	every := []Right{Superuser, CreateDB, CreateRole, Replication, BypassRLS, Ownership, GrantOption, Self, RoleManage, RoleAlter, RoleGrantor, RelationOwnership, SchemaOwnership, DatabaseCreate, SchemaCreate, SchemaUsage, DatabaseOwnership, PgMaintain, Signal}
+	target := Target{Owner: "other", RelationOwner: "other", SchemaOwner: "other", DatabaseOwner: "other", SchemaGrants: []pgmo.PrivilegeGrant{}, Database: "db", Role: "su", RoleSuperuser: true, RoleReplication: true}
 	for _, f := range []Facts{
 		{},
 		{Caps: &pgmo.Capabilities{}, Version: v16}, // zero: not probed
@@ -498,6 +498,16 @@ func TestMaintainRights(t *testing.T) {
 	} {
 		if got := RightsAllow(tc.f, tc.t, tc.rights...); got != tc.want {
 			t.Errorf("%s: %v, want %v", tc.name, got, tc.want)
+		}
+	}
+	// USAGE on the schema: pg_read_all_data and pg_write_all_data hold it
+	// everywhere, pg_maintain does not.
+	for role, want := range map[string]bool{"": false, "pg_maintain": false, "pg_read_all_data": true, "pg_write_all_data": true} {
+		c := caps(roles)
+		c.PredefinedRoles[role] = true
+		f := Facts{Caps: c, Version: v17}
+		if got := RightsAllow(f, Target{Owner: "app", SchemaGrants: []pgmo.PrivilegeGrant{}}, SchemaUsageRights()...); got != want {
+			t.Errorf("a member of %q uses a schema granting nothing: %v, want %v", role, got, want)
 		}
 	}
 	defined := caps(roles)

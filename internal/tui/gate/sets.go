@@ -212,6 +212,15 @@ func LanguageUsageRights() []Right { return []Right{PrivilegeOn(pgmo.PrivilegeUs
 //     owner ("must be owner of database d" for REINDEX; VACUUM and ANALYZE
 //     skip what the role may not touch), from 17 also pg_maintain. Even the
 //     owner's VACUUM skips the shared catalogs, with a warning each.
+//   - Any of them naming a relation or an index also needs USAGE on its schema
+//     (SchemaUsageRights); the database-wide ones name none.
+
+// SchemaUsageRights are what permits naming an object in a schema
+// (Target.SchemaGrants its ACL): USAGE on it, or pg_read_all_data or
+// pg_write_all_data, which hold it on every schema. pg_maintain does not.
+func SchemaUsageRights() []Right {
+	return []Right{SchemaUsage, {kind: kindPredefined, attr: "pg_read_all_data"}, {kind: kindPredefined, attr: "pg_write_all_data"}}
+}
 
 // MaintainRights are what permits REINDEX, CLUSTER and REFRESH
 // MATERIALIZED VIEW of a relation or one of its indexes (Target.Owner the

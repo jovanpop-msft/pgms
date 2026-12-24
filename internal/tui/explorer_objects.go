@@ -57,7 +57,7 @@ func familyLoader[T any](list lister[T], filter pgmo.ObjectFilter, systemFolder 
 		items, err := listChildren(
 			func() ([]T, error) { return list(l.database(dbName), l.ctx, f) },
 			func(it T) *explorerNode { return toNode(l, dbName, it) })
-		l.readSchemaOwners(dbName, items)
+		l.readSchemas(dbName, items)
 		if err != nil || systemFolder == NodeServer {
 			return items, err
 		}

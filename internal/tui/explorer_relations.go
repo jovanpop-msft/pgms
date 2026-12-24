@@ -105,7 +105,7 @@ func partsLoader[R, T any](read func(R, context.Context) ([]T, error), toNode fu
 				}
 				return n
 			})
-		l.readSchemaOwners(folder.data.DBName, parts)
+		l.readSchemas(folder.data.DBName, parts)
 		return parts, err
 	}
 }
