@@ -61,3 +61,24 @@ One entry per issue, with any decision taken; what could not be decided is under
 ## Needs the author
 
 Nothing open.
+
+## Stopped here
+
+The author stopped the loop on 2026-12-24, before it ran out of places to look.
+
+Checked, nothing found: `data export` then `data import` of every small table of
+two databases in CSV, TSV and JSON Lines (a one-column CSV loads NULL as an
+empty string, as `docs/cli.md` says); `security grant` and `revoke` on
+every kind of object in a schema, on a schema and on a database, read back, on
+pg15 and pg18; completion after a join's comma (gossms be56b1c), already here.
+
+Not checked:
+
+- the CLI's `db set`, `server config` changes and `maint restore`;
+- plan text over the regression suite's EXPLAINs, and its SQL through the
+  formatter and classifier on pg15;
+- the log viewer and Activity Monitor as a role that is not a superuser;
+- the permission crawls on pg16 and pg17, and anything on Windows;
+- Vacuum and Analyze offered to a database's owner on a table in a schema
+  they have no USAGE on: the server refuses them ("permission denied for
+  schema"). Seen in the crawl of entry 7, not fixed.
