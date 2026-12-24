@@ -33,6 +33,11 @@ func (f Facts) phrase(r Right, t Target) string {
 			return "ownership of its table"
 		}
 		return "the privileges of its table's owner (" + t.RelationOwner + ")"
+	case kindSchemaOwner:
+		if t.SchemaOwner == "" {
+			return "ownership of its schema"
+		}
+		return "the privileges of its schema's owner (" + t.SchemaOwner + ")"
 	case kindDatabaseCreate:
 		return "CREATE on the database"
 	case kindDatabaseOwner:
@@ -136,7 +141,7 @@ func ReadOnlyReasonAny(f Facts, targets []Target, rights ...Right) string {
 func (f Facts) note(t Target, rights ...Right) string {
 	for _, r := range rights {
 		switch r.kind {
-		case kindOwner, kindRelationOwner:
+		case kindOwner, kindRelationOwner, kindSchemaOwner:
 			return "needs ownership"
 		case kindGrantOption:
 			return "needs a grant option"

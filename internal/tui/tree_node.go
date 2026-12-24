@@ -229,9 +229,11 @@ type nodeData struct {
 	// Owner is the object's owning role as the listing read it — a
 	// relation's part's is its relation's owner — "" where none was read.
 	// RelationOwner is a statistics object's table's owner, which may drop
-	// it as well. Superuser and Replication are a role node's attributes.
+	// it as well, and SchemaOwner its schema's, likewise, read only where the
+	// answer turns on it (readSchemaOwners). Superuser and Replication are a role node's attributes.
 	// What the gate (gate.Target) asks of the menus' writes.
 	Owner, RelationOwner   string
+	SchemaOwner            string
 	Superuser, Replication bool
 	// Grants is a table's (a partition's own) or materialized view's ACL as
 	// the listing read it, and on a part taking its relation's owner (an index) the

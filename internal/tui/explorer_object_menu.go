@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"github.com/radix29/pgmo"
 	"github.com/radix29/pgmo/pgsql"
 	"github.com/radix29/pgms/internal/db"
 	"github.com/radix29/pgms/internal/tui/gate"
@@ -87,17 +88,57 @@ func objectWithheld(sc *db.ServerConn, n nodeData, act objectAction) string {
 	return ""
 }
 
+// droppedBySchemaOwner are the node types whose object is in a schema, which the
+// schema's owner may drop too. A table's column, constraint, trigger, policy or
+// rule is the table's owner's alone.
+var droppedBySchemaOwner = map[NodeType]bool{
+	NodeTable: true, NodeView: true, NodeMaterializedView: true, NodeForeignTable: true, NodeIndex: true,
+	NodeFunction: true, NodeProcedure: true, NodeAggregate: true, NodeSequence: true, NodeDataType: true,
+	NodeDomain: true, NodeStatistic: true,
+}
+
+// readSchemaOwners fills in SchemaOwner on the nodes of database dbName whose
+// Delete turns on it: those in a schema whose owner's privileges the connected
+// role does not hold. One read, and none for a superuser or a role listing its
+// own objects. A read that fails leaves it unknown, and Delete offered.
+func (l loaderCtx) readSchemaOwners(dbName string, nodes []*explorerNode) {
+	f := gate.FactsOf(l.sc)
+	var asked []*explorerNode
+	for _, n := range nodes {
+		if d := &n.data; droppedBySchemaOwner[d.Type] && !d.System &&
+			!gate.RightsAllow(f, gate.Target{Owner: d.Owner}, gate.Ownership) {
+			asked = append(asked, n)
+		}
+	}
+	if len(asked) == 0 {
+		return
+	}
+	schemas, err := l.database(dbName).Schemas(l.ctx, pgmo.ObjectFilter{})
+	if err != nil {
+		return
+	}
+	owners := make(map[string]string, len(schemas))
+	for _, s := range schemas {
+		owners[s.Name] = s.Owner
+	}
+	for _, n := range asked {
+		n.data.SchemaOwner = owners[n.data.Schema]
+	}
+}
+
 // objectGate is the gate's question for act on n: the target and the right
 // groups, every group passing (gate.AllowsAll), each any-of. Checked live on
 // pg15 and pg18 (docs/db-rules.md § Permission gating).
 func objectGate(n nodeData, act objectAction) (gate.Target, [][]gate.Right) {
-	t := gate.Target{Owner: n.Owner, RelationOwner: n.RelationOwner, Database: n.DBName}
+	t := gate.Target{Owner: n.Owner, RelationOwner: n.RelationOwner, SchemaOwner: n.SchemaOwner, Database: n.DBName}
 	switch {
 	case n.Type == NodeLoginRole || n.Type == NodeGroupRole:
 		t = gate.Target{Role: n.Name, RoleSuperuser: n.Superuser, RoleReplication: n.Replication}
 		return t, [][]gate.Right{gate.RoleDropRights()}
 	case n.Type == NodeStatistic && act == actionDelete:
 		return t, [][]gate.Right{gate.StatisticsDropRights()}
+	case droppedBySchemaOwner[n.Type] && act == actionDelete:
+		return t, [][]gate.Right{gate.InSchemaDropRights()}
 	case n.Type == NodeUserMapping:
 		t.Role, t.Grants = n.Name, n.Grants
 		return t, gate.UserMappingDropRights()

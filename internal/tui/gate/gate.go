@@ -23,6 +23,7 @@ const (
 	kindRoleAlter
 	kindRoleGrantor
 	kindRelationOwner
+	kindSchemaOwner
 	kindDatabaseCreate
 	kindPrivilege
 	kindDatabaseOwner
@@ -109,6 +110,9 @@ var (
 	// a part belongs to. DROP STATISTICS takes the statistics object's owner
 	// or its table's.
 	RelationOwnership = Right{kind: kindRelationOwner}
+	// SchemaOwnership is Ownership of Target.SchemaOwner: DROP takes an
+	// object's owner or its schema's. Unknown (no owner read) is held.
+	SchemaOwnership = Right{kind: kindSchemaOwner}
 	// DatabaseCreate is the CREATE privilege on Target.Database (held, or
 	// through PUBLIC or an inherited role): ALTER SCHEMA … RENAME TO needs
 	// it besides the schema's ownership ("permission denied for database").
@@ -166,8 +170,9 @@ func FactsOf(sc *db.ServerConn) Facts {
 type Target struct {
 	// Owner is the object's owning role (Ownership); RelationOwner the
 	// owner of the relation a part is on (RelationOwnership);
+	// SchemaOwner the owner of the schema it is in (SchemaOwnership);
 	// DatabaseOwner the owner of the database it is in (DatabaseOwnership).
-	Owner, RelationOwner, DatabaseOwner string
+	Owner, RelationOwner, SchemaOwner, DatabaseOwner string
 	// Database is the database the action is in (DatabaseCreate).
 	Database string
 

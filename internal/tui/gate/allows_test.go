@@ -42,8 +42,8 @@ const (
 // Nothing is withheld when nothing is known, nor from a superuser, nor by an
 // empty set.
 func TestRightsAllowFailsOpen(t *testing.T) {
-	every := []Right{Superuser, CreateDB, CreateRole, Replication, BypassRLS, Ownership, GrantOption, Self, RoleManage, RoleAlter, RoleGrantor, RelationOwnership, DatabaseCreate, SchemaCreate, DatabaseOwnership, PgMaintain, Signal}
-	target := Target{Owner: "other", RelationOwner: "other", DatabaseOwner: "other", Database: "db", Role: "su", RoleSuperuser: true, RoleReplication: true}
+	every := []Right{Superuser, CreateDB, CreateRole, Replication, BypassRLS, Ownership, GrantOption, Self, RoleManage, RoleAlter, RoleGrantor, RelationOwnership, SchemaOwnership, DatabaseCreate, SchemaCreate, DatabaseOwnership, PgMaintain, Signal}
+	target := Target{Owner: "other", RelationOwner: "other", SchemaOwner: "other", DatabaseOwner: "other", Database: "db", Role: "su", RoleSuperuser: true, RoleReplication: true}
 	for _, f := range []Facts{
 		{},
 		{Caps: &pgmo.Capabilities{}, Version: v16}, // zero: not probed
@@ -299,20 +299,26 @@ func TestItem(t *testing.T) {
 	}
 }
 
-// DROP STATISTICS is its owner's or its table's; renaming it its owner's
-// alone.
+// DROP STATISTICS is its owner's, its table's or its schema's; renaming it its
+// owner's alone. Any other object in a schema is its owner's or the schema's to
+// drop.
 func TestStatisticsDropRights(t *testing.T) {
 	f := Facts{Caps: caps(map[string]pgmo.RoleAccess{"other": {}}), Version: v16}
 	for _, tc := range []struct {
-		owner, rel string
-		drop, ren  bool
+		owner, rel, schema string
+		drop, ren          bool
 	}{
-		{"app", "other", true, true},
-		{"other", "app", true, false},
-		{"other", "other", false, false},
-		{"other", "", true, false}, // no table owner known: offered
+		{"app", "other", "other", true, true},
+		{"other", "app", "other", true, false},
+		{"other", "other", "app", true, false},
+		{"other", "other", "other", false, false},
+		{"other", "", "other", true, false}, // no table owner known: offered
+		{"other", "other", "", true, false}, // nor a schema's
 	} {
-		tg := Target{Owner: tc.owner, RelationOwner: tc.rel}
+		tg := Target{Owner: tc.owner, RelationOwner: tc.rel, SchemaOwner: tc.schema}
+		if got, want := RightsAllow(f, tg, InSchemaDropRights()...), tc.owner == "app" || tc.schema != "other"; got != want {
+			t.Errorf("%+v drop of a table: %v, want %v", tg, got, want)
+		}
 		if got := RightsAllow(f, tg, StatisticsDropRights()...); got != tc.drop {
 			t.Errorf("%+v drop: %v, want %v", tg, got, tc.drop)
 		}
@@ -320,8 +326,8 @@ func TestStatisticsDropRights(t *testing.T) {
 			t.Errorf("%+v rename: %v, want %v", tg, got, tc.ren)
 		}
 	}
-	if got := RequiresText(f, Target{Owner: "other", RelationOwner: "other"}, StatisticsDropRights()...); got !=
-		"Requires the privileges of its owner (other), the privileges of its table's owner (other) or SUPERUSER." {
+	if got := RequiresText(f, Target{Owner: "other", RelationOwner: "other", SchemaOwner: "other"}, StatisticsDropRights()...); got !=
+		"Requires the privileges of its owner (other), the privileges of its table's owner (other), the privileges of its schema's owner (other) or SUPERUSER." {
 		t.Errorf("RequiresText = %q", got)
 	}
 }

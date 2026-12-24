@@ -82,6 +82,8 @@ func (f Facts) permits(r Right, t Target) bool {
 		return holds(c, t.Owner)
 	case kindRelationOwner:
 		return holds(c, t.RelationOwner)
+	case kindSchemaOwner:
+		return holds(c, t.SchemaOwner)
 	case kindDatabaseOwner:
 		return holds(c, t.DatabaseOwner)
 	case kindPredefined:

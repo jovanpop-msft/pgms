@@ -91,7 +91,7 @@ func partsLoader[R, T any](read func(R, context.Context) ([]T, error), toNode fu
 		owner, grants, system := relationFacts(rel)
 		t, isTable := rel.(*pgmo.Table)
 		typed := isTable && t.OfType.Name != ""
-		return listChildren(
+		parts, err := listChildren(
 			func() ([]T, error) { return read(r, l.ctx) },
 			func(it T) *explorerNode {
 				n := ownedPart(toNode(l, folder, it), owner, grants, system)
@@ -105,6 +105,8 @@ func partsLoader[R, T any](read func(R, context.Context) ([]T, error), toNode fu
 				}
 				return n
 			})
+		l.readSchemaOwners(folder.data.DBName, parts)
+		return parts, err
 	}
 }
 

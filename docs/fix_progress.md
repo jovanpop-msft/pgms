@@ -35,6 +35,14 @@ One entry per issue, with any decision taken; what could not be decided is under
    constructor functions stay offered: the listings do not tell them, and the
    server's message does. The same crawl loaded every Details pane and
    Properties page without an error, and no unedited page writes anything.
+6. **Delete was withheld from a schema's owner** (pgms) on objects in the schema
+   that another role owns, though PostgreSQL lets them drop any (tables, views,
+   routines, sequences, types, domains, indexes, statistics). The gate knew only
+   the object's own owner. The same crawl as in 5, run as five roles that are
+   not superusers on pg15 and pg18, now finds the gate and the server agreeing
+   on every object. *Decision:* the schemas' owners are read only when a listing
+   holds an object the role could not otherwise drop, so a superuser's tree
+   costs no extra query.
 
 ## Needs the author
 

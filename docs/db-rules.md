@@ -59,9 +59,11 @@ PostgreSQL's rules:
   - **LEAKPROOF** is set by a superuser alone; the owner may clear it.
   - **DROP, RENAME TO, SET SCHEMA** (P8.7a) are the object's owner's; a
     relation's part's (column, constraint, index, trigger, policy, rule)
-    its relation's owner's. SET SCHEMA also needs CREATE on the new schema
+    its relation's owner's. **DROP** of anything in a schema (an index
+    included, not the other parts) is the **schema's owner's** too, which the
+    gate withheld until 2026-12-24 (`InSchemaDropRights`). SET SCHEMA also needs CREATE on the new schema
     (the server's to refuse). **DROP STATISTICS** is the statistics object's
-    owner's *or* its table's; its rename and move its own owner's alone.
+    owner's, its table's or its schema's; its rename and move its own owner's alone.
     **DROP USER MAPPING** is the foreign server's owner's, or the mapped
     role's own with USAGE on the server — not a member's of the mapped role.
     **ALTER SCHEMA … RENAME TO** also needs CREATE on the database ("permission

@@ -80,16 +80,23 @@ func SignalRights() []Right { return []Right{Signal} }
 // LEAKPROOF is the owner's.
 func LeakproofRights() []Right { return []Right{Superuser} }
 
-// DropRights are what permits DROP of an object with an owner, and its
+// DropRights are what permits DROP of an object with an owner and no schema
+// (InSchemaDropRights for one in a schema), and any object's
 // RENAME TO and SET SCHEMA (the new schema's CREATE is the server's to
 // check): its owner's privileges. A relation's part (column, constraint,
 // index, trigger, policy, rule) is its relation's owner's.
 func DropRights() []Right { return []Right{Ownership} }
 
+// InSchemaDropRights are what permits DROP of an object in a schema (a
+// relation, index, routine, sequence, type, domain): its owner's privileges or
+// its schema's owner's. RENAME TO and SET SCHEMA are its own owner's alone
+// (DropRights).
+func InSchemaDropRights() []Right { return []Right{Ownership, SchemaOwnership} }
+
 // StatisticsDropRights are what permits DROP STATISTICS: the statistics
-// object's owner or its table's. Renaming or moving one is its own owner's
-// alone (DropRights).
-func StatisticsDropRights() []Right { return []Right{Ownership, RelationOwnership} }
+// object's owner, its table's or its schema's. Renaming or moving one is its
+// own owner's alone (DropRights).
+func StatisticsDropRights() []Right { return []Right{Ownership, RelationOwnership, SchemaOwnership} }
 
 // UserMappingDropRights are the groups DROP USER MAPPING needs, both passing
 // (AllowsAll): the foreign server's owner drops any mapping of it, and a role

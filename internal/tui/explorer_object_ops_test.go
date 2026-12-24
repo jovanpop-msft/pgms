@@ -243,7 +243,7 @@ func TestObjectOpsGated(t *testing.T) {
 			t.Errorf("%s %s: enabled %v note %q, want %v %q", name, label, on, note, want, wantNote)
 		}
 	}
-	table := nodeData{Type: NodeTable, Schema: "app", Name: "t"}
+	table := nodeData{Type: NodeTable, Schema: "app", Name: "t", SchemaOwner: "other"}
 	for owner, want := range map[string]bool{"app": true, "grp": true, "other": false} {
 		d := table
 		d.Owner = owner
@@ -251,6 +251,12 @@ func TestObjectOpsGated(t *testing.T) {
 			check("table of "+owner, d, l, want, "needs ownership")
 		}
 	}
+	// A schema's owner drops what is in it, and no more.
+	inOwn := nodeData{Type: NodeFunction, Schema: "app", Name: "f", Owner: "other", SchemaOwner: "app"}
+	check("function in an owned schema", inOwn, "Delete...", true, "")
+	check("function in an owned schema", inOwn, "Rename...", false, "needs ownership")
+	inOwn.Type, inOwn.Table, inOwn.Relation = NodeTrigger, "t", NodeTable
+	check("trigger in an owned schema", inOwn, "Delete...", false, "needs ownership")
 	stat := nodeData{Type: NodeStatistic, Schema: "app", Name: "st", Table: "t", Relation: NodeTable, Owner: "other", RelationOwner: "app"}
 	check("statistics on an owned table", stat, "Delete...", true, "")
 	check("statistics on an owned table", stat, "Rename...", false, "needs ownership")
@@ -273,6 +279,36 @@ func TestObjectOpsGated(t *testing.T) {
 	check("owned database", db, "Rename...", false, "needs the CREATEDB attribute")
 	check("managed role", nodeData{Type: NodeGroupRole, Name: "managed"}, "Delete...", true, "")
 	check("unmanaged role", nodeData{Type: NodeGroupRole, Name: "other"}, "Rename...", false, "needs CREATEROLE with ADMIN OPTION on other")
+}
+
+// A listing learns the schemas' owners only where Delete turns on them: one
+// read for objects of owners whose privileges the role does not hold, none for
+// its own, for system objects or for a relation's parts.
+func TestReadSchemaOwners(t *testing.T) {
+	f := pgmotest.New(t)
+	f.Version = pgmo.PostgreSQL18
+	f.On("pg_control_system", pgmotest.Rows([]any{int64(77)}))
+	f.On("pg_has_role", pgmotest.Rows([]any{"app", false, true, false, false, false, []string{}, []string{},
+		[]string{"app", "other"}, []bool{true, false}, []bool{false, false}, []bool{false, false}}))
+	reads := 0
+	list := rowsOf(schemaTypes, schemaRow("sales"))
+	f.On("FROM pg_catalog.pg_namespace n", func(q pgmotest.Query) pgmotest.Result { reads++; return list(q) })
+	sc := &dbconn.ServerConn{Server: f.Server()}
+	sc.ProbeCapabilities(t.Context())
+	l := loaderCtx{ctx: t.Context(), sc: sc}
+	node := func(typ NodeType, owner string, system bool) *explorerNode {
+		return &explorerNode{data: nodeData{Type: typ, Schema: "sales", Name: "x", Owner: owner, System: system}}
+	}
+	quiet := []*explorerNode{node(NodeTable, "app", false), node(NodeTable, "other", true), node(NodeTrigger, "other", false)}
+	l.readSchemaOwners(pgmotest.DefaultDatabase, quiet)
+	if reads != 0 {
+		t.Errorf("%d schema reads where no Delete turns on one", reads)
+	}
+	n := node(NodeTable, "other", false)
+	l.readSchemaOwners(pgmotest.DefaultDatabase, append(quiet, n, node(NodeView, "other", false)))
+	if reads != 1 || n.data.SchemaOwner == "" {
+		t.Errorf("%d schema reads, SchemaOwner %q; want one, and the owner", reads, n.data.SchemaOwner)
+	}
 }
 
 // The CASCADE checkbox is opt-in: unticked the DROP goes as is, ticked with
