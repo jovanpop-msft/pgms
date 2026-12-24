@@ -207,6 +207,9 @@ func TestObjectOpsWithheldByState(t *testing.T) {
 		{"template database", nodeData{Type: NodeDatabase, Name: "template1", DBName: "template1", Template: true}, "a template — clear Is Template in its Properties first"},
 		{"connected database", nodeData{Type: NodeDatabase, Name: sc.Server.CurrentDatabase(), DBName: sc.Server.CurrentDatabase()}, "pgMS is connected to it"},
 		{"connected role", nodeData{Type: NodeLoginRole, Name: "app"}, "the connected role"},
+		{"inherited column", nodeData{Type: NodeColumn, Name: "a", NoDelete: inheritedPart}, inheritedPart},
+		{"attached index", nodeData{Type: NodeIndex, Name: "i", NoDelete: indexDropRefusal(&pgmo.Index{Parent: pgmo.ObjectName{Name: "pi"}, Constraint: "c"})}, "part of index pi"},
+		{"key's index", nodeData{Type: NodeIndex, Name: "i", NoDelete: indexDropRefusal(&pgmo.Index{Constraint: "c"})}, "belongs to constraint c"},
 	} {
 		c.d.Owner, c.d.conn = "app", sc
 		items := a.objectOpsMenuItems(&explorerNode{data: c.d})

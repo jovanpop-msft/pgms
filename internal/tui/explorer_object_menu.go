@@ -60,6 +60,10 @@ func objectDataName(n nodeData) string {
 //     renamed").
 func objectWithheld(sc *db.ServerConn, n nodeData, act objectAction) string {
 	switch {
+	case act == actionDelete && n.NoDelete != "":
+		return n.NoDelete
+	case act == actionRename && n.NoRename != "":
+		return n.NoRename
 	case n.System && (n.Type == NodeLoginRole || n.Type == NodeGroupRole):
 		return "a predefined role"
 	case n.System:

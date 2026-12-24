@@ -108,16 +108,12 @@ func applyWrite(ctx context.Context, inv *spec.Invocation, res *output.Result, w
 	return nil
 }
 
-// writeError is readError for a pgmo write: a request pgmo refuses before
-// sending (a value the command should have caught) is USAGE_ERROR, and the
-// permission hint speaks of a change.
+// writeError is readError for a pgmo write: the permission hint speaks of a
+// change.
 func writeError(err error) *output.Error {
 	if e, ok := errors.AsType[*output.Error](err); ok {
 		// The command explained the failure itself.
 		return e
-	}
-	if errors.Is(err, pgmo.ErrInvalidRequest) {
-		return usageError(err.Error(), "")
 	}
 	e := readError(err)
 	if e.Code == output.CodePermissionDenied && e.SQL != nil {

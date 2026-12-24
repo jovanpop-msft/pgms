@@ -23,6 +23,10 @@ PostgreSQL's rules:
   probe is the one `ServerConn.Capabilities` caches (Connect and a
   Refresh of the server node or a role folder). `DatabasePrivileges` is dropped by a Refresh of the
   server, a databases folder or a database: one read answers for all (W43).
+- **What the server refuses whoever asks is withheld by the object's state,
+  not the gate** (`objectWithheld`): a relation's inherited part, an index
+  attached to a parent's or backing a constraint (`nodeData.NoDelete`,
+  `NoRename`). `TestLiveInheritedPartsWithheld` runs each on the server.
 - **A page is gated inside its load**, not before it as goSSMS's
   `requires`: ownership needs the owner the load reads. A gated page keeps
   its rows but is read-only under the banner and returns no apply.

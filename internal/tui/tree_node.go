@@ -243,6 +243,12 @@ type nodeData struct {
 	// NoCluster is why CLUSTER refuses an index (clusterRefusal), "" when it
 	// takes it.
 	NoCluster string
+	// NoDelete and NoRename are why the server refuses to drop or rename a
+	// relation's part whoever asks (inheritedPart, indexDropRefusal), "" when
+	// it takes it. PartitionCopy marks a trigger that is a partition's copy
+	// of its parent's, which has no script of its own.
+	NoDelete, NoRename string
+	PartitionCopy      bool
 
 	// Filter is a folder's folder filter (explorer_filter.go), nil when
 	// unfiltered. Written on the UI goroutine only (applyNodeFilter), or on a

@@ -21,6 +21,14 @@ One entry per issue, with any decision taken; what could not be decided is under
    order** (pgmo; fix 5 of the last loop, for foreign tables). Found by
    scripting every contrib module's regression database whole on pg15 and pg18
    (95 databases) and comparing with pg_dump: this was the only difference.
+5. **Delete and Rename were offered on what a child table or partition inherits,
+   and always failed** (pgms): its inherited columns, constraints and triggers,
+   an index attached to the parent's, and an index backing a constraint. They
+   are greyed with the reason now, as is Script Trigger as on a partition's copy
+   (`pgms script object` on one exits 2, not 1). A live test runs every Delete
+   and Rename on pg15 and pg18 and checks they are withheld exactly where the
+   server refuses. *Decision:* a partition key's column stays offered, the tree
+   not knowing the key's columns.
 
 ## Needs the author
 

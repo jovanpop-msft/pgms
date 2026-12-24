@@ -162,9 +162,29 @@ type (
 var loadColumnsChildren = partsLoader(columnsReader.Columns,
 	func(l loaderCtx, folder *explorerNode, c *pgmo.Column) *explorerNode {
 		n := l.partNode(folder, columnLabel(c), NodeColumn, folder.data.Schema, c.Name)
+		if c.InheritCount > 0 {
+			n.data.NoDelete, n.data.NoRename = inheritedPart, inheritedPart
+		}
 		n.detail = columnDetail(c)
 		return n
 	})
+
+// inheritedPart is why a column, constraint or trigger a parent table gives its
+// child or partition is neither dropped nor renamed there (checked on pg15 and
+// pg18), one the child declares as well included.
+const inheritedPart = "inherited: change it on the parent table"
+
+// indexDropRefusal is why the server refuses to drop ix on its own, "" when it
+// does not.
+func indexDropRefusal(ix *pgmo.Index) string {
+	switch {
+	case ix.Parent.Name != "":
+		return "part of index " + ix.Parent.Name
+	case ix.Constraint != "":
+		return "belongs to constraint " + ix.Constraint
+	}
+	return ""
+}
 
 // columnLabel is a column node's label, gossms's: "name (type, null|not
 // null)", the type with its modifier as a column definition writes it.
@@ -186,6 +206,12 @@ var loadConstraintsChildren = partsLoader(constraintsReader.Constraints,
 			return nil
 		}
 		n := l.partNode(folder, constraintLabel(c), NodeConstraint, folder.data.Schema, c.Name)
+		if c.InheritCount > 0 {
+			n.data.NoDelete = inheritedPart
+			if c.Kind == pgmo.ConstraintCheck { // a partition's copy of a key has a name of its own
+				n.data.NoRename = inheritedPart
+			}
+		}
 		n.detail = constraintDetail(c)
 		return n
 	})
@@ -223,7 +249,7 @@ func constraintLabel(c *pgmo.Constraint) string {
 var loadIndexesChildren = partsLoader(indexesReader.Indexes,
 	func(l loaderCtx, folder *explorerNode, ix *pgmo.Index) *explorerNode {
 		n := l.partNode(folder, indexLabel(ix), NodeIndex, folder.data.Schema, ix.Name)
-		n.data.Disabled, n.data.NoCluster = !ix.Valid, clusterRefusal(ix)
+		n.data.Disabled, n.data.NoCluster, n.data.NoDelete = !ix.Valid, clusterRefusal(ix), indexDropRefusal(ix)
 		n.detail = indexDetail(ix)
 		return n
 	})
@@ -263,6 +289,9 @@ var loadTriggersChildren = partsLoader(triggersReader.Triggers,
 		disabled := t.Enabled == pgmo.TriggerDisabled
 		n := l.partNode(folder, disabledLabel(t.Name, disabled), NodeTrigger, folder.data.Schema, t.Name)
 		n.data.Disabled = disabled
+		if t.Inherited {
+			n.data.NoDelete, n.data.NoRename, n.data.PartitionCopy = inheritedPart, inheritedPart, true
+		}
 		n.detail = triggerDetail(t)
 		return n
 	})

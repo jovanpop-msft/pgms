@@ -121,6 +121,14 @@ func TestScriptMenuItemsOnSystemObjects(t *testing.T) {
 	}
 }
 
+// A partition's copy of a trigger has no script of its own.
+func TestScriptWithheldOnAPartitionsTriggerCopy(t *testing.T) {
+	items := newTestApp().scriptMenuItems(&explorerNode{data: nodeData{Type: NodeTrigger, Name: "tg", PartitionCopy: true}})
+	if on, note := itemState(t, items, "Script Trigger as"); on || note == "" || len(items[0].Sub) > 0 {
+		t.Errorf("enabled %v, note %q, %d verbs; want it withheld with a note", on, note, len(items[0].Sub))
+	}
+}
+
 // The Script cascade sits below New and above Rename/Delete, as gossms has
 // it, Refresh last but for Properties.
 func TestScriptCascadeSitsAboveRenameInTheNodeMenu(t *testing.T) {

@@ -146,6 +146,10 @@ func (a *App) scriptMenuItems(node *explorerNode) []controls.MenuItem {
 		verbs = append(verbs, controls.MenuItem{Label: sv.label, Sub: a.scriptDestinations(sc, node.data, sv)})
 	}
 	items := []controls.MenuItem{{Label: "Script " + f.noun + " as", Sub: verbs}}
+	if node.data.PartitionCopy {
+		return []controls.MenuItem{{Label: items[0].Label, Enabled: func() bool { return false },
+			Note: "a partition's copy: script the parent table's"}}
+	}
 	if node.data.Type == NodeDatabase {
 		// Under Script Database as, as gossms's database menu offers it:
 		// reads the catalog and opens a script, so it is not gated either.
