@@ -222,6 +222,12 @@ func SchemaUsageRights() []Right {
 	return []Right{SchemaUsage, {kind: kindPredefined, attr: "pg_read_all_data"}, {kind: kindPredefined, attr: "pg_write_all_data"}}
 }
 
+// InSchemaRenameRights are what permits, besides the object's ownership,
+// RENAME TO on a relation, index, routine or statistics object
+// (Target.SchemaGrants its schema's ACL): CREATE on the schema, as if it were
+// made anew. A type's, a domain's and a relation's part's rename does not ask.
+func InSchemaRenameRights() []Right { return []Right{SchemaRename} }
+
 // MaintainRights are what permits REINDEX, CLUSTER and REFRESH
 // MATERIALIZED VIEW of a relation or one of its indexes (Target.Owner the
 // relation's owner, Grants its ACL).

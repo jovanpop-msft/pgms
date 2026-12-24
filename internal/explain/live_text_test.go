@@ -35,6 +35,10 @@ SET parallel_tuple_cost = 0;
 SET min_parallel_table_scan_size = 0;
 `
 
+// liveTextTrigger puts a row trigger on the partitioned table.
+const liveTextTrigger = `CREATE FUNCTION tt_f() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NULL; END';
+CREATE TRIGGER tt_tg AFTER INSERT OR UPDATE ON tt_part FOR EACH ROW EXECUTE FUNCTION tt_f()`
+
 // liveTextCase is one statement, explained with options (the text between
 // the parentheses, without FORMAT) under settings.
 type liveTextCase struct {
@@ -53,6 +57,9 @@ var liveTextCases = []liveTextCase{
 	{"rollup sorted", "SET enable_hashagg = off", "", `SELECT region, id, count(*) FROM tt_cust GROUP BY ROLLUP (region, id)`, 0},
 	{"merge", "", "ANALYZE", `MERGE INTO tt_noidx t USING (SELECT g AS id FROM generate_series(90, 110) g) s ON t.id = s.id
 	  WHEN MATCHED AND s.id < 95 THEN UPDATE SET id = t.id + 1000 WHEN MATCHED AND s.id < 98 THEN DELETE WHEN NOT MATCHED THEN INSERT VALUES (s.id)`, 0},
+	{"merge partitioned", "", "BUFFERS off, ANALYZE", `MERGE INTO tt_part t USING generate_series(1, 1010) g ON t.id = g AND t.k = g % 100
+	  WHEN MATCHED AND g < 20 THEN DELETE WHEN MATCHED AND g < 30 THEN UPDATE SET v = 'w' WHEN NOT MATCHED THEN INSERT VALUES (g, g % 100, 'n')`, 0},
+	{"merge one partition", "", "BUFFERS off, ANALYZE, VERBOSE", `MERGE INTO tt_part t USING (SELECT 7 AS g) s ON t.id = g AND t.k = 7 WHEN MATCHED THEN DELETE`, 0},
 	{"on conflict", "", "ANALYZE", `INSERT INTO tt_cust VALUES (1, 1, 'x'), (5000, 1, 'y') ON CONFLICT (id) DO UPDATE SET name = excluded.name WHERE tt_cust.region > 0`, 0},
 	{"partitioned update", "", "ANALYZE, VERBOSE, WAL", `UPDATE tt_part SET v = 'w' WHERE id < 10`, 0},
 	{"window", "", "ANALYZE", `SELECT id, sum(amount) OVER (PARTITION BY cust ORDER BY id) FROM tt_ord WHERE cust < 5`, 0},
@@ -62,6 +69,9 @@ var liveTextCases = []liveTextCase{
 	{"serialize memory", "", "ANALYZE, BUFFERS, MEMORY, SERIALIZE", `SELECT * FROM tt_cust`, 17},
 	{"fk triggers", "", "ANALYZE", `INSERT INTO tt_ord VALUES (900001, 5, 1, 'x'), (900002, 6, 1, 'y')`, 0},
 	{"fk triggers verbose", "", "ANALYZE, VERBOSE", `INSERT INTO tt_ord VALUES (900001, 5, 1, 'x')`, 0},
+	{"routed trigger", liveTextTrigger, "ANALYZE, BUFFERS off", `INSERT INTO tt_part VALUES (1, 1, 'x')`, 0},
+	{"partition triggers", liveTextTrigger, "ANALYZE, BUFFERS off", `UPDATE tt_part SET v = 'w' WHERE id < 100`, 0},
+	{"one relation's trigger", liveTextTrigger, "ANALYZE, BUFFERS off", `UPDATE tt_part1 SET v = 'w' WHERE id < 100`, 0},
 	{"disabled", "SET enable_seqscan = off", "", `SELECT * FROM tt_noidx`, 18},
 	{"cte material", "SET enable_hashjoin = off; SET enable_mergejoin = off", "ANALYZE", `WITH x AS MATERIALIZED (SELECT * FROM tt_cust WHERE region = 1)
 	  SELECT * FROM x a JOIN x b ON a.id < b.id WHERE a.id < 30`, 0},

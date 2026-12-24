@@ -24,7 +24,7 @@ const (
 	kindRoleGrantor
 	kindRelationOwner
 	kindSchemaOwner
-	kindSchemaUsage
+	kindOnSchema
 	kindDatabaseCreate
 	kindPrivilege
 	kindDatabaseOwner
@@ -43,8 +43,8 @@ type Right struct {
 	// attr is a kindAttribute's role attribute, as the server spells it,
 	// or a kindPredefined's predefined role.
 	attr string
-	// priv is a kindPrivilege's privilege, and on how the sentence names
-	// the object holding the ACL ("the schema").
+	// priv is a kindPrivilege's or kindOnSchema's privilege, and on how the
+	// sentence names the object holding the ACL ("the schema").
 	priv pgmo.Privilege
 	on   string
 }
@@ -127,7 +127,11 @@ var (
 	// Target.SchemaGrants: a statement naming an object in a schema needs it
 	// besides its right on the object ("permission denied for schema s"), the
 	// object's and the schema's owner included. Unknown (nil) is held.
-	SchemaUsage = Right{kind: kindSchemaUsage}
+	SchemaUsage = Right{kind: kindOnSchema, priv: pgmo.PrivilegeUsage, on: "the schema"}
+	// SchemaRename is the CREATE privilege on the schema whose ACL is
+	// Target.SchemaGrants: renaming some objects in it needs that besides their
+	// ownership ("permission denied for schema s"). Unknown (nil) is held.
+	SchemaRename = Right{kind: kindOnSchema, priv: pgmo.PrivilegeCreate, on: "the schema"}
 	// DatabaseOwnership is holding the privileges of Target.DatabaseOwner:
 	// VACUUM and ANALYZE of any relation in the database but a shared
 	// catalog. Unknown (no owner read) is held.
@@ -185,7 +189,7 @@ type Target struct {
 	// Grants are the object's ACL as read (GrantOption). A NULL ACL is the
 	// owner's alone, which Ownership already answers for.
 	Grants []pgmo.PrivilegeGrant
-	// SchemaGrants are the ACL of the schema the object is in (SchemaUsage):
+	// SchemaGrants are the ACL of the schema the object is in (SchemaUsage, SchemaRename):
 	// nil where none was read, empty but not nil for one granting nothing.
 	SchemaGrants []pgmo.PrivilegeGrant
 

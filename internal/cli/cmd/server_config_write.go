@@ -301,7 +301,11 @@ func configChangeSet(changes []configChange, after []*pgmo.Setting, written int,
 			// restart with the same command line changes nothing.
 			warnings = append(warnings, commandLineWarning(st.Name))
 		case st.PendingRestart || !canReload && st.Context == pgmo.ContextPostmaster:
-			w := fmt.Sprintf("%s runs %s until the server restarts.", st.Name, st.Value)
+			running := st.Value
+			if running == "" {
+				running = "empty"
+			}
+			w := fmt.Sprintf("%s runs %s until the server restarts.", st.Name, running)
 			if strings.EqualFold(st.Name, preloadLibraries) {
 				w += " A library that cannot be loaded stops the server from starting: check the names first."
 			}

@@ -108,15 +108,24 @@ func namedInSchema(t NodeType) bool {
 	return droppedBySchemaOwner[t]
 }
 
+// renameNeedsCreate reports whether renaming a t needs CREATE on its schema: the
+// server checks it for a relation, routine or statistics object, not for a type,
+// a domain or a relation's part.
+func renameNeedsCreate(t NodeType) bool {
+	return droppedBySchemaOwner[t] && t != NodeDataType && t != NodeDomain
+}
+
 // readSchemas fills in SchemaOwner and SchemaGrants on the nodes of database
 // dbName whose menus turn on them: Delete, on an object whose owner's
 // privileges the connected role does not hold; Delete, Rename, Move and
-// Maintenance on any, unless the role may use every schema. Not on another
+// Maintenance on any, unless the role may use every schema and the type's rename
+// needs no more. Not on another
 // owner's relation's part, which ownership alone withholds. One read, and none
 // for a superuser. A read that fails leaves both unknown, and the actions offered.
 func (l loaderCtx) readSchemas(dbName string, nodes []*explorerNode) {
 	f := gate.FactsOf(l.sc)
 	everySchema := gate.RightsAllow(f, gate.Target{SchemaGrants: []pgmo.PrivilegeGrant{}}, gate.SchemaUsageRights()...)
+	createsAnywhere := gate.RightsAllow(f, gate.Target{SchemaGrants: []pgmo.PrivilegeGrant{}}, gate.InSchemaRenameRights()...)
 	var asked []*explorerNode
 	for _, n := range nodes {
 		d := &n.data
@@ -124,7 +133,8 @@ func (l loaderCtx) readSchemas(dbName string, nodes []*explorerNode) {
 			continue
 		}
 		held := gate.RightsAllow(f, gate.Target{Owner: d.Owner}, gate.Ownership)
-		if held && !everySchema || !held && droppedBySchemaOwner[d.Type] {
+		usable := everySchema && (createsAnywhere || !renameNeedsCreate(d.Type))
+		if held && !usable || !held && droppedBySchemaOwner[d.Type] {
 			asked = append(asked, n)
 		}
 	}
@@ -169,6 +179,8 @@ func objectGate(n nodeData, act objectAction) (gate.Target, [][]gate.Right) {
 		return t, [][]gate.Right{gate.StatisticsDropRights(), gate.SchemaUsageRights()}
 	case droppedBySchemaOwner[n.Type] && act == actionDelete:
 		return t, [][]gate.Right{gate.InSchemaDropRights(), gate.SchemaUsageRights()}
+	case renameNeedsCreate(n.Type) && act == actionRename:
+		return t, [][]gate.Right{gate.DropRights(), gate.SchemaUsageRights(), gate.InSchemaRenameRights()}
 	case namedInSchema(n.Type):
 		return t, [][]gate.Right{gate.DropRights(), gate.SchemaUsageRights()}
 	case n.Type == NodeUserMapping:

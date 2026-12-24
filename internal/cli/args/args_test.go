@@ -122,6 +122,8 @@ func TestParse(t *testing.T) {
 			showDefaults(map[string]any{"param": []string{"p=1,5:decimal(9,2)", " x , y"}})},
 		// "-" is a value and a positional, never an option.
 		{[]string{"object", "show", "-", "--file", "-"}, "object show", []string{"-"}, showDefaults(map[string]any{"file": "-"})},
+		// So is a negative number.
+		{[]string{"object", "show", "-1", "--file", "-.5"}, "object show", []string{"-1"}, showDefaults(map[string]any{"file": "-.5"})},
 		// "--" ends the options.
 		{[]string{"object", "show", "--", "--file", "-q"}, "object show", []string{"--file", "-q"}, showDefaults(nil)},
 		{[]string{"object", "--", "show", "x"}, "object show", []string{"x"}, showDefaults(nil)},

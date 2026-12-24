@@ -82,6 +82,10 @@ PostgreSQL's rules:
     a schema. The Maintenance cascade, Delete, Rename and Move to Schema were
     offered without it until 2026-12-24 (`TestLiveMaintenanceGate`,
     `TestLiveObjectOpsGate`).
+  - **RENAME TO of a relation, index, routine or statistics object** needs
+    CREATE on its schema too (`gate.InSchemaRenameRights`), which
+    `pg_write_all_data` does not stand in for; a type's, a domain's and a part's
+    does not. Offered without it until 2026-12-24.
   - **CREATE** (P8.7b, `gate.*CreateRights`): CREATE SCHEMA and a trusted
     extension need CREATE on the database; any other extension, and CREATE
     TABLESPACE, a superuser; CREATE DATABASE CREATEDB; CREATE ROLE

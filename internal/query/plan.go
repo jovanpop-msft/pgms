@@ -230,10 +230,11 @@ func mergePlans(plans []planDoc) []byte {
 // planEntries are the entries of doc, one statement's EXPLAIN document: an
 // object for a plan, a string for a utility statement a rule adds
 // ("Notify"). None for a statement a rule rewrites to nothing, nor for what
-// is not EXPLAIN's, which the viewer would refuse anyway.
+// is not EXPLAIN's, which the viewer would refuse anyway. An analyzed MERGE's
+// document, which the server may write as invalid JSON, is repaired.
 func planEntries(doc []byte) []json.RawMessage {
 	var all, entries []json.RawMessage
-	if err := json.Unmarshal(doc, &all); err != nil {
+	if err := json.Unmarshal(pgmo.RepairExplainJSON(doc), &all); err != nil {
 		return nil
 	}
 	for _, e := range all {

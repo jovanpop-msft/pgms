@@ -1,6 +1,7 @@
 package query
 
 import (
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -97,6 +98,16 @@ func TestMergePlansKeepsUtility(t *testing.T) {
 	}
 	if plans[0].Utility != "Notify" || plans[1].QueryText != "UPDATE t SET a = 1" || plans[2].Utility != "CREATE TABLE AS" {
 		t.Errorf("plans:\n%s", got)
+	}
+}
+
+// An analyzed MERGE into a partitioned table comes as invalid JSON, its counts
+// inside "Target Tables": it is a plan all the same, and the document is JSON.
+func TestMergePlansMergeTargets(t *testing.T) {
+	got := mergePlans([]planDoc{{text: "MERGE", json: []byte(`[{"Plan": {"Node Type": "ModifyTable",
+		"Target Tables": [{"Relation Name": "p1"}, "Tuples Inserted": 0, "Tuples Skipped": 0]}}]`)}})
+	if plans, err := pgmo.ParseExplainJSON(got); err != nil || len(plans) != 1 || !json.Valid(got) {
+		t.Errorf("%d plans, %v\n%s", len(plans), err, got)
 	}
 }
 

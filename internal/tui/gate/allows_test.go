@@ -42,7 +42,7 @@ const (
 // Nothing is withheld when nothing is known, nor from a superuser, nor by an
 // empty set.
 func TestRightsAllowFailsOpen(t *testing.T) {
-	every := []Right{Superuser, CreateDB, CreateRole, Replication, BypassRLS, Ownership, GrantOption, Self, RoleManage, RoleAlter, RoleGrantor, RelationOwnership, SchemaOwnership, DatabaseCreate, SchemaCreate, SchemaUsage, DatabaseOwnership, PgMaintain, Signal}
+	every := []Right{Superuser, CreateDB, CreateRole, Replication, BypassRLS, Ownership, GrantOption, Self, RoleManage, RoleAlter, RoleGrantor, RelationOwnership, SchemaOwnership, DatabaseCreate, SchemaCreate, SchemaUsage, SchemaRename, DatabaseOwnership, PgMaintain, Signal}
 	target := Target{Owner: "other", RelationOwner: "other", SchemaOwner: "other", DatabaseOwner: "other", SchemaGrants: []pgmo.PrivilegeGrant{}, Database: "db", Role: "su", RoleSuperuser: true, RoleReplication: true}
 	for _, f := range []Facts{
 		{},

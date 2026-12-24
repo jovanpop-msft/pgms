@@ -87,7 +87,7 @@ pgms <command> --help
   vocabulary refuses an item outside it.
 - A non-list option given twice is an error — there is no "last one wins".
 - `-` is a value or a positional argument (stdin where a file is expected),
-  never an option. A value may start with `-` but not `--`; spell such a value
+  never an option; so is a negative number (`-1`). A value may start with `-` but not `--`; spell such a value
   `--name=--value`.
 - `--` ends the options: every later token is positional.
 - An option absent from the command line takes its environment variable (where

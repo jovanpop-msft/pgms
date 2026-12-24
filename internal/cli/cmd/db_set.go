@@ -225,9 +225,14 @@ func parseDBSet(inv *spec.Invocation) ([]dbSetChange, error) {
 	return out, nil
 }
 
+// unlistedParameters are the parameters a database can store a default for that
+// pg_settings leaves out.
+var unlistedParameters = []string{"role", "session_authorization"}
+
 // checkParameters gives each parameter change its canonical name and refuses
-// one the server does not know or a database cannot set. A dotted name the
-// server does not list is an extension's, not yet loaded: left to the server.
+// one the server does not know or a database cannot set. Two the server does not
+// list are left to it: a dotted name, an extension's not yet loaded, and
+// unlistedParameters'.
 func checkParameters(ctx context.Context, srv *pgmo.Server, changes []dbSetChange) error {
 	for i := range changes {
 		c := &changes[i]
@@ -240,6 +245,10 @@ func checkParameters(ctx context.Context, srv *pgmo.Server, changes []dbSetChang
 			// A reset of one is let through too: a default may be stored
 			// for an extension since dropped.
 			if strings.Contains(c.key, ".") {
+				continue
+			}
+			if name := strings.ToLower(c.key); slices.Contains(unlistedParameters, name) {
+				c.key = name
 				continue
 			}
 			return unknownSetting(ctx, srv, c.key)
