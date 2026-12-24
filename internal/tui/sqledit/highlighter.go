@@ -66,15 +66,13 @@ func highlightLine(p *theme.Palette, doc *editor.Document, idx int, lang sqltext
 	sysStyle := theme.On(p.EditorBg, sysColor)
 	line := doc.Line(idx)
 	runs := make([]editor.ColorRun, 0, 8)
-	// sysPart walks pg_catalog "." pg_class: 1 after a system schema
-	// directly followed by '.', 2 after that dot.
-	sysPart := 0
-	stateAt(doc, idx).scan(line, func(t sqltext.Token, in sqltext.BodyLang) {
+	stateAt(doc, idx).scan(line, func(t sqltext.Token, in sqltext.BodyLang, sysPart uint8) {
 		if in == sqltext.LangSQL {
 			in = lang // the text's own, or a body in SQL inside it
 		}
-		wasSysPart := sysPart
-		sysPart = 0
+		if !colorSys {
+			sysPart = 0
+		}
 		switch t.Kind {
 		case sqltext.KindComment:
 			runs = append(runs, editor.ColorRun{Start: t.Start, Len: t.End - t.Start, Style: cmtStyle})
@@ -83,24 +81,22 @@ func highlightLine(p *theme.Palette, doc *editor.Document, idx int, lang sqltext
 		case sqltext.KindNumber:
 			runs = append(runs, editor.ColorRun{Start: t.Start, Len: t.End - t.Start, Style: numStyle})
 		case sqltext.KindPunct:
-			if wasSysPart == 1 { // the '.' seen when the schema was read
-				sysPart = 2
+			if sysPart == 1 { // the '.' after the schema
 				runs = append(runs, editor.ColorRun{Start: t.Start, Len: t.End - t.Start, Style: sysStyle})
 			} else if colorOps {
 				runs = append(runs, editor.ColorRun{Start: t.Start, Len: t.End - t.Start, Style: opStyle})
 			}
 		case sqltext.KindQuotedIdent:
 			// pg_catalog."char" is as much the catalog's as pg_catalog.int4.
-			if wasSysPart == 2 {
+			if sysPart == 2 {
 				runs = append(runs, editor.ColorRun{Start: t.Start, Len: t.End - t.Start, Style: sysStyle})
 			}
 		case sqltext.KindWord:
 			word := line[t.Start:t.End]
 			switch {
-			case wasSysPart == 2:
+			case sysPart == 2:
 				runs = append(runs, editor.ColorRun{Start: t.Start, Len: t.End - t.Start, Style: sysStyle})
 			case colorSys && t.End < len(line) && line[t.End] == '.' && foldedIn(word, systemSchemas):
-				sysPart = 1
 				runs = append(runs, editor.ColorRun{Start: t.Start, Len: t.End - t.Start, Style: sysStyle})
 			case p.EditorOperatorWordsAsOperators && foldedIn(word, sqlOperatorWords):
 				if colorOps {

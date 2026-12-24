@@ -496,3 +496,26 @@ func TestSQLHighlighterSystemObjects(t *testing.T) {
 		}
 	}
 }
+
+// A system object keeps its colour on the line after its dot, past a comment
+// and a blank line, in a routine's body too.
+func TestSQLHighlighterSystemObjectAcrossLines(t *testing.T) {
+	doc := docOf(runesOf(
+		`SELECT 1 FROM pg_catalog. -- the catalog`, ``, `/* its */ pg_class, app.`, `pg_class;`,
+		`DO $$ BEGIN PERFORM information_schema.`, `tables; END $$`))
+	sys := theme.On(theme.Classic.EditorBg, theme.Classic.EditorSystemObject)
+	hl := Highlighter(&theme.Classic)
+	for _, c := range []struct {
+		row  int
+		word string
+		want bool
+	}{{2, "pg_class", true}, {2, "app", false}, {3, "pg_class", false}, {5, "tables", true}, {5, "END", false}} {
+		col, got := strings.Index(string(doc.Line(c.row)), c.word), false
+		for _, r := range hl(doc, c.row) {
+			got = got || r.Start <= col && col < r.Start+r.Len && r.Style == sys
+		}
+		if got != c.want {
+			t.Errorf("line %d %q: system object's colour %v, want %v", c.row, c.word, got, c.want)
+		}
+	}
+}

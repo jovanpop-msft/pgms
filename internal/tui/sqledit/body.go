@@ -16,17 +16,42 @@ type lineState struct {
 	// lexer state inside it. Both are zero outside one.
 	body  sqltext.BodyLang
 	inner sqltext.State
+	// sysPart walks pg_catalog "." pg_class, over a line break or a comment
+	// after the dot too: 1 after a system schema directly followed by '.', 2 after that dot.
+	sysPart uint8
+}
+
+// nextSysPart is sysPart after token t of line.
+func nextSysPart(sysPart uint8, line []rune, t sqltext.Token) uint8 {
+	switch {
+	case t.Kind == sqltext.KindPunct && sysPart == 1: // the '.' seen when the schema was read
+		return 2
+	case t.Kind == sqltext.KindWord && sysPart != 2 && t.End < len(line) && line[t.End] == '.' &&
+		foldedIn(line[t.Start:t.End], systemSchemas):
+		return 1
+	case t.Kind == sqltext.KindComment && sysPart == 2:
+		return 2
+	}
+	return 0
 }
 
 // lineEnd is scan for the state alone, editor.LineStateAt's step.
 func lineEnd(line []rune, s lineState) lineState { return s.scan(line, nil) }
 
 // scan lexes line, which s is the state at the start of, and returns the state
-// the next line starts in. emit, when not nil, gets each token with the
+// the next line starts in. emitTo, when not nil, gets each token with the
 // language it is code of. A routine's body gives its opening delimiter, the
 // tokens inside it and its closing delimiter, the delimiters as
 // KindDollarString; a dollar quote inside a body is a string.
-func (s lineState) scan(line []rune, emit func(t sqltext.Token, lang sqltext.BodyLang)) lineState {
+//
+// emitTo also gets sysPart, as it was before the token.
+func (s lineState) scan(line []rune, emitTo func(t sqltext.Token, lang sqltext.BodyLang, sysPart uint8)) lineState {
+	emit := func(t sqltext.Token, lang sqltext.BodyLang) {
+		if emitTo != nil {
+			emitTo(t, lang, s.sysPart)
+		}
+		s.sysPart = nextSysPart(s.sysPart, line, t)
+	}
 	for i := 0; ; {
 		was := s.script
 		var t sqltext.Token
@@ -39,9 +64,7 @@ func (s lineState) scan(line []rune, emit func(t sqltext.Token, lang sqltext.Bod
 		if t.Kind != sqltext.KindDollarString {
 			s.head = s.head.Next(t.Kind, line[t.Start:t.End])
 			s.atomic = s.atomic.next(t.Kind, line[t.Start:t.End])
-			if emit != nil {
-				emit(t, sqltext.LangSQL)
-			}
+			emit(t, sqltext.LangSQL)
 			continue
 		}
 
@@ -60,11 +83,9 @@ func (s lineState) scan(line []rune, emit func(t sqltext.Token, lang sqltext.Bod
 			to -= tagLen
 		}
 		if s.body == sqltext.LangOther {
-			if emit != nil {
-				emit(t, sqltext.LangOther)
-			}
+			emit(t, sqltext.LangOther)
 		} else {
-			if emit != nil && from > t.Start {
+			if from > t.Start {
 				emit(sqltext.Token{Kind: sqltext.KindDollarString, Start: t.Start, End: from}, sqltext.LangOther)
 			}
 			for from < to {
@@ -74,11 +95,9 @@ func (s lineState) scan(line []rune, emit func(t sqltext.Token, lang sqltext.Bod
 					break
 				}
 				from = in.End
-				if emit != nil {
-					emit(in, s.body)
-				}
+				emit(in, s.body)
 			}
-			if emit != nil && closed {
+			if closed {
 				emit(sqltext.Token{Kind: sqltext.KindDollarString, Start: to, End: t.End}, sqltext.LangOther)
 			}
 		}

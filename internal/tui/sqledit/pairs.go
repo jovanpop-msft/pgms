@@ -154,7 +154,7 @@ func pairTokens(doc *editor.Document, row int, s lineState, lang sqltext.BodyLan
 		}
 		emit(t)
 	}
-	return s.scan(line, func(t sqltext.Token, in sqltext.BodyLang) {
+	return s.scan(line, func(t sqltext.Token, in sqltext.BodyLang, _ uint8) {
 		if in == sqltext.LangSQL {
 			in = lang
 		}
