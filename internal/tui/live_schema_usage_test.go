@@ -20,9 +20,10 @@ import (
 // eachSchemaUsage runs check on a connection as a role that is not a superuser
 // and owns the database name (the role's name too), first as it is, then as a
 // member of each predefined role that might make up for USAGE. The database has
-// objects run once in each of four schemas (@), as the superuser, and again as
+// objects run once in each of five schemas (@), as the superuser, and again as
 // the role, who % names: used and kept, which the role may use, closed and own,
-// which it may not. It owns kept and own, and may create in all.
+// which it may not, and fixed, which it may use but not create in. It owns kept
+// and own, and may create in all but fixed.
 func eachSchemaUsage(t *testing.T, objects string, check func(t *testing.T, ctx context.Context, sc *db.ServerConn, name string)) {
 	t.Helper()
 	if *livedb == "" {
@@ -68,7 +69,7 @@ func eachSchemaUsage(t *testing.T, objects string, check func(t *testing.T, ctx 
 	super := connect(t, name, "")
 	exec(super, "CREATE SCHEMA dest; GRANT ALL ON SCHEMA dest TO PUBLIC; CREATE FOREIGN DATA WRAPPER w; "+
 		"CREATE SERVER s FOREIGN DATA WRAPPER w; GRANT USAGE ON FOREIGN SERVER s TO PUBLIC")
-	for _, schema := range []string{"used", "kept", "closed", "own"} {
+	for _, schema := range []string{"used", "kept", "closed", "own", "fixed"} {
 		in := func(owner string) string {
 			return strings.NewReplacer("@", schema, "%", owner).Replace(objects)
 		}
@@ -76,7 +77,7 @@ func eachSchemaUsage(t *testing.T, objects string, check func(t *testing.T, ctx 
 			in("theirs")+"; SET ROLE "+name+"; "+in("mine")+"; RESET ROLE")
 	}
 	exec(super, "ALTER SCHEMA kept OWNER TO "+name+"; ALTER SCHEMA own OWNER TO "+name+
-		"; REVOKE USAGE ON SCHEMA closed, own FROM PUBLIC, "+name)
+		"; REVOKE USAGE ON SCHEMA closed, own FROM PUBLIC, "+name+"; REVOKE CREATE ON SCHEMA fixed FROM PUBLIC")
 
 	for _, member := range []string{"", "pg_read_all_data", "pg_write_all_data", "pg_maintain"} {
 		if member == "pg_maintain" && admin.Server.Version() < pgmo.PostgreSQL17 {
@@ -147,8 +148,8 @@ func TestLiveMaintenanceGate(t *testing.T) {
 				}
 			}
 		}
-		if ran[true] == 0 || len(nodes) != 32 {
-			t.Errorf("%d nodes, %d commands run and %d refused; want 32 nodes and some run", len(nodes), ran[true], ran[false])
+		if ran[true] == 0 || len(nodes) != 40 {
+			t.Errorf("%d nodes, %d commands run and %d refused; want 40 nodes and some run", len(nodes), ran[true], ran[false])
 		}
 	})
 }

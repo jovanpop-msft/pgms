@@ -270,13 +270,22 @@ func TestObjectOpsGated(t *testing.T) {
 				d.SchemaGrants = []pgmo.PrivilegeGrant{{Privilege: pgmo.PrivilegeUsage}}
 			}
 			check(op.noun, d, "Delete...", usage, "needs USAGE on the schema")
-			if op.rename != nil {
+			if op.rename != nil && (!usage || !renameNeedsCreate(typ)) {
 				check(op.noun, d, "Rename...", usage, "needs USAGE on the schema")
 			}
 			if op.move != nil {
 				check(op.noun, d, "Move to Schema...", usage, "needs USAGE on the schema")
 			}
 		}
+	}
+	// Renaming a relation, routine or statistics object needs CREATE there too.
+	for typ, want := range map[NodeType]bool{NodeTable: false, NodeIndex: false, NodeFunction: false, NodeStatistic: false,
+		NodeDataType: true, NodeDomain: true, NodeColumn: true} {
+		d := nodeData{Type: typ, Schema: "app", Name: "x", Table: "t", Relation: NodeTable, Owner: "app",
+			SchemaGrants: []pgmo.PrivilegeGrant{{Privilege: pgmo.PrivilegeUsage}}}
+		check("USAGE alone, "+objectOps[typ].noun, d, "Rename...", want, "needs CREATE on the schema")
+		d.SchemaGrants = append(d.SchemaGrants, pgmo.PrivilegeGrant{Privilege: pgmo.PrivilegeCreate})
+		check("USAGE and CREATE, "+objectOps[typ].noun, d, "Rename...", true, "")
 	}
 	check("extension", nodeData{Type: NodeExtension, Schema: "app", Name: "x", Owner: "app", SchemaGrants: []pgmo.PrivilegeGrant{}},
 		"Delete...", true, "")
@@ -307,8 +316,8 @@ func TestObjectOpsGated(t *testing.T) {
 // A listing reads its schemas only where a menu turns on them, once: for an
 // object of an owner whose privileges the role does not hold (Delete), and for
 // its own objects and their parts (every statement needs USAGE), unless the role
-// may use every schema. Not for system objects, another's relation's parts, or
-// what is in no schema.
+// may use every schema and the rename needs no CREATE. Not for system objects,
+// another's relation's parts, or what is in no schema.
 func TestReadSchemas(t *testing.T) {
 	for _, everySchema := range []bool{false, true} {
 		f := pgmotest.New(t)
@@ -339,7 +348,7 @@ func TestReadSchemas(t *testing.T) {
 			own := node(typ, "app", false)
 			l.readSchemas(pgmotest.DefaultDatabase, append(quiet, own))
 			// The schema's ACL grants nothing: read, so not nil.
-			if want := !everySchema; (reads == 1) != want || (own.data.SchemaGrants != nil) != want {
+			if want := !everySchema || renameNeedsCreate(typ); (reads == 1) != want || (own.data.SchemaGrants != nil) != want {
 				t.Errorf("every schema %v: %d reads for an own %s, SchemaGrants %#v", everySchema, reads, nodeTypeName(typ), own.data.SchemaGrants)
 			}
 		}

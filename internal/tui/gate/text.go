@@ -38,8 +38,6 @@ func (f Facts) phrase(r Right, t Target) string {
 			return "ownership of its schema"
 		}
 		return "the privileges of its schema's owner (" + t.SchemaOwner + ")"
-	case kindSchemaUsage:
-		return "USAGE on the schema"
 	case kindDatabaseCreate:
 		return "CREATE on the database"
 	case kindDatabaseOwner:
@@ -60,7 +58,7 @@ func (f Facts) phrase(r Right, t Target) string {
 			return ""
 		}
 		return "the privileges of " + t.Role + " or membership in pg_signal_backend"
-	case kindPrivilege:
+	case kindPrivilege, kindOnSchema:
 		return string(r.priv) + " on " + r.on
 	case kindGrantOption:
 		return "a privilege on it WITH GRANT OPTION"

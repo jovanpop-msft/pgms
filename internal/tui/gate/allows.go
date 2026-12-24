@@ -90,8 +90,8 @@ func (f Facts) permits(r Right, t Target) bool {
 		return holds(c, t.RelationOwner)
 	case kindSchemaOwner:
 		return holds(c, t.SchemaOwner)
-	case kindSchemaUsage:
-		return t.SchemaGrants == nil || granted(c, t.SchemaGrants, pgmo.PrivilegeUsage)
+	case kindOnSchema:
+		return t.SchemaGrants == nil || granted(c, t.SchemaGrants, r.priv)
 	case kindDatabaseOwner:
 		return holds(c, t.DatabaseOwner)
 	case kindPredefined:

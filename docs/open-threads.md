@@ -15,9 +15,7 @@ being done, or is blocked.
 
 ## Known bugs
 
-- **Rename is offered without CREATE on the schema.** RENAME TO of a table or
-  function needs it besides USAGE ("permission denied for schema", pg15 and
-  pg18), a column's does not; the menu asks ownership and USAGE only.
+None recorded.
 
 ## Release: what the first run needs
 
