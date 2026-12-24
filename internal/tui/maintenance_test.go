@@ -122,6 +122,33 @@ func TestMaintenanceGated(t *testing.T) {
 	idx := nodeData{Type: NodeIndex, Schema: "app", Name: "i", Table: "t", Relation: NodeTable, DBName: "d", Owner: "other", conn: sc18}
 	check("index of other's table on 18", underDB(sc18, "app", idx), "Cluster on This Index...", false, "needs ownership")
 
+	// Every command names its object, so needs USAGE on the schema as well, the
+	// owner too; nil is a schema not read.
+	for _, c := range []struct {
+		name   string
+		grants []pgmo.PrivilegeGrant
+		want   bool
+	}{
+		{"schema not read", nil, true},
+		{"no USAGE", []pgmo.PrivilegeGrant{}, false},
+		{"CREATE alone", []pgmo.PrivilegeGrant{{Grantee: "app", Privilege: pgmo.PrivilegeCreate}}, false},
+		{"other's USAGE", []pgmo.PrivilegeGrant{{Grantee: "other", Privilege: pgmo.PrivilegeUsage}}, false},
+		{"PUBLIC's USAGE", []pgmo.PrivilegeGrant{{Privilege: pgmo.PrivilegeUsage}}, true},
+		{"a held role's USAGE", []pgmo.PrivilegeGrant{{Grantee: "grp", Privilege: pgmo.PrivilegeUsage}}, true},
+	} {
+		inDB, own, ownIdx := other, owned, idx
+		ownIdx.Owner = "app"
+		inDB.SchemaGrants, own.SchemaGrants, ownIdx.SchemaGrants = c.grants, c.grants, c.grants
+		check(c.name+", database's owner", underDB(sc15, "app", inDB), "Vacuum...", c.want, "needs USAGE on the schema")
+		check(c.name+", database's owner", underDB(sc15, "app", inDB), "Analyze...", c.want, "needs USAGE on the schema")
+		check(c.name+", table's owner", underDB(sc15, "other", own), "Reindex...", c.want, "needs USAGE on the schema")
+		check(c.name+", index", underDB(sc18, "other", ownIdx), "Cluster on This Index...", c.want, "needs USAGE on the schema")
+		target, _ := maintenanceTarget(inDB)
+		if got := maintenanceAllowed(underDB(sc15, "app", inDB), maintenance.Op{Command: maintenance.Vacuum, Target: target}); got != c.want {
+			t.Errorf("%s: maintenanceAllowed %v, want %v", c.name, got, c.want)
+		}
+	}
+
 	idx.Owner = "app"
 	for _, c := range []struct {
 		ix   pgmo.Index
@@ -137,6 +164,26 @@ func TestMaintenanceGated(t *testing.T) {
 		idx.NoCluster = clusterRefusal(&c.ix)
 		check("index CLUSTER may refuse", underDB(sc18, "app", idx), "Cluster on This Index...", c.want == "", c.want)
 		check("index CLUSTER may refuse", underDB(sc18, "app", idx), "Reindex...", true, "")
+	}
+
+	// CONCURRENTLY refuses an exclusion constraint's index, though REINDEX TABLE
+	// CONCURRENTLY only skips it, and a view it has no key for.
+	idx.NoConcurrent = "an exclusion constraint's index"
+	check("exclusion index", underDB(sc18, "app", idx), "Reindex Concurrently...", false, idx.NoConcurrent)
+	check("exclusion index", underDB(sc18, "app", idx), "Reindex...", true, "")
+	for _, c := range []struct {
+		v    pgmo.MaterializedView
+		want string
+	}{
+		{pgmo.MaterializedView{Populated: true, ConcurrentKey: true}, ""},
+		{pgmo.MaterializedView{Populated: true}, "needs a unique index on columns"},
+		{pgmo.MaterializedView{ConcurrentKey: true}, "not populated yet"},
+	} {
+		mv := nodeData{Type: NodeMaterializedView, Schema: "app", Name: "m", DBName: "d", Owner: "app", conn: sc18,
+			NoConcurrent: concurrentRefreshRefusal(&c.v)}
+		check("view", underDB(sc18, "app", mv), "Refresh Data Concurrently...", c.want == "", c.want)
+		check("view", underDB(sc18, "app", mv), "Refresh Data...", true, "")
+		check("view", underDB(sc18, "app", mv), "Reindex Concurrently...", true, "")
 	}
 
 	db := nodeData{Type: NodeDatabase, Name: "d", DBName: "d", Owner: "other", conn: sc15}

@@ -23,6 +23,10 @@ PostgreSQL's rules:
   probe is the one `ServerConn.Capabilities` caches (Connect and a
   Refresh of the server node or a role folder). `DatabasePrivileges` is dropped by a Refresh of the
   server, a databases folder or a database: one read answers for all (W43).
+- **What the server refuses whoever asks is withheld by the object's state,
+  not the gate** (`objectWithheld`): a relation's inherited part, an index
+  attached to a parent's or backing a constraint (`nodeData.NoDelete`,
+  `NoRename`). `TestLiveRefusedActionsWithheld` runs each on the server.
 - **A page is gated inside its load**, not before it as goSSMS's
   `requires`: ownership needs the owner the load reads. A gated page keeps
   its rows but is read-only under the banner and returns no apply.
@@ -55,9 +59,11 @@ PostgreSQL's rules:
   - **LEAKPROOF** is set by a superuser alone; the owner may clear it.
   - **DROP, RENAME TO, SET SCHEMA** (P8.7a) are the object's owner's; a
     relation's part's (column, constraint, index, trigger, policy, rule)
-    its relation's owner's. SET SCHEMA also needs CREATE on the new schema
+    its relation's owner's. **DROP** of anything in a schema (an index
+    included, not the other parts) is the **schema's owner's** too, which the
+    gate withheld until 2026-12-24 (`InSchemaDropRights`). SET SCHEMA also needs CREATE on the new schema
     (the server's to refuse). **DROP STATISTICS** is the statistics object's
-    owner's *or* its table's; its rename and move its own owner's alone.
+    owner's, its table's or its schema's; its rename and move its own owner's alone.
     **DROP USER MAPPING** is the foreign server's owner's, or the mapped
     role's own with USAGE on the server — not a member's of the mapped role.
     **ALTER SCHEMA … RENAME TO** also needs CREATE on the database ("permission
@@ -67,6 +73,15 @@ PostgreSQL's rules:
     RENAME TO** are RoleManage (15: CREATEROLE; 16+: and ADMIN OPTION; a
     superuser role a superuser's); the connected role itself is refused both
     ("current user cannot be renamed") whatever it holds.
+  - **Naming an object needs USAGE on its schema**, its owner's and the
+    schema's owner's included ("permission denied for schema"):
+    `gate.SchemaUsageRights`, a group of its own beside the right on the
+    object. `pg_read_all_data` and `pg_write_all_data` stand in for it,
+    `pg_maintain` does not. A part names its relation, so needs it too
+    (`namedInSchema`); an extension and a database-wide command name nothing in
+    a schema. The Maintenance cascade, Delete, Rename and Move to Schema were
+    offered without it until 2026-12-24 (`TestLiveMaintenanceGate`,
+    `TestLiveObjectOpsGate`).
   - **CREATE** (P8.7b, `gate.*CreateRights`): CREATE SCHEMA and a trusted
     extension need CREATE on the database; any other extension, and CREATE
     TABLESPACE, a superuser; CREATE DATABASE CREATEDB; CREATE ROLE

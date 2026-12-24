@@ -229,9 +229,11 @@ type nodeData struct {
 	// Owner is the object's owning role as the listing read it — a
 	// relation's part's is its relation's owner — "" where none was read.
 	// RelationOwner is a statistics object's table's owner, which may drop
-	// it as well. Superuser and Replication are a role node's attributes.
+	// it as well, and SchemaOwner its schema's, likewise, read only where the
+	// answer turns on it (readSchemas). Superuser and Replication are a role node's attributes.
 	// What the gate (gate.Target) asks of the menus' writes.
 	Owner, RelationOwner   string
+	SchemaOwner            string
 	Superuser, Replication bool
 	// Grants is a table's (a partition's own) or materialized view's ACL as
 	// the listing read it, and on a part taking its relation's owner (an index) the
@@ -239,10 +241,23 @@ type nodeData struct {
 	// and later). On a foreign server, and its user mappings, the server's ACL.
 	// nil where none was read.
 	Grants []pgmo.PrivilegeGrant
+	// SchemaGrants is the ACL of the schema an object, or a part's relation, is
+	// in, whose USAGE every statement naming it needs: nil where it was not
+	// read (readSchemas), empty but not nil for one granting nothing.
+	SchemaGrants []pgmo.PrivilegeGrant
 
 	// NoCluster is why CLUSTER refuses an index (clusterRefusal), "" when it
 	// takes it.
 	NoCluster string
+	// NoConcurrent is why REINDEX CONCURRENTLY refuses an index, or REFRESH …
+	// CONCURRENTLY a materialized view (concurrentRefreshRefusal), "" when it
+	// takes it.
+	NoConcurrent string
+	// NoDelete, NoRename and NoMove are why the server refuses to drop, rename
+	// or move an object whoever asks (inheritedPart, indexDropRefusal), "" when
+	// it takes it. NoScript is why a part has no script of its own. NoCall is
+	// why a function has no SELECT template: only its triggers call it.
+	NoDelete, NoRename, NoMove, NoScript, NoCall string
 
 	// Filter is a folder's folder filter (explorer_filter.go), nil when
 	// unfiltered. Written on the UI goroutine only (applyNodeFilter), or on a

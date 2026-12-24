@@ -282,7 +282,6 @@ var objectOps = map[NodeType]objectOp{
 	// the same TableRef as a table's.
 	NodeIndex: {
 		noun:         "Index",
-		warning:      "An index a constraint uses is dropped with the constraint, not on its own.",
 		cascadeLabel: cascadeDependents,
 		drop: func(ctx context.Context, sc *db.ServerConn, n nodeData, cascade bool) error {
 			return relationOfPart(sc, n).DropIndex(ctx, n.Name, pgmo.DropIndexOptions{Cascade: cascade})

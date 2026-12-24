@@ -115,7 +115,7 @@ func TestTheDetailPaneWithholdsWhenOneRowIsRefused(t *testing.T) {
 	a := newTestApp()
 	sc := probedConn(t, pgmo.PostgreSQL18)
 	objs := paneTables()
-	objs[2].Owner = "other"
+	objs[2].Owner, objs[2].SchemaOwner = "other", "other"
 	pane := newOpsPane(a, sc, objs)
 	selectPaneRows(pane, 0, 2)
 	_, on, note, _ := paneDelete(t, a, pane)

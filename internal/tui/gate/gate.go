@@ -23,6 +23,8 @@ const (
 	kindRoleAlter
 	kindRoleGrantor
 	kindRelationOwner
+	kindSchemaOwner
+	kindSchemaUsage
 	kindDatabaseCreate
 	kindPrivilege
 	kindDatabaseOwner
@@ -109,6 +111,9 @@ var (
 	// a part belongs to. DROP STATISTICS takes the statistics object's owner
 	// or its table's.
 	RelationOwnership = Right{kind: kindRelationOwner}
+	// SchemaOwnership is Ownership of Target.SchemaOwner: DROP takes an
+	// object's owner or its schema's. Unknown (no owner read) is held.
+	SchemaOwnership = Right{kind: kindSchemaOwner}
 	// DatabaseCreate is the CREATE privilege on Target.Database (held, or
 	// through PUBLIC or an inherited role): ALTER SCHEMA … RENAME TO needs
 	// it besides the schema's ownership ("permission denied for database").
@@ -118,6 +123,11 @@ var (
 	// Target.Grants (PrivilegeOn): CREATE SEQUENCE and every other object
 	// created in a schema need it ("permission denied for schema s").
 	SchemaCreate = PrivilegeOn(pgmo.PrivilegeCreate, "the schema")
+	// SchemaUsage is the USAGE privilege on the schema whose ACL is
+	// Target.SchemaGrants: a statement naming an object in a schema needs it
+	// besides its right on the object ("permission denied for schema s"), the
+	// object's and the schema's owner included. Unknown (nil) is held.
+	SchemaUsage = Right{kind: kindSchemaUsage}
 	// DatabaseOwnership is holding the privileges of Target.DatabaseOwner:
 	// VACUUM and ANALYZE of any relation in the database but a shared
 	// catalog. Unknown (no owner read) is held.
@@ -166,14 +176,18 @@ func FactsOf(sc *db.ServerConn) Facts {
 type Target struct {
 	// Owner is the object's owning role (Ownership); RelationOwner the
 	// owner of the relation a part is on (RelationOwnership);
+	// SchemaOwner the owner of the schema it is in (SchemaOwnership);
 	// DatabaseOwner the owner of the database it is in (DatabaseOwnership).
-	Owner, RelationOwner, DatabaseOwner string
+	Owner, RelationOwner, SchemaOwner, DatabaseOwner string
 	// Database is the database the action is in (DatabaseCreate).
 	Database string
 
 	// Grants are the object's ACL as read (GrantOption). A NULL ACL is the
 	// owner's alone, which Ownership already answers for.
 	Grants []pgmo.PrivilegeGrant
+	// SchemaGrants are the ACL of the schema the object is in (SchemaUsage):
+	// nil where none was read, empty but not nil for one granting nothing.
+	SchemaGrants []pgmo.PrivilegeGrant
 
 	// Role is the role the action is aimed at (Self, RoleManage, RoleAlter,
 	// RoleGrantor), RoleSuperuser and RoleReplication its attributes.

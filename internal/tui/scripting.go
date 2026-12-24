@@ -143,9 +143,16 @@ func (a *App) scriptMenuItems(node *explorerNode) []controls.MenuItem {
 	verbs := make([]controls.MenuItem, 0, len(vs))
 	for _, v := range vs {
 		sv := scriptVerbFor(f.family, v)
+		if why := node.data.NoCall; why != "" && v == scripting.Select {
+			verbs = append(verbs, controls.MenuItem{Label: sv.label, Note: why, Enabled: func() bool { return false }})
+			continue
+		}
 		verbs = append(verbs, controls.MenuItem{Label: sv.label, Sub: a.scriptDestinations(sc, node.data, sv)})
 	}
 	items := []controls.MenuItem{{Label: "Script " + f.noun + " as", Sub: verbs}}
+	if why := node.data.NoScript; why != "" {
+		return []controls.MenuItem{{Label: items[0].Label, Note: why, Enabled: func() bool { return false }}}
+	}
 	if node.data.Type == NodeDatabase {
 		// Under Script Database as, as gossms's database menu offers it:
 		// reads the catalog and opens a script, so it is not gated either.

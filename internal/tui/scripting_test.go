@@ -121,6 +121,23 @@ func TestScriptMenuItemsOnSystemObjects(t *testing.T) {
 	}
 }
 
+// What pgmo refuses to script is withheld with the reason: an inherited part, a
+// constraint's index, the call of a trigger function.
+func TestScriptWithheldWherePgmoRefuses(t *testing.T) {
+	a := newTestApp()
+	items := a.scriptMenuItems(&explorerNode{data: nodeData{Type: NodeTrigger, Name: "tg", NoScript: inheritedScript}})
+	if on, note := itemState(t, items, "Script Trigger as"); on || note != inheritedScript || len(items[0].Sub) > 0 {
+		t.Errorf("enabled %v, note %q, %d verbs; want it withheld with a note", on, note, len(items[0].Sub))
+	}
+	verbs := a.scriptMenuItems(&explorerNode{data: nodeData{Type: NodeFunction, Name: "f", NoCall: "no"}})[0].Sub
+	if on, note := itemState(t, verbs, "SELECT To"); on || note != "no" {
+		t.Errorf("SELECT To: enabled %v, note %q; want it withheld", on, note)
+	}
+	if on, _ := itemState(t, verbs, "CREATE To"); !on {
+		t.Error("CREATE To is withheld too")
+	}
+}
+
 // The Script cascade sits below New and above Rename/Delete, as gossms has
 // it, Refresh last but for Properties.
 func TestScriptCascadeSitsAboveRenameInTheNodeMenu(t *testing.T) {

@@ -89,9 +89,24 @@ func partsLoader[R, T any](read func(R, context.Context) ([]T, error), toNode fu
 			return nil, fmt.Errorf("a %s has no %s", nodeTypeName(folder.data.Relation), nodeTypeName(folder.data.Type))
 		}
 		owner, grants, system := relationFacts(rel)
-		return listChildren(
+		t, isTable := rel.(*pgmo.Table)
+		typed := isTable && t.OfType.Name != ""
+		parts, err := listChildren(
 			func() ([]T, error) { return read(r, l.ctx) },
-			func(it T) *explorerNode { return ownedPart(toNode(l, folder, it), owner, grants, system) })
+			func(it T) *explorerNode {
+				n := ownedPart(toNode(l, folder, it), owner, grants, system)
+				if typed && n != nil {
+					switch n.data.Type {
+					case NodeColumn:
+						n.data.NoDelete, n.data.NoRename = typedTablePart, typedTablePart
+					case NodeConstraint:
+						n.data.NoRename = typedTablePart
+					}
+				}
+				return n
+			})
+		l.readSchemas(folder.data.DBName, parts)
+		return parts, err
 	}
 }
 
@@ -162,9 +177,36 @@ type (
 var loadColumnsChildren = partsLoader(columnsReader.Columns,
 	func(l loaderCtx, folder *explorerNode, c *pgmo.Column) *explorerNode {
 		n := l.partNode(folder, columnLabel(c), NodeColumn, folder.data.Schema, c.Name)
+		if c.InheritCount > 0 {
+			n.data.NoDelete, n.data.NoRename = inheritedPart, inheritedPart
+		}
 		n.detail = columnDetail(c)
 		return n
 	})
+
+// inheritedPart is why a column, constraint or trigger a parent table gives its
+// child or partition is neither dropped nor renamed there (checked on pg15 and
+// pg18), one the child declares as well included.
+const inheritedPart = "inherited: change it on the parent table"
+
+// inheritedScript is why an inherited part has no script of its own.
+const inheritedScript = "inherited: script the parent table's"
+
+// typedTablePart is why the server refuses to drop or rename a column of a
+// table made OF a type, or to rename its constraint (checked on pg15 and pg18).
+const typedTablePart = "the table is of a type: change the type"
+
+// indexDropRefusal is why the server refuses to drop ix on its own, "" when it
+// does not.
+func indexDropRefusal(ix *pgmo.Index) string {
+	switch {
+	case ix.Parent.Name != "":
+		return "part of index " + ix.Parent.Name
+	case ix.Constraint != "":
+		return "belongs to constraint " + ix.Constraint
+	}
+	return ""
+}
 
 // columnLabel is a column node's label, gossms's: "name (type, null|not
 // null)", the type with its modifier as a column definition writes it.
@@ -186,6 +228,15 @@ var loadConstraintsChildren = partsLoader(constraintsReader.Constraints,
 			return nil
 		}
 		n := l.partNode(folder, constraintLabel(c), NodeConstraint, folder.data.Schema, c.Name)
+		if c.InheritCount > 0 {
+			n.data.NoDelete = inheritedPart
+			if c.Kind == pgmo.ConstraintCheck { // a partition's copy of a key has a name of its own
+				n.data.NoRename = inheritedPart
+			}
+		}
+		if !c.IsLocal {
+			n.data.NoScript = inheritedScript
+		}
 		n.detail = constraintDetail(c)
 		return n
 	})
@@ -223,7 +274,16 @@ func constraintLabel(c *pgmo.Constraint) string {
 var loadIndexesChildren = partsLoader(indexesReader.Indexes,
 	func(l loaderCtx, folder *explorerNode, ix *pgmo.Index) *explorerNode {
 		n := l.partNode(folder, indexLabel(ix), NodeIndex, folder.data.Schema, ix.Name)
-		n.data.Disabled, n.data.NoCluster = !ix.Valid, clusterRefusal(ix)
+		n.data.Disabled, n.data.NoCluster, n.data.NoDelete = !ix.Valid, clusterRefusal(ix), indexDropRefusal(ix)
+		if ix.Exclusion {
+			n.data.NoConcurrent = "an exclusion constraint's index"
+		}
+		switch { // as pgmo's ScriptIndex refuses
+		case ix.Constraint != "":
+			n.data.NoScript = "script constraint " + ix.Constraint
+		case ix.Parent.Name != "":
+			n.data.NoScript = "script index " + ix.Parent.Name
+		}
 		n.detail = indexDetail(ix)
 		return n
 	})
@@ -263,6 +323,9 @@ var loadTriggersChildren = partsLoader(triggersReader.Triggers,
 		disabled := t.Enabled == pgmo.TriggerDisabled
 		n := l.partNode(folder, disabledLabel(t.Name, disabled), NodeTrigger, folder.data.Schema, t.Name)
 		n.data.Disabled = disabled
+		if t.Inherited {
+			n.data.NoDelete, n.data.NoRename, n.data.NoScript = inheritedPart, inheritedPart, inheritedScript
+		}
 		n.detail = triggerDetail(t)
 		return n
 	})

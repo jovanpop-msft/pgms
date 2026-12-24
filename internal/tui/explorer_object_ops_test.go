@@ -207,6 +207,9 @@ func TestObjectOpsWithheldByState(t *testing.T) {
 		{"template database", nodeData{Type: NodeDatabase, Name: "template1", DBName: "template1", Template: true}, "a template — clear Is Template in its Properties first"},
 		{"connected database", nodeData{Type: NodeDatabase, Name: sc.Server.CurrentDatabase(), DBName: sc.Server.CurrentDatabase()}, "pgMS is connected to it"},
 		{"connected role", nodeData{Type: NodeLoginRole, Name: "app"}, "the connected role"},
+		{"inherited column", nodeData{Type: NodeColumn, Name: "a", NoDelete: inheritedPart}, inheritedPart},
+		{"attached index", nodeData{Type: NodeIndex, Name: "i", NoDelete: indexDropRefusal(&pgmo.Index{Parent: pgmo.ObjectName{Name: "pi"}, Constraint: "c"})}, "part of index pi"},
+		{"key's index", nodeData{Type: NodeIndex, Name: "i", NoDelete: indexDropRefusal(&pgmo.Index{Constraint: "c"})}, "belongs to constraint c"},
 	} {
 		c.d.Owner, c.d.conn = "app", sc
 		items := a.objectOpsMenuItems(&explorerNode{data: c.d})
@@ -240,7 +243,7 @@ func TestObjectOpsGated(t *testing.T) {
 			t.Errorf("%s %s: enabled %v note %q, want %v %q", name, label, on, note, want, wantNote)
 		}
 	}
-	table := nodeData{Type: NodeTable, Schema: "app", Name: "t"}
+	table := nodeData{Type: NodeTable, Schema: "app", Name: "t", SchemaOwner: "other"}
 	for owner, want := range map[string]bool{"app": true, "grp": true, "other": false} {
 		d := table
 		d.Owner = owner
@@ -248,6 +251,35 @@ func TestObjectOpsGated(t *testing.T) {
 			check("table of "+owner, d, l, want, "needs ownership")
 		}
 	}
+	// A schema's owner drops what is in it, and no more.
+	inOwn := nodeData{Type: NodeFunction, Schema: "app", Name: "f", Owner: "other", SchemaOwner: "app"}
+	check("function in an owned schema", inOwn, "Delete...", true, "")
+	check("function in an owned schema", inOwn, "Rename...", false, "needs ownership")
+	inOwn.Type, inOwn.Table, inOwn.Relation = NodeTrigger, "t", NodeTable
+	check("trigger in an owned schema", inOwn, "Delete...", false, "needs ownership")
+	// Every statement names its object, so needs USAGE on the schema as well, the
+	// schema's owner included. An extension names no schema.
+	for typ, op := range objectOps {
+		if !namedInSchema(typ) {
+			continue
+		}
+		d := nodeData{Type: typ, Schema: "app", Name: "x", Table: "t", Relation: NodeTable, Owner: "app", SchemaOwner: "app"}
+		for _, usage := range []bool{false, true} {
+			d.SchemaGrants = []pgmo.PrivilegeGrant{}
+			if usage {
+				d.SchemaGrants = []pgmo.PrivilegeGrant{{Privilege: pgmo.PrivilegeUsage}}
+			}
+			check(op.noun, d, "Delete...", usage, "needs USAGE on the schema")
+			if op.rename != nil {
+				check(op.noun, d, "Rename...", usage, "needs USAGE on the schema")
+			}
+			if op.move != nil {
+				check(op.noun, d, "Move to Schema...", usage, "needs USAGE on the schema")
+			}
+		}
+	}
+	check("extension", nodeData{Type: NodeExtension, Schema: "app", Name: "x", Owner: "app", SchemaGrants: []pgmo.PrivilegeGrant{}},
+		"Delete...", true, "")
 	stat := nodeData{Type: NodeStatistic, Schema: "app", Name: "st", Table: "t", Relation: NodeTable, Owner: "other", RelationOwner: "app"}
 	check("statistics on an owned table", stat, "Delete...", true, "")
 	check("statistics on an owned table", stat, "Rename...", false, "needs ownership")
@@ -270,6 +302,54 @@ func TestObjectOpsGated(t *testing.T) {
 	check("owned database", db, "Rename...", false, "needs the CREATEDB attribute")
 	check("managed role", nodeData{Type: NodeGroupRole, Name: "managed"}, "Delete...", true, "")
 	check("unmanaged role", nodeData{Type: NodeGroupRole, Name: "other"}, "Rename...", false, "needs CREATEROLE with ADMIN OPTION on other")
+}
+
+// A listing reads its schemas only where a menu turns on them, once: for an
+// object of an owner whose privileges the role does not hold (Delete), and for
+// its own objects and their parts (every statement needs USAGE), unless the role
+// may use every schema. Not for system objects, another's relation's parts, or
+// what is in no schema.
+func TestReadSchemas(t *testing.T) {
+	for _, everySchema := range []bool{false, true} {
+		f := pgmotest.New(t)
+		f.Version = pgmo.PostgreSQL18
+		f.On("pg_control_system", pgmotest.Rows([]any{int64(77)}))
+		held := []string{}
+		if everySchema {
+			held = append(held, "pg_read_all_data")
+		}
+		f.On("pg_has_role", pgmotest.Rows([]any{"app", false, true, false, false, false, []string{"pg_read_all_data"}, held,
+			[]string{"app", "other"}, []bool{true, false}, []bool{false, false}, []bool{false, false}}))
+		reads := 0
+		list := rowsOf(schemaTypes, schemaRow("sales"))
+		f.On("FROM pg_catalog.pg_namespace n", func(q pgmotest.Query) pgmotest.Result { reads++; return list(q) })
+		sc := &dbconn.ServerConn{Server: f.Server()}
+		sc.ProbeCapabilities(t.Context())
+		l := loaderCtx{ctx: t.Context(), sc: sc}
+		node := func(typ NodeType, owner string, system bool) *explorerNode {
+			return &explorerNode{data: nodeData{Type: typ, Schema: "sales", Name: "x", Owner: owner, System: system}}
+		}
+		quiet := []*explorerNode{node(NodeExtension, "app", false), node(NodeTable, "other", true), node(NodeTrigger, "other", false)}
+		l.readSchemas(pgmotest.DefaultDatabase, quiet)
+		if reads != 0 {
+			t.Errorf("%d schema reads where no menu turns on one", reads)
+		}
+		for _, typ := range []NodeType{NodeTable, NodeFunction, NodeTrigger} {
+			reads = 0
+			own := node(typ, "app", false)
+			l.readSchemas(pgmotest.DefaultDatabase, append(quiet, own))
+			// The schema's ACL grants nothing: read, so not nil.
+			if want := !everySchema; (reads == 1) != want || (own.data.SchemaGrants != nil) != want {
+				t.Errorf("every schema %v: %d reads for an own %s, SchemaGrants %#v", everySchema, reads, nodeTypeName(typ), own.data.SchemaGrants)
+			}
+		}
+		reads = 0
+		n := node(NodeTable, "other", false)
+		l.readSchemas(pgmotest.DefaultDatabase, append(quiet, n, node(NodeView, "other", false)))
+		if reads != 1 || n.data.SchemaOwner == "" {
+			t.Errorf("%d schema reads, SchemaOwner %q; want one, and the owner", reads, n.data.SchemaOwner)
+		}
+	}
 }
 
 // The CASCADE checkbox is opt-in: unticked the DROP goes as is, ticked with

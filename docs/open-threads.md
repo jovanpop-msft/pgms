@@ -290,6 +290,9 @@ TLSv1.3. Left for the author to update (that file is preserved as is).
 
 ## P8.7a Delete, Rename, Move to Schema: what they leave out
 
+- **Known bug: Rename is offered without CREATE on the schema.** RENAME TO of a
+  table or function needs it besides USAGE ("permission denied for schema",
+  pg15 and pg18), a column's does not; the menu asks ownership and USAGE only.
 - **Force on Delete Database** (WITH (FORCE), never ticked when it opens)
   signals the other sessions; it does not get past a prepared transaction, an
   active logical slot or a subscription in the database, and a role that may
@@ -443,7 +446,8 @@ TLSv1.3. Left for the author to update (that file is preserved as is).
   REPEATABLE, OVERRIDING in odd places** are laid out inline and their
   unreserved words keep their case.
 - **The grid sort is code-point order**, not the column's collation; a
-  non-ISO DateStyle's timestamptz falls back to text.
+  date or timestamp of a non-ISO DateStyle, and an interval of an
+  IntervalStyle other than `postgres`, fall back to text.
 
 ## P9.8 session settings: what they leave out
 

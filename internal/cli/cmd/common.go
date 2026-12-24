@@ -89,6 +89,9 @@ func readError(err error) *output.Error {
 			"The role may not see what this read needs (the message names it). Use a role that may, or a superuser.")
 	case errors.Is(err, pgmo.ErrUnsupported), errors.Is(err, pgmo.ErrUnsupportedVersion):
 		return output.NewError(output.CodeUnsupported, msg, "")
+	case errors.Is(err, pgmo.ErrInvalidRequest):
+		// Refused before anything was sent: the call asked for what cannot be.
+		return usageError(msg, "")
 	}
 	if pe, ok := pgmo.AsPgError(err); ok {
 		e := sqlError(query.Message{Err: pe})

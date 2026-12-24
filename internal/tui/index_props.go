@@ -46,11 +46,13 @@ func (r indexRelation) noun() string {
 }
 
 // indexParent is what an index page needs of its relation: whether it is a
-// partitioned table, whose indexes hold no data, and its owner, whose
-// privileges an index write needs (an index has its table's owner).
+// partitioned table, whose indexes hold no data, its owner, whose privileges
+// an index write needs (an index has its table's owner), and its ACL, whose
+// MAINTAIN permits a REINDEX.
 type indexParent struct {
 	partitioned bool
 	owner       string
+	grants      []pgmo.PrivilegeGrant
 }
 
 // indexes reads the relation's indexes (both reads need a loaded handle) and
@@ -63,14 +65,14 @@ func (r indexRelation) indexes(ctx context.Context) ([]*pgmo.Index, indexParent,
 			return nil, indexParent{}, err
 		}
 		idxs, err := m.Indexes(ctx)
-		return idxs, indexParent{owner: m.Owner}, err
+		return idxs, indexParent{owner: m.Owner, grants: m.Privileges}, err
 	}
 	t, err := d.TableByName(ctx, r.schema, r.rel)
 	if err != nil {
 		return nil, indexParent{}, err
 	}
 	idxs, err := t.Indexes(ctx)
-	return idxs, indexParent{partitioned: t.IsPartitioned(), owner: t.Owner}, err
+	return idxs, indexParent{partitioned: t.IsPartitioned(), owner: t.Owner, grants: t.Privileges}, err
 }
 
 // find reads the index name, and what the pages need of its relation.
@@ -289,23 +291,28 @@ func pageIndexFragmentation(d *PropDialog, r indexRelation, name string) propPag
 			if err != nil {
 				return nil, nil, err
 			}
-			rows = append(rows, indexActionRows(d, r, name, gate.Target{Owner: parent.owner, Database: r.dbName, DatabaseOwner: database.Owner})...)
+			schema, err := database.SchemaByName(ctx, r.schema)
+			if err != nil {
+				return nil, nil, err
+			}
+			rows = append(rows, indexActionRows(d, r, i, gate.Target{Owner: parent.owner, Grants: parent.grants,
+				SchemaGrants: schemaGrants(schema), Database: r.dbName, DatabaseOwner: database.Owner})...)
 			return propsheet.NewForm(rows...), nil, nil
 		},
 	}
 }
 
-// indexActionRows are the Fragmentation page's actions on index name, each
+// indexActionRows are the Fragmentation page's actions on index i, each
 // offered while the gate permits it on t (the relation's owner, its
 // database's): REINDEX the maintainer's, ANALYZE of the relation the
-// database owner's too (maintenanceRights). Each runs as the tree's
+// database owner's too, both with USAGE on the schema (maintenanceRights). Each runs as the tree's
 // Maintenance cascade runs it (maintenance.Run), its progress in the status
 // row; a finished one stales the Details pane, and a REINDEX reloads the
 // relation's Indexes folder (CONCURRENTLY failing leaves an invalid
 // …_ccnew index there).
-func indexActionRows(d *PropDialog, r indexRelation, name string, t gate.Target) []propsheet.Row {
+func indexActionRows(d *PropDialog, r indexRelation, i *pgmo.Index, t gate.Target) []propsheet.Row {
 	idx := maintenance.Target{Scope: maintenance.ScopeIndex, DBName: r.dbName, Schema: r.schema,
-		Relation: r.rel, Index: name, MaterializedView: r.matview}
+		Relation: r.rel, Index: i.Name, MaterializedView: r.matview}
 	rel := maintenance.Target{Scope: maintenance.ScopeRelation, DBName: r.dbName, Schema: r.schema,
 		Relation: r.rel, MaterializedView: r.matview}
 	actions := []struct {
@@ -322,10 +329,12 @@ func indexActionRows(d *PropDialog, r indexRelation, name string, t gate.Target)
 	var btns []*widgets.Button
 	var refused string
 	for _, a := range actions {
-		rights := maintenanceRights(r.sc, a.op.Target, a.op)
-		if !gate.RightsAllow(facts, t, rights...) {
+		if a.op.Concurrently && i.Exclusion {
+			continue // refused whoever asks: an exclusion constraint's index
+		}
+		if missing := gate.Refusing(facts, t, maintenanceRights(r.sc, a.op.Target, a.op)...); missing != nil {
 			if refused == "" {
-				refused = gate.ReadOnlyReason(facts, t, rights...)
+				refused = gate.ReadOnlyReason(facts, t, missing...)
 			}
 			continue
 		}
