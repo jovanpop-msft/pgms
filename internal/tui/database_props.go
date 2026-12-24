@@ -29,7 +29,7 @@ import (
 //
 // The name is not edited here (Rename is the tree's, P8.7), nor the default
 // tablespace (ALTER DATABASE … SET TABLESPACE needs no session in the database,
-// and pgMS holds one: docs/open-threads.md § P8.5b).
+// and pgMS holds one: docs/open-threads.md § Properties, Server Settings and the gate).
 
 func databasePropPages(sc *db.ServerConn, name string) []propPage {
 	return []propPage{

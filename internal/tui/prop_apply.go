@@ -20,7 +20,7 @@ import (
 //
 // Not ported: watchBlocking (the spinner naming the session a write waits on —
 // pgMS cannot yet tell its own backend from another pgMS's,
-// docs/open-threads.md § P8.5a), the planned runs, and
+// docs/open-threads.md § Properties, Server Settings and the gate), the planned runs, and
 // gossms's permission advice (PostgreSQL's refusal already names the object and
 // the privilege; the gate is P8.6).
 

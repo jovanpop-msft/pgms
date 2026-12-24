@@ -9,7 +9,7 @@ import (
 
 // recordWriter is csv or tsv over export.RecordWriter, the writer the TUI's
 // Results To File uses: NULL an empty field, the empty string "", sets
-// separated by a blank line (docs/decisions.md § SQL NULL in results). Rows
+// separated by a blank line (docs/decisions.md § Results). Rows
 // only — no envelope, no cell clipping: a delimited file is an export, and
 // exports are lossless.
 type recordWriter struct {

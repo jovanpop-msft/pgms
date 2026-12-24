@@ -6,12 +6,12 @@ left undone, and the work still planned, is in `open-threads.md`.
 
 ## Foundations
 
-Decided with the author on 2026-11-20. The IDs are stable: code cites them.
+Decided with the author. The IDs are stable: code cites them.
 
 | # | Decision | Choice | Why |
 |---|---|---|---|
 | D1 | Driver | **pgx v5, native** (`pgxpool` + `pgconn`), not `database/sql` | COPY, notices interleaved with results, per-statement cancel, `LISTEN/NOTIFY`, OIDs and typed decoding. pgmo exposes its own narrow connection interface instead of `*sql.DB`, which is also what `pgmotest` fakes. |
-| D2 | Minimum server | **PostgreSQL 15** | The oldest lab cluster: every version gate is live-testable. PG 14 reaches EOL on 2026-11-12. |
+| D2 | Minimum server | **PostgreSQL 15** | The oldest lab cluster: every version gate is live-testable. PG 14 is past EOL. |
 | D3 | Module layout | Separate modules, **active `replace => ../pgmo`, `../tuikit` and `../gokit`** in pgms `go.mod` during development, commented out to tag | gossms's workflow and skill, unchanged. No `go.work` (both repos ignore it). |
 | D4 | v1 scope beyond the core | **EXPLAIN plan viewer**, **backup/restore through `pg_dump`/`pg_restore`**, **read-only replication view**, **pg_cron jobs** (create, change and delete too), **the command line** | Writes for logical replication are P16.3. |
 | D5 | Naming | Binary `pgms`; display name `pgMS`; config `~/.config/pgms/config.json` (`%APPDATA%\pgms`); `application_name` `pgMS`, `pgMS - Query`, `pgMS - Activity Monitor`; library package `pgmo`, its stdlib-only text layer `pgmo/pgsql`, its test kit `pgmotest` | Mirrors goSSMS / gosmo / `tsql` / `gosmotest`. |
@@ -19,13 +19,11 @@ Decided with the author on 2026-11-20. The IDs are stable: code cites them.
 | D7 | libpq files | pgms honours **`~/.pgpass` and `~/.pg_service.conf`** (service name in the Connect dialog; password falls back to `.pgpass` when none is saved) **plus** its own AES-256-GCM store, as goSSMS | Matches the lab setup (`docs/testing.md`) and every PostgreSQL user's habits. |
 | D8 | Docs set | Mirror gossms (root + `docs/`), and gosmo for pgmo | `docs/testing.md` is kept as the lab connectivity doc; goSSMS's "how to verify" content goes to `docs/verification.md`. |
 | D9 | Licences | pgmo **MIT** (as gosmo), pgms **GPL-3.0-or-later** (as gossms) | Already the `LICENSE` files in each repo. |
-| D10 | Lab clusters (Q1) | **Reconfigure all four**: preload `pg_stat_statements` and `pg_cron`, install `postgresql-NN-cron`, `wal_level = logical`, `cron.database_name = 'radu'`, `cron.use_background_workers = on` | Every phase live-testable. |
-| D11 | Shared non-TUI helpers (Q2) | **Module `github.com/radix29/gokit`** (`~/go/gokit`): `fileutil`, `textenc`, `textutil`, `export` and the JSON/XML formatters | pgms and gossms both import it (`docs/decisions.md` § gokit). |
-| D12 | `pg_dump` runner (Q3) | pgms `internal/dump` | pgmo stays a pure SQL library. |
-| D13 | Object Explorer (Q4) | One server node; each database expands on its own lazily opened pool (capped, LRU) | SSMS parity. |
-| D14 | Quoting in generated text (Q5) | Quote only when needed (`quote_ident` rule) | What `pg_dump` and PostgreSQL users write. |
-| D15 | Keybindings (Q6) | Identical to goSSMS; PostgreSQL-only actions on free keys only | goSSMS's F1 help is the reference. |
-| D16 | Logo (Q7) | Icons in `docs/ico` | Needed for packaging only. |
+| D11 | Shared non-TUI helpers | **Module `github.com/radix29/gokit`** (`~/go/gokit`): `fileutil`, `textenc`, `textutil`, `export` and the JSON/XML formatters | pgms and gossms both import it. It stays app-neutral: it refers to neither pgms nor pgmo, its README names no consuming app, and pgms-specific mapping (PostgreSQL types to `export.Kind`, the SQL formatter) stays in pgms. |
+| D12 | `pg_dump` runner | pgms `internal/dump` | pgmo stays a pure SQL library. |
+| D13 | Object Explorer | One server node; each database expands on its own lazily opened pool (capped, LRU) | SSMS parity. |
+| D14 | Quoting in generated text | Quote only when needed (`quote_ident` rule) | What `pg_dump` and PostgreSQL users write. |
+| D15 | Keybindings | Identical to goSSMS; PostgreSQL-only actions on free keys only | goSSMS's F1 help is the reference. |
 
 ## Dropped goSSMS features
 
@@ -329,8 +327,8 @@ aggregates, triggers, rules, languages, transforms) and CREATE for the rest,
 as gosmo falls back for non-module objects. `IfNotExists` uses PostgreSQL's own `IF NOT EXISTS`
 only: a `DO` block guard would hide what the script does and is not what
 `pg_dump` writes. A role's password cannot be read and a user mapping's is a
-secret: the first is a note, the second `PasswordPlaceholder`, unquoted, so the
-script fails to parse until it is replaced. An extension's member is never
+secret: the first is a note, the second the bare placeholder (§ The password
+placeholder is bare). An extension's member is never
 scripted on its own — a note names its extension — as `pg_dump` leaves it to
 `CREATE EXTENSION`.
 
@@ -360,13 +358,6 @@ simple protocol runs every statement in the text, a second statement is
 refused before anything is sent. Every ungated option is sent explicitly
 true or false, so release defaults (18's `BUFFERS` under `ANALYZE`) never
 change a plan's shape.
-
-## gokit: app-neutral
-
-pgms uses gokit (D11), and gossms does too. gokit
-refers to neither pgms nor pgmo: it is a generic stdlib library, its README
-names no consuming app, and pgms-specific mapping (PostgreSQL types to
-`export.Kind`, the SQL formatter) stays in pgms.
 
 ## Saved connections: libpq fields, a fresh password binding
 
@@ -505,9 +496,9 @@ Ports goSSMS's `objectOp` table, flows and Details-pane batch Delete.
 The CASCADE checkbox is offered only where the DROP takes one and is
 unticked on every showing (pgmo's `DropOptions.Cascade` is never a
 default); a database's Delete is the typed confirmation, a role and a
-database are deleted one at a time. Rename's prompt takes a name as SQL
-writes one — folded by `pgsql.FoldIdent`, starting at the old name quoted —
-so accepting it unchanged is no change and `"Sales"` keeps its case.
+database are deleted one at a time. Rename's prompt takes a typed name (§ Names
+match exactly) and starts at the old name quoted, so accepting it unchanged
+is no change and `"Sales"` keeps its case.
 Object state withholds before the gate (`objectWithheld`: system, extension
 member, template, connected database or role), so a greyed item never sends
 the user after a privilege that cannot help. The rights are PostgreSQL's
@@ -523,8 +514,8 @@ every option it takes, so one statement where PostgreSQL allows: CREATE ROLE
 … IN ROLE/ROLE/ADMIN, CREATE DATABASE … WITH, CREATE TABLESPACE … WITH),
 then the grants and the comment on the created object. A failure after the
 CREATE counts the object as created and names the page that did not land.
-The name is typed as SQL writes one, folded by `pgsql.FoldIdent` as Rename's
-is, and refused over 63 bytes rather than truncated by the server. A field
+The name is a typed one (§ Names match
+exactly), refused over 63 bytes rather than truncated by the server. A field
 left at the server's or the template's default is left out of the statement,
 so Script Changes shows what was chosen. The Privileges page starts PUBLIC
 at its kind's defaults (pgmo's `SecurableKind.PublicDefaults`: CONNECT and
@@ -544,7 +535,7 @@ and IntelliSense all walk text with it.
 - **Statements end where psql ends them**: a `;` outside parentheses and
   outside a `CREATE [OR REPLACE] FUNCTION|PROCEDURE … BEGIN ATOMIC` body
   (psqlscan.l's heuristic: BEGIN, CASE inside one, END). No verb-based cut as
-  goSSMS's: PostgreSQL needs the `;`. Unlike psql, empty statements (`;;`) and
+  goSSMS's, except in completion (§ Completion): PostgreSQL needs the `;`. Unlike psql, empty statements (`;;`) and
   comment-only ones are dropped rather than sent. A leading `--` comment is
   dropped and a leading block comment kept, as psql does (a `pg_hint_plan`
   hint lives there).
@@ -1019,24 +1010,18 @@ protocol.
   runs, while SELECT To `pg_stat_activity` is everyday. A system database
   is offered whole, as gossms's.
 - **No database context in the text**: PostgreSQL has no USE, so the
-  script is bare and the destination supplies the database (New Query
-  Window opens on the object's database). A routine is named by its
-  argument type OIDs (`Target.Args`, pgmo's identity), not the tree's
-  type-name text.
-
-## Script As in Object Explorer: gossms's cascade, the window on the object's database
-
-- **gossms's `scripting.go`, ported**: Script <Noun> as ▸ verb ▸ New Query
-  Editor Window / File... / Clipboard, spliced above Rename/Delete. Login
-  and group roles are both "Script Role as". Not gated: every role reads
-  the catalogs pgmo scripts from.
-- **The destination supplies the database** (no USE): the query window
+  script is bare and the destination supplies the database: the query window
   opens on the object's database; a database's own script opens on the
   connection's database, since CREATE and DROP DATABASE run from another.
   File and Clipboard carry the bare text.
-- **A routine node carries its argument type OIDs** (`nodeData.ArgTypes`,
-  never nil), not resolved again from the type names, so the script names
-  the overload the row shows, a zero-argument one included.
+- **A routine is named by its argument type OIDs** (`Target.Args`, pgmo's
+  identity; the tree's `nodeData.ArgTypes`, never nil), not resolved again from
+  the type names, so the script names the overload the row shows, a
+  zero-argument one included.
+- **Object Explorer's cascade is gossms's `scripting.go`, ported**: Script
+  <Noun> as ▸ verb ▸ New Query Editor Window / File... / Clipboard, spliced
+  above Rename/Delete. Login and group roles are both "Script Role as". Not
+  gated: every role reads the catalogs pgmo scripts from.
 
 ## Generate Scripts: gossms's sheet, an Objects page of kinds, pg_dump as a second engine
 
@@ -2175,6 +2160,7 @@ gossms's `security` reads (`docs/cli.md` § Security).
   relation is an object listing, and `--effective --scope all` would mean a
   connection per database for little more than `--scope server`'s CONNECT
   rows, so it is a usage error.
+
 ## Command line: what the writing commands share
 
 - **`--confirm` only where something is lost or ended** that no other command
@@ -2290,7 +2276,7 @@ gossms's rule, over tuikit's `Editor.SetTabExpansion` (the author).
   `--all`**; `--from` for RESTORE's device. An existing file is refused
   rather than appended to: a dump file holds one backup.
 - **History is the TUI's `backup_history.json`**, kept by cluster; the
-  command line records its backups there, the one config file it writes.
+  command line records its backups there.
 - **Restore into an existing database needs `--confirm`** (§ Command line:
   what the writing commands share) whatever the switches; a missing one is
   created, since the caller named it.

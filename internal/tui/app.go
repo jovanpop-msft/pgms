@@ -5,7 +5,7 @@
 // The frame (this file, app_events.go, app_focus.go, app_dialogs.go, menu.go
 // and the dialogs they open) is gossms's internal/tui at ffa8e8b6afc7 adapted:
 // what stays is every mechanism whose action exists in pgms yet; the rest
-// arrives with the phase that brings its action (docs/open-threads.md § P7.4).
+// arrives with the phase that brings its action (docs/open-threads.md § Connect dialog and status bar).
 package tui
 
 import (

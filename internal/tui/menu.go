@@ -20,7 +20,7 @@ import (
 //
 // gossms's menus, holding the items whose action exists in pgms; each further
 // item lands with its action, in gossms's position (docs/open-threads.md
-// § P7.4). The Query menu is app_query_actions.go's queryMenu.
+// § Connect dialog and status bar). The Query menu is app_query_actions.go's queryMenu.
 //
 // An item marked Global owns its Shortcut app-wide (MenuBar.DispatchShortcut
 // from handleKey), gated by its Enabled; the rest are display-only, the key
