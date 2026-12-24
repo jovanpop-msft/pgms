@@ -17,6 +17,10 @@ One entry per issue, with any decision taken; what could not be decided is under
    the one on screen** (pgms; port of gossms 827ac42).
 3. **`pg_catalog.` at the end of a line left the object on the next line
    uncoloured** (pgms; the idea of gossms 09adb2e).
+4. **A foreign table that is a partition came back with its parent's column
+   order** (pgmo; fix 5 of the last loop, for foreign tables). Found by
+   scripting every contrib module's regression database whole on pg15 and pg18
+   (95 databases) and comparing with pg_dump: this was the only difference.
 
 ## Needs the author
 
