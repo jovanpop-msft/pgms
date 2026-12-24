@@ -118,10 +118,10 @@ func ScriptCommands(d Deps) []*spec.Command {
 			Path:    []string{"script"},
 			Summary: "Generate SQL scripts, as Object Explorer's Script As does",
 			Description: "The script is generated, never run: each command reads the catalog and answers the text " +
-				"Script As would put in a query window, with its default options (schema-qualified names, IF EXISTS " +
-				"guards on DROP, owner, comments and privileges). A script carries no database context — PostgreSQL " +
-				"has no USE — so it runs on the database it was read from. script db --objects scripts a whole " +
-				"database's objects in dependency order.",
+				"Script As would put in a query window, with its default options (schema-qualified names, owner, " +
+				"comments and privileges). A script carries no database context — PostgreSQL has no USE — so it " +
+				"runs on the database it was read from. script db --objects scripts a whole database's objects in " +
+				"dependency order.",
 			Class: spec.ClassRead,
 		},
 		{

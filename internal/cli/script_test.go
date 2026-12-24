@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/radix29/pgmo"
 	"github.com/radix29/pgms/internal/config"
 	"github.com/radix29/pgms/internal/db"
 )
@@ -74,5 +75,17 @@ func TestScriptRefusedBeforeConnecting(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(existing); string(got) != "keep" {
 		t.Errorf("the existing file was written: %q", got)
+	}
+}
+
+// TestScriptHelpDefaults: the script group's help promises IF EXISTS on DROP
+// only if the default options Script As writes with ask for it.
+func TestScriptHelpDefaults(t *testing.T) {
+	r := runMain(t, "help", "script")
+	if r.exit != 0 || !strings.Contains(r.stdout, "default options (schema-qualified names, ") {
+		t.Fatalf("help script: exit %d\n%s", r.exit, r.stdout)
+	}
+	if got, want := strings.Contains(r.stdout, "IF EXISTS"), pgmo.DefaultScriptOptions().IfExists; got != want {
+		t.Errorf("help script names IF EXISTS: %v, the default options write it: %v\n%s", got, want, r.stdout)
 	}
 }
