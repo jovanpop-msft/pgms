@@ -3,10 +3,14 @@ package tui
 import (
 	"context"
 	"math"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/radix29/pgmo"
+	"github.com/radix29/pgmo/pgmotest"
+	"github.com/radix29/pgms/internal/db"
 	"github.com/radix29/tuikit/propsheet"
 )
 
@@ -42,6 +46,58 @@ func TestIndexStatsRowsUnmeasured(t *testing.T) {
 		n, ok := rows[0].(*propsheet.NoteRow)
 		if !ok || !strings.Contains(n.Text(), tc.want) {
 			t.Errorf("%s: row %#v, want a note with %q", tc.name, rows[0], tc.want)
+		}
+	}
+}
+
+// The Fragmentation page offers its actions by the relation's ACL as well as
+// its owner, as the tree's Maintenance cascade does: a role granted MAINTAIN
+// (17 and later) keeps Reindex. An exclusion constraint's index has no Reindex
+// Concurrently, which the server refuses whoever asks.
+func TestIndexFragmentationActions(t *testing.T) {
+	f := pgmotest.New(t)
+	f.Version = pgmo.PostgreSQL18
+	f.On("pg_control_system", pgmotest.Rows([]any{int64(77)}))
+	f.On("pg_has_role", pgmotest.Rows([]any{"app", false, true, false, false, false, []string{}, []string{},
+		[]string{"app", "other", "own"}, []bool{true, false, false}, []bool{false, false, false}, []bool{false, false, false}}))
+	table := tableRow("app", "t", "", false)
+	table[19], table[20], table[21], table[22] = []string{"app"}, []string{"own"}, []string{"MAINTAIN"}, []bool{false}
+	f.On("FROM pg_catalog.pg_class c\nJOIN", rowsOf(tableTypes, table))
+	index := func(oid uint32, name, method string, exclusion bool) []any {
+		return []any{oid, name, "CREATE INDEX", method, false, false, exclusion, false, false, true,
+			[]string{"a"}, []string{}, "", "", "", nil, "", "", "", nil, nil, false, "", ""}
+	}
+	f.On("FROM pg_catalog.pg_index i", rowsOf([]uint32{pgtype.OIDOID, pgtype.TextOID, pgtype.TextOID, pgtype.TextOID,
+		pgtype.BoolOID, pgtype.BoolOID, pgtype.BoolOID, pgtype.BoolOID, pgtype.BoolOID, pgtype.BoolOID,
+		pgtype.TextArrayOID, pgtype.TextArrayOID, pgtype.TextOID, pgtype.TextOID, pgtype.TextOID, pgtype.TextArrayOID,
+		pgtype.TextOID, pgtype.TextOID, pgtype.TextOID, pgtype.Int4ArrayOID, pgtype.Int4ArrayOID, pgtype.BoolOID,
+		pgtype.TextOID, pgtype.TextOID}, index(1, "ex", "gist", true), index(2, "h", "hash", false)))
+	database := databaseRow(pgmotest.DefaultDatabase, false, true, -1)
+	database[2] = "other"
+	f.On("FROM pg_catalog.pg_database d", rowsOf(databaseTypes, database))
+	sc := &db.ServerConn{Server: f.Server()}
+	sc.ProbeCapabilities(t.Context())
+
+	a := newTestApp()
+	r := indexRelation{sc: sc, dbName: pgmotest.DefaultDatabase, schema: "app", rel: "t"}
+	for name, want := range map[string][]string{
+		"ex": {"Reindex", "Analyze"},
+		"h":  {"Reindex", "Reindex Concurrently", "Analyze"},
+	} {
+		form, _, err := pageIndexFragmentation(a.propDialog(), r, name).load(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, row := range form.Rows() {
+			if b, ok := row.(*propsheet.ButtonsRow); ok {
+				for _, btn := range b.Buttons() {
+					got = append(got, btn.Label())
+				}
+			}
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: actions %v, want %v", name, got, want)
 		}
 	}
 }

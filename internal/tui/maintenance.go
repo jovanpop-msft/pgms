@@ -122,15 +122,17 @@ func maintenanceGateTarget(node *explorerNode) gate.Target {
 	return t
 }
 
-// maintenanceWithheld is why command on n is withheld whatever the role
-// holds, "" when it is not: a database no one may connect to cannot run a
-// statement, and CLUSTER refuses some indexes.
-func maintenanceWithheld(n nodeData, command maintenance.Command) string {
-	if n.Type == NodeDatabase && n.Disabled {
+// maintenanceWithheld is why op on n is withheld whatever the role holds, ""
+// when it is not: a database no one may connect to cannot run a statement,
+// and CLUSTER and CONCURRENTLY refuse some objects.
+func maintenanceWithheld(n nodeData, op maintenance.Op) string {
+	switch {
+	case n.Type == NodeDatabase && n.Disabled:
 		return "it allows no connections"
-	}
-	if command == maintenance.Cluster {
+	case op.Command == maintenance.Cluster:
 		return n.NoCluster
+	case op.Concurrently && (op.Command == maintenance.Refresh || n.Type == NodeIndex):
+		return n.NoConcurrent
 	}
 	return ""
 }
@@ -155,7 +157,7 @@ func (a *App) maintenanceMenuItems(node *explorerNode) []controls.MenuItem {
 			op := v.op
 			op.Target = target
 			item := controls.MenuItem{Label: v.label, Action: func() { a.confirmMaintenance(node, op) }}
-			if why := maintenanceWithheld(d, op.Command); why != "" {
+			if why := maintenanceWithheld(d, op); why != "" {
 				item.Enabled = func() bool { return false }
 				item.Note = why
 			} else {
@@ -251,7 +253,7 @@ func maintenancePrompt(op maintenance.Op) (title, prompt string) {
 // was gated on: the item is only the first of two guards.
 func maintenanceAllowed(node *explorerNode, op maintenance.Op) bool {
 	sc := resolveConn(node)
-	if maintenanceWithheld(node.data, op.Command) != "" || node.data.System {
+	if maintenanceWithheld(node.data, op) != "" || node.data.System {
 		return false
 	}
 	return gate.RightsAllow(gate.FactsOf(sc), maintenanceGateTarget(node), maintenanceRights(sc, op.Target, op)...)

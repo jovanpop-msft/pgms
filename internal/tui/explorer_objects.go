@@ -147,10 +147,22 @@ func viewsLoader(system bool) childLoader {
 var loadMaterializedViewsChildren = familyLoader((*pgmo.Database).MaterializedViews, pgmo.ObjectFilter{}, NodeServer,
 	func(l loaderCtx, dbName string, v *pgmo.MaterializedView) *explorerNode {
 		n := l.schemaNode(NodeMaterializedView, dbName, v.Schema, v.Name, v.Extension)
-		n.data.Grants = v.Privileges
+		n.data.Grants, n.data.NoConcurrent = v.Privileges, concurrentRefreshRefusal(v)
 		owned(n, v.Owner, v.IsSystem).detail = materializedViewDetail(v)
 		return n
 	})
+
+// concurrentRefreshRefusal is why the server refuses to refresh v
+// CONCURRENTLY, "" when it does not.
+func concurrentRefreshRefusal(v *pgmo.MaterializedView) string {
+	switch {
+	case !v.Populated:
+		return "not populated yet"
+	case !v.ConcurrentKey:
+		return "needs a unique index on columns"
+	}
+	return ""
+}
 
 // loadForeignTablesChildren leaves a foreign partition to its parent's
 // Partitions folder, as tablesLoader does.

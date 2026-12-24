@@ -245,6 +245,10 @@ type nodeData struct {
 	// NoCluster is why CLUSTER refuses an index (clusterRefusal), "" when it
 	// takes it.
 	NoCluster string
+	// NoConcurrent is why REINDEX CONCURRENTLY refuses an index, or REFRESH …
+	// CONCURRENTLY a materialized view (concurrentRefreshRefusal), "" when it
+	// takes it.
+	NoConcurrent string
 	// NoDelete, NoRename and NoMove are why the server refuses to drop, rename
 	// or move an object whoever asks (inheritedPart, indexDropRefusal), "" when
 	// it takes it. NoScript is why a part has no script of its own. NoCall is

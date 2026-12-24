@@ -275,6 +275,9 @@ var loadIndexesChildren = partsLoader(indexesReader.Indexes,
 	func(l loaderCtx, folder *explorerNode, ix *pgmo.Index) *explorerNode {
 		n := l.partNode(folder, indexLabel(ix), NodeIndex, folder.data.Schema, ix.Name)
 		n.data.Disabled, n.data.NoCluster, n.data.NoDelete = !ix.Valid, clusterRefusal(ix), indexDropRefusal(ix)
+		if ix.Exclusion {
+			n.data.NoConcurrent = "an exclusion constraint's index"
+		}
 		switch { // as pgmo's ScriptIndex refuses
 		case ix.Constraint != "":
 			n.data.NoScript = "script constraint " + ix.Constraint

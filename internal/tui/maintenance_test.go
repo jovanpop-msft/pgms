@@ -139,6 +139,26 @@ func TestMaintenanceGated(t *testing.T) {
 		check("index CLUSTER may refuse", underDB(sc18, "app", idx), "Reindex...", true, "")
 	}
 
+	// CONCURRENTLY refuses an exclusion constraint's index, though REINDEX TABLE
+	// CONCURRENTLY only skips it, and a view it has no key for.
+	idx.NoConcurrent = "an exclusion constraint's index"
+	check("exclusion index", underDB(sc18, "app", idx), "Reindex Concurrently...", false, idx.NoConcurrent)
+	check("exclusion index", underDB(sc18, "app", idx), "Reindex...", true, "")
+	for _, c := range []struct {
+		v    pgmo.MaterializedView
+		want string
+	}{
+		{pgmo.MaterializedView{Populated: true, ConcurrentKey: true}, ""},
+		{pgmo.MaterializedView{Populated: true}, "needs a unique index on columns"},
+		{pgmo.MaterializedView{ConcurrentKey: true}, "not populated yet"},
+	} {
+		mv := nodeData{Type: NodeMaterializedView, Schema: "app", Name: "m", DBName: "d", Owner: "app", conn: sc18,
+			NoConcurrent: concurrentRefreshRefusal(&c.v)}
+		check("view", underDB(sc18, "app", mv), "Refresh Data Concurrently...", c.want == "", c.want)
+		check("view", underDB(sc18, "app", mv), "Refresh Data...", true, "")
+		check("view", underDB(sc18, "app", mv), "Reindex Concurrently...", true, "")
+	}
+
 	db := nodeData{Type: NodeDatabase, Name: "d", DBName: "d", Owner: "other", conn: sc15}
 	check("other's database", &explorerNode{data: db}, "Reindex...", false, "needs ownership")
 	db.Owner = "app"

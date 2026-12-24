@@ -43,6 +43,20 @@ One entry per issue, with any decision taken; what could not be decided is under
    on every object. *Decision:* the schemas' owners are read only when a listing
    holds an object the role could not otherwise drop, so a superuser's tree
    costs no extra query.
+7. **The Maintenance menu offered commands the server always refuses** (pgms,
+   pgmo): Reindex Concurrently on an exclusion constraint's index (also from 18
+   a WITHOUT OVERLAPS key's), and Refresh Data Concurrently on a materialized
+   view that is not populated or has no unique index on plain columns. Both are
+   greyed with the reason, and the index's Fragmentation page has no Reindex
+   Concurrently button there. pgmo reads the view's fact as the new
+   `MaterializedView.ConcurrentKey`. Found by running every command the menu
+   offers on every table, view and index of two databases on pg15 and pg18.
+   *Decision:* Reindex Concurrently on a **table** with such an index stays
+   offered: the server rebuilds the rest and says what it skipped.
+8. **Index Properties' Fragmentation page hid Reindex and Analyze from a role
+   granted MAINTAIN** (pgms, PostgreSQL 17 and later), while the tree's menu
+   offered them: the page did not pass the relation's privileges to the
+   permission check.
 
 ## Needs the author
 
