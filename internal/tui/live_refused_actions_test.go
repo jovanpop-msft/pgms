@@ -14,12 +14,13 @@ import (
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgms/internal/config"
 	"github.com/radix29/pgms/internal/db"
+	"github.com/radix29/pgms/internal/scripting"
 )
 
-// Delete and Rename on a relation's parts are withheld exactly where the server
-// refuses them: each is run on every part, in a transaction rolled back. Run as
-// TestLiveUsedBy.
-func TestLiveInheritedPartsWithheld(t *testing.T) {
+// Delete, Rename and Move to Schema on a relation's parts, a sequence and a type
+// are withheld exactly where the server refuses them: each is run on every one,
+// in a transaction rolled back. Run as TestLiveUsedBy.
+func TestLiveRefusedActionsWithheld(t *testing.T) {
 	if *livedb == "" {
 		t.Skip("no -livedb")
 	}
@@ -60,11 +61,48 @@ func TestLiveInheritedPartsWithheld(t *testing.T) {
 		CREATE TABLE @.ip (a int CONSTRAINT ick CHECK (a > 0), b int NOT NULL);
 		CREATE TABLE @.ic (z int) INHERITS (@.ip);
 		CREATE TABLE @.ic2 (a int CONSTRAINT ick CHECK (a > 0), b int NOT NULL, z int);
-		ALTER TABLE @.ic2 INHERIT @.ip`, "@", schema)); err != nil {
+		ALTER TABLE @.ic2 INHERIT @.ip;
+		CREATE TYPE @.ty AS (q int, w text);
+		CREATE TABLE @.tt OF @.ty (PRIMARY KEY (q));
+		CREATE TABLE @.se (i int GENERATED ALWAYS AS IDENTITY, s serial);
+		CREATE SEQUENCE @.free;
+		CREATE TYPE @.rg AS RANGE (SUBTYPE = int);
+		CREATE TYPE @.shell`, "@", schema)); err != nil {
 		t.Fatal(err)
 	}
 	l, dbName, undo, withheld := loaderCtx{ctx: ctx, sc: sc}, sc.Server.CurrentDatabase(), errors.New("undo"), 0
-	for _, rel := range []string{"r", "p", "p1", "ip", "ic", "ic2"} {
+	check := func(n *explorerNode) {
+		if f, ok := scriptFamilies[n.data.Type]; ok {
+			_, err := scripting.For(f.family, scripting.Create)(ctx, sc.Server, scriptTarget(n.data))
+			if (err != nil) != (n.data.NoScript != "") {
+				t.Errorf("%s %s: script withheld %q, pgmo says %v", n.data.Table, n.label, n.data.NoScript, err)
+			}
+		}
+		op := objectOpFor(n.data)
+		acts := map[objectAction]func(context.Context) error{
+			actionDelete: func(ctx context.Context) error { return op.drop(ctx, sc, n.data, true) },
+			actionRename: func(ctx context.Context) error { return op.rename(ctx, sc, n.data, "renamed") },
+		}
+		if op.move != nil {
+			acts[actionMove] = func(ctx context.Context) error { return op.move(ctx, sc, n.data, "public") }
+		}
+		for act, run := range acts {
+			err := sc.Server.InTransaction(ctx, func(ctx context.Context) error {
+				if err := run(ctx); err != nil {
+					return err
+				}
+				return undo
+			})
+			why := objectWithheld(sc, n.data, act)
+			if why != "" {
+				withheld++
+			}
+			if refused := !errors.Is(err, undo); refused != (why != "") {
+				t.Errorf("%s %s, action %v: withheld %q, the server says %v", n.data.Table, n.label, act, why, err)
+			}
+		}
+	}
+	for _, rel := range []string{"r", "p", "p1", "ip", "ic", "ic2", "tt"} {
 		for folderType, load := range map[NodeType]childLoader{
 			NodeColumns: loadColumnsChildren, NodeConstraints: loadConstraintsChildren,
 			NodeIndexes: loadIndexesChildren, NodeTriggers: loadTriggersChildren,
@@ -79,25 +117,18 @@ func TestLiveInheritedPartsWithheld(t *testing.T) {
 				if rel == "p" && n.data.Type == NodeColumn && n.data.Name == "a" {
 					continue // the partition key: refused, with nothing here to tell it
 				}
-				op := objectOpFor(n.data)
-				for act, run := range map[objectAction]func(context.Context) error{
-					actionDelete: func(ctx context.Context) error { return op.drop(ctx, sc, n.data, true) },
-					actionRename: func(ctx context.Context) error { return op.rename(ctx, sc, n.data, "renamed") },
-				} {
-					err := sc.Server.InTransaction(ctx, func(ctx context.Context) error {
-						if err := run(ctx); err != nil {
-							return err
-						}
-						return undo
-					})
-					why := objectWithheld(sc, n.data, act)
-					if why != "" {
-						withheld++
-					}
-					if refused := !errors.Is(err, undo); refused != (why != "") {
-						t.Errorf("%s %s, action %v: withheld %q, the server says %v", rel, n.label, act, why, err)
-					}
-				}
+				check(n)
+			}
+		}
+	}
+	for _, folderType := range []NodeType{NodeSequences, NodeDataTypes} {
+		nodes, err := childLoaders[folderType](l, l.folder(folderType, dbName))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, n := range nodes {
+			if n.data.Schema == schema {
+				check(n)
 			}
 		}
 	}

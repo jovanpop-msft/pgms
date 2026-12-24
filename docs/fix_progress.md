@@ -21,14 +21,20 @@ One entry per issue, with any decision taken; what could not be decided is under
    order** (pgmo; fix 5 of the last loop, for foreign tables). Found by
    scripting every contrib module's regression database whole on pg15 and pg18
    (95 databases) and comparing with pg_dump: this was the only difference.
-5. **Delete and Rename were offered on what a child table or partition inherits,
-   and always failed** (pgms): its inherited columns, constraints and triggers,
-   an index attached to the parent's, and an index backing a constraint. They
-   are greyed with the reason now, as is Script Trigger as on a partition's copy
-   (`pgms script object` on one exits 2, not 1). A live test runs every Delete
-   and Rename on pg15 and pg18 and checks they are withheld exactly where the
-   server refuses. *Decision:* a partition key's column stays offered, the tree
-   not knowing the key's columns.
+5. **Object Explorer offered actions the server or pgmo always refuses** (pgms).
+   Found by running every Delete, Rename, Move and Script As of the whole tree
+   over PostgreSQL's regression database, on pg15 and pg18, in transactions
+   rolled back. Greyed with the reason now: Delete and Rename on what a child
+   table or partition inherits (columns, constraints, triggers), on an index
+   attached to a parent's or backing a constraint, on a typed table's columns;
+   Move on a sequence a column owns; Delete on an identity's sequence and a
+   multirange type; Script As on an inherited constraint or trigger and a
+   constraint's index; SELECT To on a trigger function. `pgms script object` on
+   one exits 2, not 1. A live test checks they are withheld exactly where the
+   server refuses. *Decision:* a partition key's column and a range type's
+   constructor functions stay offered: the listings do not tell them, and the
+   server's message does. The same crawl loaded every Details pane and
+   Properties page without an error, and no unedited page writes anything.
 
 ## Needs the author
 

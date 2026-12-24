@@ -64,6 +64,8 @@ func objectWithheld(sc *db.ServerConn, n nodeData, act objectAction) string {
 		return n.NoDelete
 	case act == actionRename && n.NoRename != "":
 		return n.NoRename
+	case act == actionMove && n.NoMove != "":
+		return n.NoMove
 	case n.System && (n.Type == NodeLoginRole || n.Type == NodeGroupRole):
 		return "a predefined role"
 	case n.System:

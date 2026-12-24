@@ -26,7 +26,7 @@ PostgreSQL's rules:
 - **What the server refuses whoever asks is withheld by the object's state,
   not the gate** (`objectWithheld`): a relation's inherited part, an index
   attached to a parent's or backing a constraint (`nodeData.NoDelete`,
-  `NoRename`). `TestLiveInheritedPartsWithheld` runs each on the server.
+  `NoRename`). `TestLiveRefusedActionsWithheld` runs each on the server.
 - **A page is gated inside its load**, not before it as goSSMS's
   `requires`: ownership needs the owner the load reads. A gated page keeps
   its rows but is read-only under the banner and returns no apply.

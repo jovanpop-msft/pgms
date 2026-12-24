@@ -167,6 +167,9 @@ func functionsLoader(system bool) childLoader {
 	f, sys := systemHalf(system, NodeSystemFunctions)
 	return familyLoader((*pgmo.Database).Functions, f, sys, func(l loaderCtx, dbName string, fn *pgmo.Function) *explorerNode {
 		n := l.routineNode(NodeFunction, dbName, &fn.RoutineIdentity, fn.Extension)
+		if fn.ReturnType == "trigger" || fn.ReturnType == "event_trigger" {
+			n.data.NoCall = "called by its triggers alone"
+		}
 		owned(n, fn.Owner, fn.IsSystem).detail = functionDetail(fn)
 		return n
 	})
@@ -191,6 +194,12 @@ func aggregatesLoader(system bool) childLoader {
 var loadSequencesChildren = familyLoader((*pgmo.Database).Sequences, pgmo.ObjectFilter{}, NodeServer,
 	func(l loaderCtx, dbName string, s *pgmo.Sequence) *explorerNode {
 		n := l.schemaNode(NodeSequence, dbName, s.Schema, s.Name, s.Extension)
+		if s.IsOwned() {
+			n.data.NoMove = "moves with its table " + s.OwnedBy.Name
+			if s.Identity {
+				n.data.NoDelete = "an identity column's: " + s.OwnedBy.Name + "." + s.OwnedByColumn
+			}
+		}
 		owned(n, s.Owner, s.IsSystem).detail = sequenceDetail(s)
 		return n
 	})
@@ -199,6 +208,12 @@ func typesLoader(system bool) childLoader {
 	f, sys := systemHalf(system, NodeSystemDataTypes)
 	return familyLoader((*pgmo.Database).Types, f, sys, func(l loaderCtx, dbName string, t *pgmo.Type) *explorerNode {
 		n := l.schemaNode(NodeDataType, dbName, t.Schema, t.Name, t.Extension)
+		switch {
+		case t.Kind == pgmo.TypeMultirange:
+			n.data.NoDelete = "dropped with its range type " + t.Range.Name
+		case t.Kind == pgmo.TypePseudo && !t.IsSystem: // CREATE TYPE name; alone
+			n.data.NoRename, n.data.NoMove = "only a shell type", "only a shell type"
+		}
 		owned(n, t.Owner, t.IsSystem).detail = typeDetail(t)
 		return n
 	})
