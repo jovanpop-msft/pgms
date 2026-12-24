@@ -15,7 +15,11 @@ being done, or is blocked.
 
 ## Known bugs
 
-None recorded.
+- **An analyzed MERGE into a partitioned table does not open as a plan**
+  ("invalid character ':' after array element"). The server's own JSON is
+  invalid there (pg15 and pg18): it writes "Tuples Inserted" and the other
+  counts inside the "Target Tables" array. pgmo's `parseExplain` would have to
+  repair it.
 
 ## Release: what the first run needs
 
@@ -84,10 +88,7 @@ Offline tests pass; Browser is live-tested on Azure PostgreSQL and MSIT Fabric.
 - **A grown Hash** ("Batches: 4 (originally 1)") in a live plan.
 - **Drag onto the editor** (tmux sends no mouse events).
 - **Latency charts**: coverage and scale contraction after an outlier leaves.
-- **CLI** `db set`, `server config` changes, `maint restore`.
-- Plan text over the regression suite's EXPLAINs; its SQL through the formatter
-  and classifier on pg15.
-- Permission crawls on pg16 and pg17; anything on Windows.
+- The TUI on Windows (its unit tests pass there).
 
 ## Connect dialog and status bar
 
@@ -222,7 +223,7 @@ Offline tests pass; Browser is live-tested on Azure PostgreSQL and MSIT Fabric.
 - An overestimate under a Merge Join or one-row subplan can go unreported.
 - A Gather that never ran gives its input one process.
 - psql's aligned output does not open as a plan.
-- The Text tab guesses a trigger's relation; an estimated plan judges a Seq
+- The Text tab names a trigger's relation only where the plan shows a second one; an estimated plan judges a Seq
   Scan by expected rows; no statement text for EXPLAIN of several.
 - Writes are told by keyword (a writing function does not prompt; a column
   named `insert` does). Sequences, dblink and notices are not undone. No

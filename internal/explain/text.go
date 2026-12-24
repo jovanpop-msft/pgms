@@ -2,6 +2,7 @@ package explain
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 
 	"github.com/radix29/pgmo"
@@ -19,9 +20,9 @@ import (
 // corpus's statements (testdata/*.txt).
 //
 // What the JSON does not say, the text is rebuilt from as best it can: a
-// trigger's relation is named when the statement's triggers are on more
-// than one (the server also names it when a trigger fired on a table the
-// statement did not modify), and "Inner Unique" is written only on a
+// trigger's relation is named when the plan shows a second one
+// (namesTriggerRelation; the server also names it when that one fired no
+// trigger), and "Inner Unique" is written only on a
 // VERBOSE plan, recognised by its "Output" lists.
 
 // Text returns the plan as EXPLAIN (FORMAT TEXT) would have written it, one
@@ -546,14 +547,37 @@ func (w *textWriter) settings(v any) {
 	w.line(0, "Settings: "+strings.Join(parts, ", "))
 }
 
-// triggers writes a line per trigger (report_triggers): its name unless it
-// is a constraint's and the plan is not VERBOSE, its relation when the
-// triggers are on several, then time and calls.
-func (w *textWriter) triggers(s *Statement, v any) {
-	rels := map[string]bool{}
-	for _, t := range s.Triggers {
-		rels[t.Relation] = true
+// namesTriggerRelation reports whether the text names the triggers' relations.
+// The server does once it has opened a second relation: another one modified, a
+// partition a row was routed to, or a relation opened for its triggers alone (a
+// foreign key's other table). Of the last two the plan shows only those a
+// trigger fired on.
+func namesTriggerRelation(s *Statement) bool {
+	var modified []string
+	for _, n := range s.Nodes() {
+		if n.NodeType != "ModifyTable" {
+			continue
+		}
+		targets, _ := n.Properties.Get("Target Tables")
+		list, _ := targets.([]any)
+		for _, t := range list {
+			props, _ := t.(pgmo.PlanProperties)
+			modified = append(modified, strText(props, "Relation Name"))
+		}
+		if len(list) == 0 {
+			modified = append(modified, strText(n.Properties, "Relation Name"))
+		}
 	}
+	return len(modified) > 1 || slices.ContainsFunc(s.Triggers, func(t pgmo.PlanTrigger) bool {
+		return t.Relation != s.Triggers[0].Relation || len(modified) == 1 && t.Relation != modified[0]
+	})
+}
+
+// triggers writes a line per trigger (report_triggers): its name unless it
+// is a constraint's and the plan is not VERBOSE, its relation where
+// namesTriggerRelation says so, then time and calls.
+func (w *textWriter) triggers(s *Statement, v any) {
+	named := namesTriggerRelation(s)
 	list, _ := v.([]any)
 	for _, t := range list {
 		props, _ := t.(pgmo.PlanProperties)
@@ -565,7 +589,7 @@ func (w *textWriter) triggers(s *Statement, v any) {
 		if con != "" {
 			line += " for constraint " + con
 		}
-		if len(rels) > 1 {
+		if named {
 			line += " on " + strText(props, "Relation")
 		}
 		if _, ok := props.Get("Time"); ok {

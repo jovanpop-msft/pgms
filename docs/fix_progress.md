@@ -29,7 +29,34 @@ any decision taken; what could not be decided is under § Needs the author.
    running value is empty reads "runs empty until" now. Found by driving
    `server config set`, `reset`, `get` and `list` on scratch pg15 and pg18
    clusters.
+5. **The plan viewer's Text tab left out a trigger's relation the server
+   names** (pgms) where the trigger fired on a partition a row was routed to,
+   or the statement modified several partitions. Found by comparing the
+   rendered text with `EXPLAIN (FORMAT TEXT)` over PostgreSQL's regression
+   suite on pg15 and pg18. *Decision:* where the second relation shows nowhere
+   in the JSON (a foreign key's other table that fired nothing, a partition
+   with a statement trigger alone) it stays unnamed: it cannot be told.
 
 ## Needs the author
 
 Nothing open.
+
+## Stopped here
+
+The author stopped the loop on 2026-12-25, before it ran out of places to look.
+Found and not fixed: the MERGE plan in `open-threads.md` § Known bugs, the next
+one to take.
+
+Checked, nothing found:
+
+- `db set`, `maint restore` (every format and option refusal) on throwaway
+  databases, pg15 and pg18; the CLI's reads as a plain role, a `pg_monitor`
+  member and a database's owner on scratch clusters;
+- the regression suite's SQL (pg15's and pg18's) through the formatter
+  (idempotent, same results) and the classifier (nothing classed read was
+  refused in a read-only transaction but `lo_open` for writing, which alone
+  writes nothing);
+- pgms's live tests on pg16 and pg17, and its unit tests on Windows.
+
+Not checked: the log viewer and Activity Monitor in the TUI as a role that is
+not a superuser; pgmo's own live suite.
