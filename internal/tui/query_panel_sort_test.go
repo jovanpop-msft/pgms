@@ -386,3 +386,55 @@ func TestResultsSortComparesMoney(t *testing.T) {
 		t.Errorf("money's kind is %v", k)
 	}
 }
+
+// The cells whose text order is not their value's come out in the server's
+// ORDER BY, copied from pg15 and pg18.
+func TestResultsSortMatchesTheServersOrder(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		oid  uint32
+		want []string
+	}{
+		{"timestamptz", oidTimestamptz, []string{"-infinity", "0044-03-15 00:00:00+00 BC", "0043-03-15 00:00:00+00 BC",
+			"2024-01-01 00:00:00+00", "2024-01-01 00:00:00.5+00", "10000-01-01 00:00:00+00", "infinity"}},
+		{"timestamp", oidTimestamp, []string{"-infinity", "0044-03-15 00:00:00 BC", "0043-03-15 00:00:00 BC",
+			"2024-02-29 23:59:59.999999", "10000-01-01 00:00:00", "infinity"}},
+		{"date", oidDate, []string{"-infinity", "0044-03-15 BC", "0043-03-15 BC", "2024-01-01", "10000-01-01", "5874897-12-31", "infinity"}},
+		{"interval", oidInterval, []string{"-infinity", "-1 days +02:03:04", "-00:00:01", "00:00:00.5", "2 days", "100:00:00",
+			"10 days", "1 mon", "29 days 25:00:00", "1 year 2 mons -3 days", "178000000 years", "infinity"}},
+		{"inet", oidInet, []string{"10.0.0.5/8", "10.0.0.0/24", "10.0.0.2", "10.0.0.10", "10.1.0.0/16", "192.168.1.1", "::1", "fe80::1/64"}},
+		{"pg_lsn", oidLSN, []string{"0/9", "0/10", "9/0", "16/B374D848", "FFFFFFFF/0"}},
+	} {
+		cells := slices.Clone(tc.want)
+		slices.Reverse(cells)
+		if got := sortedColumn(t, tc.oid, cells...); !slices.Equal(got, tc.want) {
+			t.Errorf("%s ascending =\n%v\nwant\n%v", tc.name, got, tc.want)
+		}
+		for _, cell := range tc.want {
+			if k := newResultSortKey(cell, resultSortKindOf(tc.oid)); !k.typed {
+				t.Errorf("%s: %q was not read", tc.name, cell)
+			}
+		}
+	}
+}
+
+// Cells of another DateStyle or IntervalStyle, or none of the kind's forms, are
+// not read as a wrong value: they sort as text.
+func TestResultsSortReadsOnlyTheFormsItKnows(t *testing.T) {
+	for _, tc := range []struct {
+		oid   uint32
+		cells []string
+	}{
+		{oidDate, []string{"", "01/02/2024", "02.01.2024", "2024-13-01", "2024-01-01 BC BC"}},
+		{oidTimestamptz, []string{"Mon Jan 01 00:00:00 2024 UTC", "2024-01-01 25:00:00+00", "2024-01-01 "}},
+		{oidInterval, []string{"", "P1Y2M", "@ 1 year 2 mons", "1-2 +3", "1:2", "00:00:00.1234567", "x days"}},
+		{oidInet, []string{"", "10.0.0", "10.0.0.1/33"}},
+		{oidLSN, []string{"", "16", "16/G", "1FFFFFFFF/0"}},
+	} {
+		for _, cell := range tc.cells {
+			if k := newResultSortKey(cell, resultSortKindOf(tc.oid)); k.typed {
+				t.Errorf("type %d: %q read as %+v", tc.oid, cell, k)
+			}
+		}
+	}
+}

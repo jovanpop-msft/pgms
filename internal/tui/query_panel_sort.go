@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/radix29/gokit/textutil"
 	"github.com/radix29/pgms/internal/query"
@@ -25,12 +24,12 @@ import (
 //
 // A column compares by its kind (query.KindOf): integers and floats by value
 // (NaN above every number, as PostgreSQL orders it), numeric exactly by its
-// digits (±Infinity and NaN at the ends), timestamptz by instant whatever
-// offset each cell shows, NULL last in either direction (as the Details
-// pane's blanks, not as ORDER BY's default), everything else as
-// case-insensitive code-point order — not a collation's: é sorts after z.
-// money goes by its amount, and the ISO forms date, timestamp and time render
-// in sort correctly as text.
+// digits (±Infinity and NaN at the ends), money by its amount, dates and
+// timestamps by instant whatever offset each cell shows, intervals by length,
+// inet, cidr and pg_lsn by value (query_panel_sort_values.go), NULL last in
+// either direction (as the Details pane's blanks, not as ORDER BY's default),
+// everything else as case-insensitive code-point order — not a collation's: é
+// sorts after z.
 
 // resultSort is one result set's order: the column, its direction, and perm,
 // where perm[i] is the set's index of the i-th row shown.
@@ -169,23 +168,29 @@ const (
 	sortAsDecimal
 	// sortAsMoney is sortAsDecimal over a money cell's digits (moneyDigits).
 	sortAsMoney
-	// sortAsInstant compares a timestamptz by the instant it names, not by
-	// its wall time in the offset it shows.
+	// sortAsInstant compares a date or timestamp by the instant it names, not
+	// by its wall time in the offset it shows.
 	sortAsInstant
+	sortAsInterval
+	sortAsInet
+	sortAsLSN
 )
-
-// oidTimestamptz is timestamp with time zone's type OID.
-const oidTimestamptz = 1184
 
 // oidMoney is money's type OID.
 const oidMoney = 790
 
 // resultSortKindOf is how a column of type oid compares.
 func resultSortKindOf(oid uint32) resultSortKind {
-	if oid == oidTimestamptz {
+	switch oid {
+	case oidDate, oidTimestamp, oidTimestamptz:
 		return sortAsInstant
-	}
-	if oid == oidMoney {
+	case oidInterval:
+		return sortAsInterval
+	case oidInet, oidCIDR:
+		return sortAsInet
+	case oidLSN:
+		return sortAsLSN
+	case oidMoney:
 		return sortAsMoney
 	}
 	switch query.KindOf(oid) {
@@ -203,7 +208,8 @@ func resultSortKindOf(oid uint32) resultSortKind {
 // row. typed is set when the cell read as its column's kind; a cell that does
 // not falls back to text, after every typed one. A decimal key is
 // decimalSortKey's; an instant key holds Unix seconds in i and the
-// nanoseconds in f.
+// nanoseconds in f, an interval's its days and microseconds, a WAL position's
+// its two halves; an address's is text (inetSortKey).
 type resultSortKey struct {
 	null  bool
 	typed bool
@@ -257,16 +263,6 @@ func sortResultSet(ctx context.Context, set query.ResultSet, col int, desc bool)
 	return perm, nil
 }
 
-// timestamptzLayouts are the ISO DateStyle forms of a timestamptz cell: the
-// offset in hours, hours and minutes, or with seconds (LMT zones before
-// 1900). Parse reads any fraction after the seconds without one in the
-// layout.
-var timestamptzLayouts = []string{
-	"2006-01-02 15:04:05-07",
-	"2006-01-02 15:04:05-07:00",
-	"2006-01-02 15:04:05-07:00:00",
-}
-
 func newResultSortKey(cell string, kind resultSortKind) resultSortKey {
 	switch kind {
 	case sortAsInt:
@@ -286,11 +282,27 @@ func newResultSortKey(cell string, kind resultSortKind) resultSortKey {
 		if rank, digits, ok := decimalSortKey(cell); ok {
 			return resultSortKey{typed: true, kind: kind, i: rank, text: digits}
 		}
-	case sortAsInstant:
-		for _, layout := range timestamptzLayouts {
-			if t, err := time.Parse(layout, cell); err == nil {
-				return resultSortKey{typed: true, kind: kind, i: t.Unix(), f: float64(t.Nanosecond())}
+	case sortAsInstant, sortAsInterval:
+		switch cell {
+		case "infinity":
+			return resultSortKey{typed: true, kind: kind, i: math.MaxInt64}
+		case "-infinity":
+			return resultSortKey{typed: true, kind: kind, i: math.MinInt64}
+		}
+		if kind == sortAsInterval {
+			if days, usec, ok := intervalSortKey(cell); ok {
+				return resultSortKey{typed: true, kind: kind, i: days, f: float64(usec)}
 			}
+		} else if sec, nsec, ok := instantSortKey(cell); ok {
+			return resultSortKey{typed: true, kind: kind, i: sec, f: float64(nsec)}
+		}
+	case sortAsInet:
+		if key, ok := inetSortKey(cell); ok {
+			return resultSortKey{typed: true, kind: kind, text: key}
+		}
+	case sortAsLSN:
+		if hi, lo, ok := lsnSortKey(cell); ok {
+			return resultSortKey{typed: true, kind: kind, i: hi, f: float64(lo)}
 		}
 	}
 	// ToLower returns an already-lower ASCII cell as is, without allocating.
@@ -299,7 +311,7 @@ func newResultSortKey(cell string, kind resultSortKind) resultSortKey {
 
 // compareResultSortKeys orders a before b ascending, or the reverse for desc:
 // numbers by value (integers exactly: a bigint past 2^53 is not exact as a
-// float64), timestamptz by instant, then text. NULL sorts last either way, as
+// float64), the rest by what their kind reads, then text. NULL sorts last either way, as
 // the Details pane's blanks do, so reversing a column doesn't bring every
 // NULL to the top.
 func compareResultSortKeys(a, b resultSortKey, desc bool) int {
@@ -330,7 +342,9 @@ func compareResultValues(a, b resultSortKey) int {
 				return -c
 			}
 			return c
-		case sortAsInstant:
+		case sortAsInet:
+			return strings.Compare(a.text, b.text)
+		case sortAsInstant, sortAsInterval, sortAsLSN:
 			return cmp.Or(cmp.Compare(a.i, b.i), cmp.Compare(a.f, b.f))
 		}
 		// i is 0 for both outside an integer cell; MaxInt64 marks NaN, which

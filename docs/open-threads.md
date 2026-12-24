@@ -443,7 +443,8 @@ TLSv1.3. Left for the author to update (that file is preserved as is).
   REPEATABLE, OVERRIDING in odd places** are laid out inline and their
   unreserved words keep their case.
 - **The grid sort is code-point order**, not the column's collation; a
-  non-ISO DateStyle's timestamptz falls back to text.
+  date or timestamp of a non-ISO DateStyle, and an interval of an
+  IntervalStyle other than `postgres`, fall back to text.
 
 ## P9.8 session settings: what they leave out
 
