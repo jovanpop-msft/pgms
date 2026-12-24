@@ -36,6 +36,14 @@ any decision taken; what could not be decided is under § Needs the author.
    suite on pg15 and pg18. *Decision:* where the second relation shows nowhere
    in the JSON (a foreign key's other table that fired nothing, a partition
    with a statement trigger alone) it stays unnamed: it cannot be told.
+6. **An analyzed MERGE into a partitioned table did not open as a plan** (pgmo,
+   pgms). The server's own JSON is invalid there (pg15 to pg18): "Tuples
+   Inserted" and the other counts are inside the "Target Tables" array. The
+   query window and `plan actual` dropped the plan with "a rule rewrites it to
+   nothing"; a saved one gave a parse error. pgmo's new `RepairExplainJSON`
+   moves the counts after the array, and a saved plan is valid JSON.
+   *Decision:* only that one fault is repaired; any other invalid document is
+   still refused.
 
 ## Needs the author
 
@@ -44,8 +52,7 @@ Nothing open.
 ## Stopped here
 
 The author stopped the loop on 2026-12-25, before it ran out of places to look.
-Found and not fixed: the MERGE plan in `open-threads.md` § Known bugs, the next
-one to take.
+The MERGE plan it had found by then was fixed after.
 
 Checked, nothing found:
 

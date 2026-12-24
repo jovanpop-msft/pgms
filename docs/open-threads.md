@@ -15,11 +15,7 @@ being done, or is blocked.
 
 ## Known bugs
 
-- **An analyzed MERGE into a partitioned table does not open as a plan**
-  ("invalid character ':' after array element"). The server's own JSON is
-  invalid there (pg15 and pg18): it writes "Tuples Inserted" and the other
-  counts inside the "Target Tables" array. pgmo's `parseExplain` would have to
-  repair it.
+None recorded.
 
 ## Release: what the first run needs
 

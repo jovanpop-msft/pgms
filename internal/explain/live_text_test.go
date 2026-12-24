@@ -57,6 +57,9 @@ var liveTextCases = []liveTextCase{
 	{"rollup sorted", "SET enable_hashagg = off", "", `SELECT region, id, count(*) FROM tt_cust GROUP BY ROLLUP (region, id)`, 0},
 	{"merge", "", "ANALYZE", `MERGE INTO tt_noidx t USING (SELECT g AS id FROM generate_series(90, 110) g) s ON t.id = s.id
 	  WHEN MATCHED AND s.id < 95 THEN UPDATE SET id = t.id + 1000 WHEN MATCHED AND s.id < 98 THEN DELETE WHEN NOT MATCHED THEN INSERT VALUES (s.id)`, 0},
+	{"merge partitioned", "", "BUFFERS off, ANALYZE", `MERGE INTO tt_part t USING generate_series(1, 1010) g ON t.id = g AND t.k = g % 100
+	  WHEN MATCHED AND g < 20 THEN DELETE WHEN MATCHED AND g < 30 THEN UPDATE SET v = 'w' WHEN NOT MATCHED THEN INSERT VALUES (g, g % 100, 'n')`, 0},
+	{"merge one partition", "", "BUFFERS off, ANALYZE, VERBOSE", `MERGE INTO tt_part t USING (SELECT 7 AS g) s ON t.id = g AND t.k = 7 WHEN MATCHED THEN DELETE`, 0},
 	{"on conflict", "", "ANALYZE", `INSERT INTO tt_cust VALUES (1, 1, 'x'), (5000, 1, 'y') ON CONFLICT (id) DO UPDATE SET name = excluded.name WHERE tt_cust.region > 0`, 0},
 	{"partitioned update", "", "ANALYZE, VERBOSE, WAL", `UPDATE tt_part SET v = 'w' WHERE id < 10`, 0},
 	{"window", "", "ANALYZE", `SELECT id, sum(amount) OVER (PARTITION BY cust ORDER BY id) FROM tt_ord WHERE cust < 5`, 0},
