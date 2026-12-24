@@ -199,8 +199,10 @@ pgms/
 │       ├── completion_provider.go # the SQL editor's completion provider (installCompletion): the cursor's statement and scope (sqlparse), then relations, columns, members, types or keywords by position
 │       ├── completion_relations.go # resolving a statement's references to columns: relations through the search_path, CTEs ahead of tables, derived tables' and CTE bodies' select lists, functions' result columns, alias column lists
 │       ├── completion_settings.go # configuration parameters after SET, SHOW, RESET and ALTER SYSTEM/DATABASE/ROLE ... SET (sqlparse.SettingAt), an enum's or boolean's values; one pg_settings read per server identity, on first use
-│       ├── connect_dialog.go # Connect to Server: the properties and Connection String pages (propsheet.Form in a controls.TabGroup) per authentication method, Service and SSL Mode choices (typed dropdown bindings), the editable string (pgmo.ParseConnectionString), the attempt's spinner and cancel
+│       ├── connect_dialog.go # Connect to Server: the properties and Connection String pages (propsheet.Form in a controls.TabGroup) per authentication method, Service and SSL Mode choices (typed dropdown bindings), the options the form builds
 │       ├── connect_dialog_buttons.go # its button row: the native ButtonGroup's actions and gates, Connect from the form
+│       ├── connect_dialog_connecting.go # its attempt: the connecting state, spinner and cancel
+│       ├── connect_dialog_connstr.go # its Connection String page: the masked string built from the fields, the typed string parsed back (pgmo.ParseConnectionString), its right-click menu
 │       ├── connect_dialog_draw.go # its layout (two panes or one by terminal width), Custom Properties or Entra guidance, spinner
 │       ├── connect_dialog_history.go # its History pane: saved connections, row labels, Delete and Profile...
 │       ├── connect_dialog_input.go # its keys and mouse: the outer ring (History, the pages, Custom Properties, buttons), one gesture owner per press
