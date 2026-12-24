@@ -38,6 +38,9 @@ func TestDBWrite(t *testing.T) {
 			"ALTER DATABASE secret WITH CONNECTION LIMIT = 5",
 			"ALTER DATABASE secret WITH IS_TEMPLATE = true",
 			`ALTER DATABASE secret RESET "myext.flag"`}, 0},
+		// Not in pg_settings, but the server stores them.
+		{[]string{"set", "secret", "--parameter", "ROLE=app", "--reset", "session_authorization"}, []string{
+			`ALTER DATABASE secret SET role = 'app'`, `ALTER DATABASE secret RESET session_authorization`}, 0},
 		{[]string{"drop", "secret", "--confirm", "secret", "--close-connections"},
 			[]string{"DROP DATABASE secret WITH (FORCE)"}, 0},
 		// Refused before anything is sent.
