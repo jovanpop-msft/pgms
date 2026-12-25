@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -238,6 +239,62 @@ func rdSubscriptionIssues(s rdSubscription) string {
 		}
 	}
 	return strings.Join(issues, "; ")
+}
+
+// rdKey identifies a grid row across refreshes. id is the sender's PID, the
+// slot's name or the subscription's OID; worker tells a subscription's rows
+// apart, "" for its apply worker and for the row it has while none runs.
+type rdKey struct{ id, worker string }
+
+func rdSenderKeys(senders []*pgmo.WALSender) []rdKey {
+	keys := make([]rdKey, len(senders))
+	for i, w := range senders {
+		keys[i].id = strconv.Itoa(w.PID)
+	}
+	return keys
+}
+
+func rdSlotKeys(slots []*pgmo.ReplicationSlot) []rdKey {
+	keys := make([]rdKey, len(slots))
+	for i, s := range slots {
+		keys[i].id = s.Name
+	}
+	return keys
+}
+
+// rdSubscriptionKeys names a worker by its job, not its PID: a failing one is
+// restarted under a new PID every few seconds. Only parallel apply workers have
+// nothing else to tell them apart.
+func rdSubscriptionKeys(subs []rdSubscription) []rdKey {
+	keys := make([]rdKey, len(subs))
+	for i, s := range subs {
+		w := s.worker
+		keys[i].id = fmt.Sprint(w.SubscriptionOID)
+		switch {
+		case w.RelationOID != 0:
+			keys[i].worker = fmt.Sprintf("table %d", w.RelationOID)
+		case w.LeaderPID != 0 || w.WorkerType == "parallel apply":
+			keys[i].worker = fmt.Sprintf("parallel %d", w.PID)
+		}
+	}
+	return keys
+}
+
+// rdFindRow is the row of keys that row of old is now. A worker that has ended
+// gives its subscription's apply row; anything else gone, the same index, which
+// the grid clamps to its last row.
+func rdFindRow(old []rdKey, row int, keys []rdKey) int {
+	if row < 0 || row >= len(old) {
+		return 0
+	}
+	want := old[row]
+	if i := slices.Index(keys, want); i >= 0 {
+		return i
+	}
+	if i := slices.Index(keys, rdKey{id: want.id}); i >= 0 {
+		return i
+	}
+	return row
 }
 
 // orUnknown is s, or "—" for "".

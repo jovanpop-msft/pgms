@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"sync/atomic"
 	"time"
@@ -57,9 +58,10 @@ const (
 	rdSectionCount
 )
 
-// rdSection is one titled grid. rows backs the grid: a same-shape refresh
+// rdSection is one titled grid. rows backs the grid: a refresh of the same rows
 // rewrites it in place instead of SetData, which resets scroll and
-// selection every poll.
+// selection every poll. keys says what each row is, so the cursor stays on it
+// when the rows change.
 type rdSection struct {
 	title   string
 	columns []string
@@ -68,6 +70,7 @@ type rdSection struct {
 	// section bar above.
 	node *containers.ReportNode
 	rows [][]string
+	keys []rdKey
 }
 
 // ReplicationDashboard is the cluster's replication dashboard hosted by
@@ -329,27 +332,34 @@ func (d *ReplicationDashboard) apply(snap rdSnapshot, err error) {
 		}
 		return
 	}
-	d.snap = snap
-	d.setRows(d.sections[rdSenders], rdSenderRows(snap.senders))
-	d.setRows(d.sections[rdSlots], rdSlotRows(snap.slots, snap.walRetention))
-	d.setRows(d.sections[rdSubscriptions], rdSubscriptionRows(snap.subs))
+	d.showSnapshot(snap)
 	// Re-split now that the row counts are known.
 	d.SetBounds(d.rect.X, d.rect.Y, d.rect.W, d.rect.H)
 }
 
-// setRows updates a section's grid, calling SetData (which resets scroll
-// and selection) only when the row count changes.
-func (d *ReplicationDashboard) setRows(sec *rdSection, rows [][]string) {
-	if len(rows) != len(sec.rows) {
-		sec.rows = rows
-		// resetGrid rather than SetData: fixed columns, so dragged widths
-		// survive; the cursor resets since the rows differ.
-		resetGrid(sec.grid, sec.columns, rows, 0)
-	} else {
+// showSnapshot makes snap the current reading and fills the grids from it.
+func (d *ReplicationDashboard) showSnapshot(snap rdSnapshot) {
+	d.snap = snap
+	d.setRows(d.sections[rdSenders], rdSenderRows(snap.senders), rdSenderKeys(snap.senders))
+	d.setRows(d.sections[rdSlots], rdSlotRows(snap.slots, snap.walRetention), rdSlotKeys(snap.slots))
+	d.setRows(d.sections[rdSubscriptions], rdSubscriptionRows(snap.subs), rdSubscriptionKeys(snap.subs))
+}
+
+// setRows updates a section's grid; keys are the rows' identities, one each.
+// The same rows are rewritten in place, which keeps a selected block; otherwise
+// the cursor goes to where its row is now (rdFindRow).
+func (d *ReplicationDashboard) setRows(sec *rdSection, rows [][]string, keys []rdKey) {
+	if slices.Equal(keys, sec.keys) {
 		for i := range rows {
 			copy(sec.rows[i], rows[i])
 		}
 		sec.grid.RefreshColumnWidths()
+	} else {
+		at := rdFindRow(sec.keys, sec.grid.SelectedRow(), keys)
+		sec.rows, sec.keys = rows, keys
+		// resetGrid rather than SetData: fixed columns, so dragged widths
+		// survive.
+		resetGrid(sec.grid, sec.columns, rows, at)
 	}
 	sec.grid.SetStatus(strconv.Itoa(len(rows)) + " rows")
 }

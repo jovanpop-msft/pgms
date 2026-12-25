@@ -30,10 +30,7 @@ func rdTestDashboard(t *testing.T, snap rdSnapshot, w, h int) *ReplicationDashbo
 		sec.grid = newRDGrid(a)
 	}
 	d.initRegions()
-	d.snap = snap
-	d.setRows(d.sections[rdSenders], rdSenderRows(snap.senders))
-	d.setRows(d.sections[rdSlots], rdSlotRows(snap.slots, snap.walRetention))
-	d.setRows(d.sections[rdSubscriptions], rdSubscriptionRows(snap.subs))
+	d.showSnapshot(snap)
 	d.SetBounds(0, 0, w, h)
 	return d
 }
@@ -493,6 +490,75 @@ func TestRDDrill(t *testing.T) {
 	d.sections[rdSlots].grid.SetSelectedRow(0)
 	if d.drill() {
 		t.Error("an inactive slot drilled")
+	}
+}
+
+// A refresh keeps the cursor on the sender, slot or subscription worker, not on
+// the row number; one that is gone leaves it on the nearest row.
+func TestRDRefreshKeepsTheRow(t *testing.T) {
+	senders := func(pids ...int) (s rdSnapshot) {
+		for _, pid := range pids {
+			s.senders = append(s.senders, &pgmo.WALSender{PID: pid})
+		}
+		return s
+	}
+	slots := func(names ...string) (s rdSnapshot) {
+		for _, n := range names {
+			s.slots = append(s.slots, &pgmo.ReplicationSlot{Name: n})
+		}
+		return s
+	}
+	subs := func(workers ...pgmo.SubscriptionWorker) (s rdSnapshot) {
+		for _, w := range workers {
+			s.subs = append(s.subs, rdSubscription{worker: &w})
+		}
+		return s
+	}
+	none := func(oid pgmo.OID) pgmo.SubscriptionWorker { return pgmo.SubscriptionWorker{SubscriptionOID: oid} }
+	apply := func(oid pgmo.OID, pid int) pgmo.SubscriptionWorker {
+		return pgmo.SubscriptionWorker{SubscriptionOID: oid, WorkerType: "apply", PID: pid}
+	}
+	parallel := func(oid pgmo.OID, pid int) pgmo.SubscriptionWorker {
+		return pgmo.SubscriptionWorker{SubscriptionOID: oid, WorkerType: "parallel apply", PID: pid}
+	}
+	sync := func(oid pgmo.OID, pid int, rel pgmo.OID) pgmo.SubscriptionWorker {
+		return pgmo.SubscriptionWorker{SubscriptionOID: oid, WorkerType: "table synchronization", PID: pid, RelationOID: rel}
+	}
+	for _, tc := range []struct {
+		name      string
+		sec       int
+		old, new  rdSnapshot
+		sel, want int
+	}{
+		{"sender: one left as another arrived", rdSenders, senders(1, 2, 3), senders(2, 3, 4), 1, 0},
+		{"sender: one added above", rdSenders, senders(2, 3), senders(1, 2, 3), 1, 2},
+		{"sender: gone", rdSenders, senders(1, 2, 3), senders(1, 3), 1, 1},
+		{"sender: the last gone", rdSenders, senders(1, 2, 3), senders(1, 2), 2, 1},
+		{"slot: one left as another arrived", rdSlots, slots("a", "c", "d"), slots("c", "d", "e"), 1, 0},
+		{"slot: one added above", rdSlots, slots("b", "c"), slots("a", "b", "c"), 1, 2},
+		{"slot: gone, same count", rdSlots, slots("a", "b", "c"), slots("a", "c", "d"), 1, 1},
+		{"slot: all gone", rdSlots, slots("a", "b"), slots(), 1, -1},
+		{"subscription: another order", rdSubscriptions, subs(apply(7, 30), apply(8, 31)), subs(apply(8, 31), apply(7, 30)), 0, 1},
+		{"subscription: worker restarted below a sync worker", rdSubscriptions,
+			subs(apply(7, 30), sync(7, 31, 500)), subs(sync(7, 31, 500), apply(7, 40)), 0, 1},
+		{"subscription: worker started", rdSubscriptions,
+			subs(none(7), none(8)), subs(sync(7, 31, 500), apply(7, 32), none(8)), 0, 1},
+		{"subscription: a table's sync worker restarted", rdSubscriptions,
+			subs(apply(7, 30), sync(7, 31, 500), sync(7, 32, 501)), subs(apply(7, 30), sync(7, 32, 501), sync(7, 33, 500)), 1, 2},
+		{"subscription: a parallel worker", rdSubscriptions,
+			subs(apply(7, 30), parallel(7, 31), parallel(7, 32)), subs(apply(7, 30), parallel(7, 32), parallel(7, 33)), 2, 1},
+		{"subscription: sync finished", rdSubscriptions,
+			subs(apply(7, 30), sync(9, 31, 500), apply(9, 32)), subs(apply(7, 30), none(8), apply(9, 32)), 1, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d := rdTestDashboard(t, tc.old, 120, 40)
+			g := d.sections[tc.sec].grid
+			g.SetSelectedRow(tc.sel)
+			d.showSnapshot(tc.new)
+			if got := g.SelectedRow(); got != tc.want {
+				t.Errorf("cursor on row %d, want %d", got, tc.want)
+			}
+		})
 	}
 }
 
