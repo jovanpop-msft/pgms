@@ -8,10 +8,10 @@ require (
 	github.com/clipperhouse/displaywidth v0.11.0
 	github.com/gdamore/tcell/v3 v3.6.0
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761
-	github.com/jackc/pgx/v5 v5.13.0
+	github.com/jackc/pgx/v5 v5.14.0
 	github.com/radix29/gokit v0.0.3
 	github.com/radix29/gotuipic v0.0.4
-	github.com/radix29/pgmo v0.0.0-20261221215330-35d7ee0417b5
+	github.com/radix29/pgmo v0.0.0-20261225232023-1656f69c161f
 	github.com/radix29/tuikit v0.3.0
 	golang.org/x/image v0.49.0
 	golang.org/x/term v0.49.0
