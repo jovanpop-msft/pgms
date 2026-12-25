@@ -27,6 +27,8 @@ func TestClassify(t *testing.T) {
 		{"SELECT public.f(1)", spec.ClassWrite, "SELECT", "", []string{"exec"}, "function public.f is not a built-in read function"},
 		{`SELECT "lower"('A')`, spec.ClassWrite, "SELECT", "", []string{"exec"}, "function lower"},
 		{"SELECT pg_catalog.lower('A'), now(), random()", spec.ClassRead, "SELECT", "", nil, ""},
+		{"CREATE SCHEMA s CREATE TABLE t (a int) GRANT SELECT ON t TO public", spec.ClassAdmin, "CREATE SCHEMA", "s", nil, "GRANT is administration"},
+		{`CREATE SCHEMA s CREATE TABLE "grant" (a int)`, spec.ClassDDL, "CREATE SCHEMA", "s", nil, ""},
 		{"SELECT pg_terminate_backend(42)", spec.ClassAdmin, "SELECT", "", nil, "pg_terminate_backend is administration"},
 		{"SELECT cron.schedule('j', '* * * * *', 'SELECT 1')", spec.ClassAdmin, "SELECT", "", []string{"exec"}, "cron.schedule manages pg_cron's jobs"},
 		{`SELECT radu."cron"."unschedule"(1)`, spec.ClassAdmin, "SELECT", "", []string{"exec"}, "manages pg_cron's jobs"},

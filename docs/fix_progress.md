@@ -59,6 +59,10 @@ any decision taken; what could not be decided is under § Needs the author.
    uncommitted in the tree when this loop started, with three doc touch-ups;
    tested and committed.)
 
+9. **`CREATE SCHEMA … GRANT` was classed `ddl`** (pgms command line): its
+   schema elements may be GRANTs, so `--allow ddl` granted privileges. `admin`
+   now.
+
 ## Needs the author
 
 Nothing open.
