@@ -115,6 +115,13 @@ any decision taken; what could not be decided is under § Needs the author.
     *Decision:* such a dump alone is written in UTF-8 (`--encoding=UTF8`); any
     other stays in the database's own, whose every byte can be dumped.
 
+19. **Listing the sizes of thousands of tables spent seconds compiling its own
+    query** (pgmo): the partition sums added by item 12 ran per table, which
+    took the planner's estimate past `jit_above_cost` from about 4,000 tables.
+    They run over the partitioned tables of the listing alone now: at 30,000
+    tables the estimate falls from 760,000 to 13,000. The sizes themselves still
+    take the server some 10 s there.
+
 ## Needs the author
 
 Nothing open.

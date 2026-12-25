@@ -261,6 +261,7 @@ func TestTablesFolderFillsFromOneRead(t *testing.T) {
 			}
 			where := func(q pgmotest.Query) string {
 				_, after, _ := strings.Cut(q.Text, "WHERE c.relkind IN ('r', 'p')")
+				after, _, _ = strings.Cut(after, "\n") // the filter's terms end the line
 				return after
 			}
 			if got, want := where(reads[0]), where(listings[0]); got != want || !strings.Contains(got, "pg_catalog") ||
