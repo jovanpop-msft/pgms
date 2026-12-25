@@ -46,7 +46,7 @@ func (l *logFake) server(t *testing.T) *pgmotest.Fake {
 	f := pgmotest.New(t)
 	settingsTypes := []uint32{pgtype.BoolOID, pgtype.TextOID, pgtype.TextOID, pgtype.TextOID, pgtype.BoolOID,
 		pgtype.TextOID, pgtype.TextOID, pgtype.TextOID, pgtype.BoolOID, pgtype.BoolOID, pgtype.BoolOID, pgtype.BoolOID}
-	f.On("pg_settings c", func(pgmotest.Query) pgmotest.Result {
+	f.On("pg_catalog.pg_rotate_logfile()', 'EXECUTE'", func(pgmotest.Query) pgmotest.Result {
 		return pgmotest.Result{Types: settingsTypes, Rows: [][]any{{l.collector, "stderr,jsonlog", "log",
 			"postgresql-%a.log", false, "%m [%p] ", "Europe/Berlin", "C", l.canList, l.canName, l.canRead, false}}}
 	})

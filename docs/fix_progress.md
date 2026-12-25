@@ -122,6 +122,14 @@ any decision taken; what could not be decided is under § Needs the author.
     tables the estimate falls from 760,000 to 13,000. The sizes themselves still
     take the server some 10 s there.
 
+20. **The first connection to a server took a second longer than it needed**
+    (pgmo): the pg_cron setup read, sent as the Object Explorer connects, joined
+    `pg_settings` seven times, and the server's estimate of that had it spend
+    1.1 s compiling the statement, in an empty database too. The server log's
+    settings read was written the same way. Both read `pg_settings` once now:
+    `job list` on the scratch pg18 went from 1.2 s to 0.05 s, with the same
+    output as a superuser and as a plain role.
+
 ## Needs the author
 
 Nothing open.
@@ -163,8 +171,32 @@ Nothing open.
 - Privilege grids, parameter lists and the Comment editor on every kind of
   Properties sheet (odd names, pg15 and pg18), each edit applied, read back and
   undone: only item 14.
+- Session defaults set odd (`bytea_output`, `IntervalStyle`, `DateStyle`,
+  `extra_float_digits`, serializable, `quote_all_identifiers`, an empty
+  `search_path`): both live suites fail only where a test expects the default's
+  text. `standard_conforming_strings` off is the documented refusal.
+- Back Up Globals in the TUI as a plain role, pg18: passwords left out, and said
+  so; the CLI's on pg15 and pg18.
+- What the gate says of signalling a process against what the server answers,
+  for every process and six roles on pg15 and pg18: they agree.
+- The pg_cron folder and New Job as a role with only USAGE on `cron`; `job list`
+  and `job create` as four roles.
+- `query run` of odd values and column names in text, JSON, CSV, Markdown and
+  JSON Lines.
+- Seven fuzz targets of pgms, 150 s each: nothing found.
 
 ## Not checked yet
 
-The pg_cron folder, Signal and Back Up Globals in the TUI as a role that is not
-a superuser; whether gossms drops a typed list name as fix 2 describes.
+Stopped by the author after the last fix above. Left:
+
+- **Listing thousands of tables**: the Tables read is compiled by the server
+  (JIT) once its estimate passes `jit_above_cost`, from some 3,000 tables: at
+  30,000, 5.5 s of which 2.5 s is that. Its extension and inheritance subqueries
+  would have to become grouped joins, as `routineArguments` did. Turning `jit`
+  off on pgmo's connections is no way out: the Settings pages would show it off.
+- Changing, disabling and deleting a pg_cron job in the TUI as a role that is
+  not a superuser; `job set`, `history` and `delete` as one.
+- `data import` of non-ASCII into a database that is not UTF-8.
+- The role membership grid's and the tablespace pages' round trips.
+- Items 14 to the last: the race detector, and the tests on Windows.
+- Whether gossms drops a typed list name as fix 2 describes.
