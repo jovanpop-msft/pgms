@@ -1,7 +1,7 @@
 # Fix progress
 
 Log of the bug-fixing loop over pgms and pgmo restarted 2026-12-25 on branch
-`fix/open_threads` of both. Earlier logs are in git history
+`fix/open_threads` of both, and again the same day from item 14. Earlier logs are in git history
 (`git show 39a0143:docs/fix_progress.md` is the last). One entry per issue, with
 any decision taken; what could not be decided is under § Needs the author.
 
@@ -88,6 +88,48 @@ any decision taken; what could not be decided is under § Needs the author.
     only past the file name's length limit still shared a name, which ends in a
     hash of the types when cut now.
 
+14. **The Privileges grid offered PUBLIC "Grant With Grant"** (pgms), which the
+    server always refuses (0LP01), after the page's plain grants had landed.
+    PUBLIC's cell goes from Grant to (none) now, as the command line refuses it.
+
+15. **Names and text of a database not in UTF-8 were read and written wrong**
+    (pgmo, pgms). No `client_encoding` was asked for, so a LATIN1 database's
+    `tablé` was listed mangled and never found, and an `é` typed in was stored
+    as two characters. pgmo's new `UseUTF8` is on every connection now, the
+    Entra ones included. *Decision:* a SQL_ASCII database keeps passing its
+    bytes as stored: the server cannot convert there, and one name that is no
+    UTF-8 would fail a whole listing. Text already stored wrong is not repaired.
+
+16. **A script's own `SET client_encoding` had the same effect** (pgms), as
+    every `pg_dump` script of a LATIN1 database has one. The session puts it
+    back after the statement and says so in Messages.
+
+17. **After `DISCARD ALL` or `DEALLOCATE ALL` the query window kept showing the
+    old `search_path` and timeout** (pgms) until the next run: its own read had
+    been prepared, and those drop it. Its reads are not prepared now, so
+    `pg_prepared_statements` lists only the script's own.
+
+18. **A backup's include or exclude pattern past ASCII matched nothing in a
+    database of another encoding** (pgms), so an excluded table was in the dump.
+    `pg_dump` sends its patterns, which are UTF-8, in the encoding it dumps in.
+    *Decision:* such a dump alone is written in UTF-8 (`--encoding=UTF8`); any
+    other stays in the database's own, whose every byte can be dumped.
+
+19. **Listing the sizes of thousands of tables spent seconds compiling its own
+    query** (pgmo): the partition sums added by item 12 ran per table, which
+    took the planner's estimate past `jit_above_cost` from about 4,000 tables.
+    They run over the partitioned tables of the listing alone now: at 30,000
+    tables the estimate falls from 760,000 to 13,000. The sizes themselves still
+    take the server some 10 s there.
+
+20. **The first connection to a server took a second longer than it needed**
+    (pgmo): the pg_cron setup read, sent as the Object Explorer connects, joined
+    `pg_settings` seven times, and the server's estimate of that had it spend
+    1.1 s compiling the statement, in an empty database too. The server log's
+    settings read was written the same way. Both read `pg_settings` once now:
+    `job list` on the scratch pg18 went from 1.2 s to 0.05 s, with the same
+    output as a superuser and as a plain role.
+
 ## Needs the author
 
 Nothing open.
@@ -126,12 +168,35 @@ Nothing open.
 - Fix 1 again over the regression database's functions and operators, pg15 and
   pg18: nothing is lost now.
 - pgms's live tests on pg15 and pg18, and its unit tests on Windows.
+- Privilege grids, parameter lists and the Comment editor on every kind of
+  Properties sheet (odd names, pg15 and pg18), each edit applied, read back and
+  undone: only item 14.
+- Session defaults set odd (`bytea_output`, `IntervalStyle`, `DateStyle`,
+  `extra_float_digits`, serializable, `quote_all_identifiers`, an empty
+  `search_path`): both live suites fail only where a test expects the default's
+  text. `standard_conforming_strings` off is the documented refusal.
+- Back Up Globals in the TUI as a plain role, pg18: passwords left out, and said
+  so; the CLI's on pg15 and pg18.
+- What the gate says of signalling a process against what the server answers,
+  for every process and six roles on pg15 and pg18: they agree.
+- The pg_cron folder and New Job as a role with only USAGE on `cron`; `job list`
+  and `job create` as four roles.
+- `query run` of odd values and column names in text, JSON, CSV, Markdown and
+  JSON Lines.
+- Seven fuzz targets of pgms, 150 s each: nothing found.
 
-## Stopped here
+## Not checked yet
 
-The author stopped the loop on 2026-12-25, before it ran out of places to look.
+Stopped by the author after the last fix above. Left:
 
-Not checked: privilege grids, Parameters lists and the Comment editor edited on
-every kind of object and read back; the pg_cron folder, Signal and Back Up
-Globals in the TUI as a role that is not a superuser; whether gossms drops a
-typed list name as fix 2 describes.
+- **Listing thousands of tables**: the Tables read is compiled by the server
+  (JIT) once its estimate passes `jit_above_cost`, from some 3,000 tables: at
+  30,000, 5.5 s of which 2.5 s is that. Its extension and inheritance subqueries
+  would have to become grouped joins, as `routineArguments` did. Turning `jit`
+  off on pgmo's connections is no way out: the Settings pages would show it off.
+- Changing, disabling and deleting a pg_cron job in the TUI as a role that is
+  not a superuser; `job set`, `history` and `delete` as one.
+- `data import` of non-ASCII into a database that is not UTF-8.
+- The role membership grid's and the tablespace pages' round trips.
+- Items 14 to the last: the race detector, and the tests on Windows.
+- Whether gossms drops a typed list name as fix 2 describes.

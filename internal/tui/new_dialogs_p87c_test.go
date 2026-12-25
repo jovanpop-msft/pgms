@@ -318,7 +318,6 @@ func TestNewFunctionStatement(t *testing.T) {
 	text(t, params, "Value", `app, "$user"`)
 	priv := d.forms[5].Grids()[1]
 	priv.OnActivateCell(0, 1)
-	priv.OnActivateCell(0, 1)
 	formRow[*propsheet.EditorRow](t, d.forms[6], "Comment").Edit("adds")
 	wantScript(t, &d.newObjectDialog, `CREATE FUNCTION public.add(a app.mood, b integer DEFAULT 0, OUT r text) LANGUAGE plpgsql IMMUTABLE STRICT SECURITY DEFINER PARALLEL SAFE COST 5 SET search_path = 'app', '$user' AS $$BEGIN r := a; END;$$;
 

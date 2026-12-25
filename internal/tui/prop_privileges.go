@@ -33,13 +33,14 @@ const (
 	privGrantWith
 )
 
-// next advances a cell one step round (none) → Grant → Grant With Grant →
-// (none).
-func (s privState) next() privState {
-	switch s {
-	case privNone:
+// next advances grantee's cell one step round (none) → Grant → Grant With
+// Grant → (none). PUBLIC's passes over Grant With Grant: the server refuses it a
+// grant option (0LP01).
+func (s privState) next(grantee string) privState {
+	switch {
+	case s == privNone:
 		return privGrant
-	case privGrant:
+	case s == privGrant && grantee != "":
 		return privGrantWith
 	}
 	return privNone
@@ -56,7 +57,7 @@ func (s privState) String() string {
 }
 
 // privCycleNote is the hint under every privileges grid.
-const privCycleNote = "Space/Enter (or click) on State cycles Grant → Grant With Grant → (none)."
+const privCycleNote = "Space/Enter (or click) on State cycles Grant → Grant With Grant → (none); PUBLIC takes no grant option."
 
 // privGrantee is one row of the grantee list. Name "" is PUBLIC, as on
 // pgmo.PrivilegeGrant.
@@ -76,6 +77,7 @@ func (g privGrantee) label() string {
 // privEdit tracks one (grantee, privilege) cell's pending state. orig is kept
 // beside current because the statement depends on both (privTransitions).
 type privEdit struct {
+	grantee   string // "" is PUBLIC
 	privilege pgmo.Privilege
 	grantors  string
 	orig      privState
@@ -119,7 +121,7 @@ func privGrantees(roles []*pgmo.Role, grants []pgmo.PrivilegeGrant) []privGrante
 func privEditsFor(grantee string, catalog []pgmo.Privilege, grants []pgmo.PrivilegeGrant) []*privEdit {
 	edits := make([]*privEdit, len(catalog))
 	for i, p := range catalog {
-		e := &privEdit{privilege: p}
+		e := &privEdit{grantee: grantee, privilege: p}
 		var grantors []string
 		for _, g := range grants {
 			if g.Grantee != grantee || g.Privilege != p {
@@ -308,7 +310,7 @@ func privilegesForm(roles []*pgmo.Role, catalog []pgmo.Privilege, grants []pgmo.
 		},
 	})
 	privileges.BindCellToggle(1, func(e *privEdit) {
-		e.current = e.current.next()
+		e.current = e.current.next(e.grantee)
 		// The grantee's summary follows the edit.
 		granteeList.Refresh()
 	})

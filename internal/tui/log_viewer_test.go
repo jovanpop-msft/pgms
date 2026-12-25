@@ -63,7 +63,7 @@ func (l *fakeLog) appendTo(path, text string) {
 func (l *fakeLog) install(f *pgmotest.Fake) {
 	b := uint32(pgtype.BoolOID)
 	tx := uint32(pgtype.TextOID)
-	f.On("pg_settings c", func(pgmotest.Query) pgmotest.Result {
+	f.On("pg_catalog.pg_rotate_logfile()', 'EXECUTE'", func(pgmotest.Query) pgmotest.Result {
 		l.mu.Lock()
 		defer l.mu.Unlock()
 		return pgmotest.Result{Types: []uint32{b, tx, tx, tx, b, tx, tx, tx, b, b, b, b},

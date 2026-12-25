@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -25,6 +26,7 @@ func heldTables(t *testing.T) (*pgmotest.Fake, *dbconn.ServerConn, *explorerNode
 	f := pgmotest.New(t)
 	gate := make(chan struct{})
 	f.On(tablesListMatch, pgmotest.Hold(gate, rowsOf(tableTypes, tableRow("app", "orders", "", false))))
+	f.On("pg_total_relation_size", pgmotest.Fail(errors.New("no sizes in this test")))
 	sc := &dbconn.ServerConn{Server: f.Server()}
 	folder := &explorerNode{label: "Tables", data: nodeData{Type: NodeTables, DBName: pgmotest.DefaultDatabase, conn: sc}}
 	return f, sc, folder, gate

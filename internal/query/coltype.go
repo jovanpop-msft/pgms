@@ -137,7 +137,7 @@ func (s *Session) nameTypes(sets []ResultSet) {
 	ctx, cancel := context.WithTimeout(context.Background(), settingsTimeout)
 	defer cancel()
 	names := map[uint32]string{}
-	rows, err := s.conn.Query(ctx, typeNamesQuery, unknown)
+	rows, err := s.conn.Query(ctx, typeNamesQuery, unprepared, unknown)
 	if err == nil {
 		var oid uint32
 		var name string

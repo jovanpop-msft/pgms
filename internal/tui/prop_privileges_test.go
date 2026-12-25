@@ -10,16 +10,22 @@ import (
 
 var schemaPrivs = []pgmo.Privilege{pgmo.PrivilegeUsage, pgmo.PrivilegeCreate}
 
-// A cell cycles (none) → Grant → Grant With Grant → (none): no DENY.
+// A cell cycles (none) → Grant → Grant With Grant → (none): no DENY,
+// and no grant option for PUBLIC.
 func TestPrivStateCycle(t *testing.T) {
-	s := privNone
-	var seen []string
-	for range 3 {
-		s = s.next()
-		seen = append(seen, s.String())
-	}
-	if want := []string{"Grant", "Grant With Grant", "(none)"}; !slices.Equal(seen, want) {
-		t.Errorf("cycle %q, want %q", seen, want)
+	for grantee, want := range map[string][]string{
+		"alice": {"Grant", "Grant With Grant", "(none)"},
+		"":      {"Grant", "(none)", "Grant"}, // PUBLIC takes no grant option
+	} {
+		e := privEditsFor(grantee, schemaPrivs, nil)[0]
+		var seen []string
+		for range 3 {
+			e.current = e.current.next(e.grantee)
+			seen = append(seen, e.current.String())
+		}
+		if !slices.Equal(seen, want) {
+			t.Errorf("%q: cycle %q, want %q", grantee, seen, want)
+		}
 	}
 }
 

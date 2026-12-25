@@ -70,6 +70,7 @@ func (d *BackupDialog) currentOptions() (dump.DumpOptions, error) {
 		ExcludeTables:  dump.SplitPatterns(d.fExTables.Value()),
 
 		ExcludeTableData: dump.SplitPatterns(d.fExData.Value()),
+		Encoding:         d.encodings[d.ddDatabase.Value()],
 		NoOwner:          d.cbNoOwner.Checked(),
 		NoPrivileges:     d.cbNoPriv.Checked(),
 		Create:           d.cbCreate.Checked(),

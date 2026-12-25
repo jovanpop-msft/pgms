@@ -217,8 +217,7 @@ func TestNewPrivilegesStartAtPublicsDefaults(t *testing.T) {
 	if err := apply(t.Context()); err != nil || len(sent) != 0 {
 		t.Fatalf("untouched page sent %+v (%v)", sent, err)
 	}
-	// TEMPORARY: Grant → Grant With Grant → (none).
-	privs.OnActivateCell(2, 1)
+	// TEMPORARY: Grant → (none), PUBLIC taking no grant option.
 	privs.OnActivateCell(2, 1)
 	if err := apply(t.Context()); err != nil {
 		t.Fatal(err)

@@ -133,7 +133,9 @@ EXTENSION`, and dropping a member alone is refused — so pgMS marks or hides
 members through their own flag (`ObjectFilter.ExtensionMember`) rather than
 folding them into "system". A member installed into `pg_catalog` (`plpgsql`)
 has both flags set. The session's own `pg_temp_N` objects are system by the
-schema rule.
+schema rule. So temporary tables and views are listed in the System folders;
+families with none list their temporary objects with the rest (§ Object
+Explorer layout).
 
 ## Routines are three types; their bodies are read on demand
 
@@ -633,8 +635,8 @@ inventory) over one pgmo read, `Database.Catalog`.
   offered schema-qualified; `information_schema` and other system schemas
   off the path only after their name. A query tab's own session path
   replaces the pool's (§ Session settings).
-- **Names are exact** (`docs/db-rules.md`): a bare word is folded before it
-  is looked up, a quoted one kept; matching the *typed prefix* is
+- **Names are exact** (§ Names match exactly; a bare word is folded, a
+  quoted one kept); matching the *typed prefix* is
   case-insensitive, as a convenience. Every insert goes through
   `pgsql.QuoteIdent`; keyword-named built-ins (`left`, `substring`,
   `current_user`) are written bare, and the SQL value functions without
@@ -1038,9 +1040,10 @@ protocol.
   database's default privileges follow Include privileges. A subset's
   header names its groups and says to run it where the rest exists.
   Nothing ticked is refused. No per-object picker: pgmo filters by kind.
-- **pg_dump is a second engine, not a replacement**: offered when the PATH
-  has one whose major version is at least the server's (pg_dump refuses a
-  newer server), greyed with the reason otherwise. It scripts every kind,
+- **pg_dump is a second engine, not a replacement**: offered when one is
+  found (§ Client tools) whose major version is at least the server's
+  (pg_dump refuses a newer server), greyed with the reason otherwise. It
+  scripts every kind,
   so a subset is refused with it. Include privileges maps to the absence
   of `--no-privileges`; owners are scripted by both engines.
 - **The query window gets the dump without `\restrict`/`\unrestrict`**
@@ -1195,7 +1198,7 @@ protocol.
   WARNING, and the status line says the process was not signalled. From 18
   `pg_signal_autovacuum_worker` signals autovacuum workers. The gate is
   `gate.Signal`; the target role's SUPERUSER comes from the capability probe,
-  which pgmo's `RoleAccess.Superuser` now reads.
+  which pgmo's `RoleAccess.Superuser` reads.
 
 ## Locks and Progress tabs: two more grids of the same tab, a session read beside each
 
@@ -1382,7 +1385,7 @@ viewer unchanged. What the package adds is what a viewer derives:
 - **auto_explain's plan opens**: a lone `{"Query Text", "Plan"}` object is
   one statement with its text (pgmo, `QueryPlan.QueryText`); a UTF-16 file
   with a BOM is decoded first (gokit `textenc`), as gossms reads .sqlplan.
-- **`Rank` gains `RankByEstimate`** for the worst-estimate highlight.
+- **`Rank` has `RankByEstimate`** for the worst-estimate highlight.
   Comparison: § Plan comparison and plan files.
 
 ## EXPLAIN plan viewer: gossms's planview, five tabs, shares of time
@@ -1393,8 +1396,7 @@ strip, tree with details, Properties/Node Summary section, search, gesture
 routing, clipboard), its names and keys. What differs is PostgreSQL's:
 
 - **Five tabs**: Plan, Tree, JSON (the document, laid out when it came on
-  one line), Text, Summary. Commands are toolbar buttons, not letter keys
-  (gossms dropped its letter aliases). Text is EXPLAIN (FORMAT TEXT) rebuilt from
+  one line), Text, Summary. Commands are toolbar buttons, not letter keys. Text is EXPLAIN (FORMAT TEXT) rebuilt from
   the JSON (`explain.Plan.Text`), following explain.c's text branches for
   15–18: zero counts and false flags left out, Sort Method/Buckets/
   Batches/Buffers/WAL/Heap Blocks/Hits/Storage/Tuples folded on one line,
@@ -1402,7 +1404,7 @@ routing, clipboard), its names and keys. What differs is PostgreSQL's:
   Settings, Planning, Serialization; an unknown key as "Key: value".
   `TestLiveTextMatchesFormatText` holds it to the server's. Two things
   the JSON does not say are guessed: a trigger's relation is named when
-  the triggers are on several tables, "Inner Unique" only on a VERBOSE
+  the plan shows a second one, "Inner Unique" only on a VERBOSE
   plan (one with Output lists).
 - **Shares are of time on a timed plan**, of cost otherwise: the
   percentage on a tile and a row, and the 🔴/🟠/🟡 badges (gossms's 80/40/20
@@ -1448,9 +1450,8 @@ is PostgreSQL's:
 - **EXPLAIN runs on the window's own session** (`query.Session`), never
   pgmo's `Database.Explain` and its pool: the statement may read the
   session's temporary tables, follow its search_path, or sit in its open
-  transaction. The head is pgmo's (`ExplainOptions.Prefix`, added for
-  this), so the options stay explicit as `Explain` sends them.
-- **Every EXPLAIN is rolled back**, as pgmo's are: on an idle session in a
+  transaction. The head is pgmo's (`ExplainOptions.Prefix`), so the options stay explicit as `Explain` sends them.
+- **Every EXPLAIN is rolled back** (§ EXPLAIN): on an idle session in a
   `BEGIN … ROLLBACK` of its own, inside an open block to a savepoint
   (`pgms_explain`), released after — so a failing EXPLAIN does not fail
   the user's block. A failed block gets neither; the server refuses the
@@ -1852,10 +1853,9 @@ SQL, § Execution plans).
   resolved too (a missing table is an error), a utility statement's syntax
   only. A missing object's error gets a hint that nothing ran.
 - **The plans are the query window's** (§ Query window plans):
-  `ExplainEstimated` and `WithActualPlan` on the command's session, each
-  explained statement rolled back. So `plan actual` undoes the writes it
-  measures, where gossms's keeps them unless `--transaction rollback`; it
-  still applies `--allow` as `query run` does (a trigger or function can
+  `ExplainEstimated` and `WithActualPlan` on the command's session, rolled
+  back as there. So `plan actual` undoes the writes it measures, where
+  gossms's keeps them unless `--transaction rollback`; it still applies `--allow` as `query run` does (a trigger or function can
   act outside the transaction), and the statements it does not explain run
   and keep their effect. Both share `query run`'s `runScript`, as in
   gossms.
@@ -1903,12 +1903,10 @@ gossms's `server log` over pgmo's server log reader (`docs/cli.md`
 § Server log), sharing the Server Log viewer's choices (§ Server Log
 viewer).
 
-- **Read and filtered here, not on the server**: `xp_readerrorlog`
-  searched server-side; `pg_read_binary_file` returns bytes. So `--search`
-  is not capped at two strings (every one given must match, as gossms's
-  two), and it looks where the viewer's Filter looks. Only a file's last
-  16 MB is read, as the viewer does, with a warning — a whole unrotated
-  log could be gigabytes.
+- **Read and filtered here, to the file's last 16 MB with a warning**, as
+  the viewer (§ Server Log viewer). So `--search` is not capped at two strings
+  (every one given must match, as gossms's two), and it looks where the
+  viewer's Filter looks.
 - **`--log-format` takes `--agent`'s place**: the collector writes the same
   entries once per format, so the choice is the files, not a log. The default
   is pgmo's `ServerLog.PreferredFormat` (csvlog, jsonlog, stderr: the richest
@@ -1925,7 +1923,7 @@ viewer).
 - **Collector off is `UNSUPPORTED`** (exit 11), pgmo's `Available`
   message naming the fix; the access checks are said before reading
   (`PERMISSION_DENIED`), as the viewer says them.
-- **`missing_permissions` gains `pg_monitor`** for listing the directory;
+- **`missing_permissions` includes `pg_monitor`** for listing the directory;
   the EXECUTE grants reading also needs are not probed by `agent context`,
   and its effect text says so.
 
@@ -2021,14 +2019,14 @@ gossms's `object dependencies`, `object indexes` and `object stats`
   methods are NULL. Missing `pgstattuple` is `UNSUPPORTED` and a missing
   privilege `PERMISSION_DENIED`, each hinted — the command fails, as
   gossms's does on its DMF: the flag was asked for. pgmo's
-  `ProbedPredefinedRoles` gains `pg_stat_scan_tables` so `agent context`
+  `ProbedPredefinedRoles` holds `pg_stat_scan_tables` so `agent context`
   can name it in `missing_permissions`.
 - **Statistics are per column, plus the extended objects.** SQL Server's
   statistics objects are per index or column set with one histogram each;
   PostgreSQL keeps `pg_stats` per column and `CREATE STATISTICS` objects
   for column combinations. So `object stats` has two sets — `columns`
   (pgmo's `ColumnStatistics`) and `statistics` (`StatisticsObjects`
-  with the new `ExtendedStatistics`) — and the table's last (auto)analyze
+  with `ExtendedStatistics`) — and the table's last (auto)analyze
   and modification count go to the record (`pg_stat_all_tables`), where
   gossms has them per statistic. Values print at `real` precision
   (pgmo reads them as `float32`): `-0.15`, not `-0.15000000596046448`.
@@ -2055,9 +2053,9 @@ gossms's `script` group (`docs/cli.md` § Scripting).
   OID (`f(int)` picks it); its `ArgumentTypes` become `Target.Args`, never
   nil, so a zero-argument overload beside others is scripted rather than
   refused by pgmo as ambiguous.
-- **No USE, and `--objects` on any database.** gossms prefixes `USE
-  [database]`; PostgreSQL has none, so the script carries no context and
-  the envelope's `database` says where it was read. `script db --objects`
+- **No USE, and `--objects` on any database.** The script carries no
+  database context (§ Script As), where gossms prefixes `USE`; the
+  envelope's `database` says where it was read. `script db --objects`
   reads the named database through pgmo's per-database pool, as the TUI's
   Generate Scripts does, rather than requiring `-d`.
 - **No scriptError.** gossms's hints were for VIEW DEFINITION and
@@ -2110,7 +2108,7 @@ gossms's `monitor` group but `kill` (`docs/cli.md` § Monitoring).
   for the CLI and the TUI's Blocking tab alike (repeating a waiter under each
   blocker is 2^(n-1) nodes for n sessions queued on one lock).
   `blocked_by` lists every blocker.
-- **Waits are sampled.** No cumulative wait counter exists, so `--interval`
+- **Waits are sampled** (§ Activity collection), so `--interval`
   means "sample once a second for n seconds", not gossms's "difference two
   reads"; the count is `internal/activity`'s (`CountWaits`, exported for
   it), so the CLI and the Waits chart agree. Categories are the server's

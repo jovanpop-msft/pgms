@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/radix29/pgmo"
@@ -125,6 +126,10 @@ type DumpOptions struct {
 	Tables, ExcludeTables   []string
 	// ExcludeTableData are patterns of tables dumped without their rows.
 	ExcludeTableData []string
+	// Encoding is the database's (pgmo.Database.Encoding), "" when not known.
+	// The dump is in it, as pg_dump's default, unless a pattern holds a
+	// character past ASCII (encodingArgs).
+	Encoding string
 	// NoPrivileges leaves out GRANT and REVOKE (--no-privileges).
 	NoPrivileges bool
 	// NoOwner leaves out ownership (--no-owner), Clean drops each object
@@ -236,7 +241,26 @@ func (c *Client) dumpArgs(o DumpOptions, path string) ([]string, error) {
 			}
 		}
 	}
-	return append(args, "--verbose"), nil
+	return append(append(args, o.encodingArgs()...), "--verbose"), nil
+}
+
+// encodingArgs is --encoding=UTF8 where a pattern needs it: pg_dump sends the
+// server its patterns, which are UTF-8, in the encoding it dumps in, so in a
+// LATIN1 database one holding an é matched nothing. Otherwise the database's
+// own stays, whose every byte can be dumped. A SQL_ASCII database converts
+// nothing: its names match as the bytes stored.
+func (o DumpOptions) encodingArgs() []string {
+	if o.Encoding == "" || o.Encoding == "UTF8" || o.Encoding == "SQL_ASCII" {
+		return nil
+	}
+	for _, patterns := range [][]string{o.Schemas, o.ExcludeSchemas, o.Tables, o.ExcludeTables, o.ExcludeTableData} {
+		for _, p := range patterns {
+			if strings.ContainsFunc(p, func(r rune) bool { return r > unicode.MaxASCII }) {
+				return []string{"--encoding=UTF8"}
+			}
+		}
+	}
+	return nil
 }
 
 // CheckSwitches is why o's plain script switches do not go together, or with

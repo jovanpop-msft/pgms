@@ -259,6 +259,7 @@ func (d Deps) maintBackup(ctx context.Context, inv *spec.Invocation) (*output.Re
 	if err != nil {
 		return res, err
 	}
+	o.Encoding = dbase.Encoding
 	now := backupNow()
 	if o.Path == "" {
 		o.Path = backupFileName(dbase.Name, o, now)
