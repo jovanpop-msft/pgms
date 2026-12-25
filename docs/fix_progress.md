@@ -63,6 +63,11 @@ any decision taken; what could not be decided is under § Needs the author.
    schema elements may be GRANTs, so `--allow ddl` granted privileges. `admin`
    now.
 
+10. **Script To File proposed one name for two overloads** (pgms). A routine's
+    name carries its argument types now. *Decision:* for every routine with
+    arguments, not only overloaded ones: the tree does not know which are, and
+    the types are its identity, as the node's label shows.
+
 ## Needs the author
 
 Nothing open.

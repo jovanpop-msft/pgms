@@ -192,7 +192,6 @@ Offline tests pass; Browser is live-tested on Azure PostgreSQL and MSIT Fabric.
 - No tree nodes for casts, operators, collations, text search objects,
   languages. No ALTER script for foreign tables, sequences, types, domains.
 - DML templates on a foreign table are checked as text only.
-- Script To File proposes one name for two overloads.
 - pg_dump ignores Custom Properties (including `role`).
 - A partial Generate Scripts is not closed under dependencies.
 - Maintenance: Object Explorer only; no schema scope, database CLUSTER, foreign

@@ -229,11 +229,15 @@ func (a *App) saveScriptAs(n nodeData, text string) {
 
 // scriptFileName is the name the save prompt starts on: the object's, as
 // SSMS proposes one — schema-qualified where it has a schema, a relation's
-// part after its relation's name.
+// part after its relation's name, a routine's with its argument types, which
+// alone tell overloads apart.
 func scriptFileName(n nodeData) string {
 	name := core.SafeFileName(n.Name)
-	if n.Type == NodeUserMapping {
+	switch {
+	case n.Type == NodeUserMapping:
 		name = core.SafeFileName(cmp.Or(n.Name, "PUBLIC"))
+	case n.Args != "":
+		name = core.SafeFileName(n.Name + "(" + n.Args + ")")
 	}
 	if n.Table != "" && n.Type != NodeStatistic {
 		name = core.SafeFileName(n.Table) + "." + name
