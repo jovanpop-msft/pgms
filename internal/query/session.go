@@ -28,6 +28,9 @@ type Session struct {
 	conn     *pgx.Conn
 	pid      uint32
 	database string
+	// encoding is the client_encoding the session was opened with, which
+	// keepEncoding holds it to.
+	encoding string
 	// version is the server's, for the EXPLAIN options it may take.
 	version pgmo.ServerVersion
 
@@ -93,8 +96,9 @@ func Open(ctx context.Context, srv *pgmo.Server, database string) (*Session, Ses
 	}
 	s.conn = conn
 	s.pid = conn.PgConn().PID()
+	s.encoding = conn.PgConn().ParameterStatus(clientEncoding)
 	var set Settings
-	if err := conn.QueryRow(ctx, "SELECT pg_catalog.current_database(), "+settingsQuery[len("SELECT "):]).
+	if err := conn.QueryRow(ctx, "SELECT pg_catalog.current_database(), "+settingsQuery[len("SELECT "):], unprepared).
 		Scan(append([]any{&s.database}, set.dests()...)...); err != nil {
 		s.Close()
 		return nil, SessionState{}, err

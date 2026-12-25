@@ -197,6 +197,7 @@ func (s *Session) execute(ctx context.Context, script string, sink RowSink, opts
 			out = s.runStatement(r, st)
 		}
 		s.noteStatement(st.Text)
+		s.keepEncoding(res)
 		s.flushNotified()
 		if out == stmtDone {
 			continue

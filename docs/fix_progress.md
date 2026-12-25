@@ -92,6 +92,23 @@ any decision taken; what could not be decided is under § Needs the author.
     server always refuses (0LP01), after the page's plain grants had landed.
     PUBLIC's cell goes from Grant to (none) now, as the command line refuses it.
 
+15. **Names and text of a database not in UTF-8 were read and written wrong**
+    (pgmo, pgms). No `client_encoding` was asked for, so a LATIN1 database's
+    `tablé` was listed mangled and never found, and an `é` typed in was stored
+    as two characters. pgmo's new `UseUTF8` is on every connection now, the
+    Entra ones included. *Decision:* a SQL_ASCII database keeps passing its
+    bytes as stored: the server cannot convert there, and one name that is no
+    UTF-8 would fail a whole listing. Text already stored wrong is not repaired.
+
+16. **A script's own `SET client_encoding` had the same effect** (pgms), as
+    every `pg_dump` script of a LATIN1 database has one. The session puts it
+    back after the statement and says so in Messages.
+
+17. **After `DISCARD ALL` or `DEALLOCATE ALL` the query window kept showing the
+    old `search_path` and timeout** (pgms) until the next run: its own read had
+    been prepared, and those drop it. Its reads are not prepared now, so
+    `pg_prepared_statements` lists only the script's own.
+
 ## Needs the author
 
 Nothing open.

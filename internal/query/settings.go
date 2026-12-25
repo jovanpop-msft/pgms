@@ -5,6 +5,9 @@ import (
 	"errors"
 	"slices"
 	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/radix29/pgmo/pgsql"
 )
 
 // settings.go is the session settings a query window's toolbar shows and
@@ -53,6 +56,11 @@ func (st *Settings) dests() []any {
 	return []any{&st.SearchPath, &st.StatementTimeout, &st.Schemas, &st.TempRelations}
 }
 
+// unprepared is how pgMS's own queries run on the session: pgx would otherwise
+// keep each prepared, which a script's DISCARD ALL or DEALLOCATE ALL drops
+// behind its back, failing the next read, and its pg_prepared_statements lists.
+const unprepared = pgx.QueryExecModeExec
+
 // settingsTimeout bounds a settings read or write: they touch no table.
 const settingsTimeout = 10 * time.Second
 
@@ -81,7 +89,7 @@ func (s *Session) readSettings() (st Settings, ok bool) {
 			st, err = s.showSettings(ctx)
 			return err
 		}
-		return s.conn.QueryRow(ctx, settingsQuery).Scan(st.dests()...)
+		return s.conn.QueryRow(ctx, settingsQuery, unprepared).Scan(st.dests()...)
 	})
 	if s.conn.PgConn().IsClosed() {
 		s.lost.Store(true)
@@ -142,6 +150,31 @@ func (s *Session) guarded(read func() error) error {
 	return err
 }
 
+// clientEncoding is the setting saying what the bytes the session sends and
+// reads mean.
+const clientEncoding = "client_encoding"
+
+// keepEncoding puts client_encoding back where the statement just run changed
+// it, as every pg_dump script of a database in another encoding does, and says
+// so in res. pgMS sends the editor's text and reads results in the encoding the
+// session was opened with whatever the setting: under another one the server
+// would store an é as two characters. In a failed transaction there is nothing
+// to put back, its end undoing the change.
+func (s *Session) keepEncoding(res *Result) {
+	pc := s.conn.PgConn()
+	if s.encoding == "" || pc.IsClosed() || pc.ParameterStatus(clientEncoding) == s.encoding || TxStatus(pc.TxStatus()) == TxFailed {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), settingsTimeout)
+	defer cancel()
+	set := "SET " + clientEncoding + " = " + pgsql.QuoteLiteral(s.encoding)
+	if _, err := pc.Exec(ctx, set).ReadAll(); err != nil {
+		res.addError("client_encoding could not be put back to " + s.encoding + ": " + err.Error())
+		return
+	}
+	res.addNote("client_encoding stays " + s.encoding + ", the encoding pgMS sends and reads text in.")
+}
+
 // noteStatement keeps queried after text, a statement the run sent: whether
 // the open transaction block has taken its first snapshot.
 func (s *Session) noteStatement(text string) {
@@ -190,7 +223,7 @@ func (s *Session) Set(ctx context.Context, name, value string) (Settings, error)
 		defer cancel()
 	}
 	var applied string
-	err := s.conn.QueryRow(ctx, "SELECT pg_catalog.set_config($1, $2, false)", name, value).Scan(&applied)
+	err := s.conn.QueryRow(ctx, "SELECT pg_catalog.set_config($1, $2, false)", unprepared, name, value).Scan(&applied)
 	if s.conn.PgConn().IsClosed() {
 		s.lost.Store(true)
 	}

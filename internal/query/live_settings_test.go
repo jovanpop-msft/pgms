@@ -128,3 +128,41 @@ BEGIN; SET LOCAL statement_timeout = '1ms'`)
 		t.Fatalf("rollback: %v, tx %v", err, s.State().Tx)
 	}
 }
+
+// TestLiveClientEncodingKept: a script changing client_encoding, as pg_dump's
+// do, does not change what the text after it means, in a transaction block or
+// out of one; the run says so.
+func TestLiveClientEncodingKept(t *testing.T) {
+	s := liveSession(t)
+	ctx := context.Background()
+	const note = "client_encoding stays UTF8, the encoding pgMS sends and reads text in."
+	for _, script := range []string{
+		"SET client_encoding = 'LATIN1'; SELECT 'é', length('é')",
+		"BEGIN; SET LOCAL client_encoding = 'LATIN1'; SELECT 'é', length('é'); COMMIT",
+		"SELECT set_config('client_encoding', 'LATIN1', false); SELECT 'é', length('é')",
+	} {
+		res := s.Execute(ctx, script)
+		last := res.Sets[len(res.Sets)-1]
+		if res.HasErrors() || !slices.Equal(last.Rows[0], []string{"é", "1"}) || !slices.Contains(texts(res), note) {
+			t.Errorf("%s: %q, %q", script, last.Rows, texts(res))
+		}
+	}
+	if res := s.Execute(ctx, "SET client_encoding = 'UTF8'"); slices.Contains(texts(res), note) {
+		t.Errorf("an unchanged encoding is reported: %q", texts(res))
+	}
+}
+
+// TestLiveSettingsAfterDiscard: DISCARD ALL and DEALLOCATE ALL drop what the
+// settings read may have prepared; it is still answered.
+func TestLiveSettingsAfterDiscard(t *testing.T) {
+	s := liveSession(t)
+	ctx := context.Background()
+	for _, script := range []string{"SELECT 1", "DISCARD ALL", "DEALLOCATE ALL", "SELECT 1", "BEGIN; SELECT 1; DEALLOCATE ALL", "SELECT 1", "COMMIT"} {
+		if res := s.Execute(ctx, script); !res.SettingsRead || res.HasErrors() {
+			t.Errorf("%s: settings read %v, %q", script, res.SettingsRead, texts(res))
+		}
+	}
+	if res := s.Execute(ctx, "SELECT name FROM pg_prepared_statements"); len(res.Sets[0].Rows) != 0 {
+		t.Errorf("pgMS's own statements are prepared in the session: %q", res.Sets[0].Rows)
+	}
+}

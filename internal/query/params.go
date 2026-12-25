@@ -137,7 +137,7 @@ func (s *Session) ParamTypes(ctx context.Context, names []string) ([]ParamType, 
 	for i, name := range names {
 		var oid int64
 		var p ParamType
-		err := s.conn.QueryRow(ctx, paramTypeSQL, pgx.QueryExecModeExec, name).Scan(&oid, &p.Name, &p.Dates, &p.Money)
+		err := s.conn.QueryRow(ctx, paramTypeSQL, unprepared, name).Scan(&oid, &p.Name, &p.Dates, &p.Money)
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
 			p = ParamType{}

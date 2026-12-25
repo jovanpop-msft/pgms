@@ -118,6 +118,7 @@ func ValidateEntra(draft EntraDraft) (*EntraConfig, error) {
 	}
 	pgmo.UseCancelRequests(&pool.ConnConfig.Config)
 	pgmo.UseNoticeRouting(&pool.ConnConfig.Config)
+	pgmo.UseUTF8(&pool.ConnConfig.Config)
 	cfg.pool = pool
 	return cfg, nil
 }
@@ -479,7 +480,13 @@ func (o *entraOwner) beforeConnect(ctx context.Context, cc *pgx.ConnConfig) erro
 		}
 		return conn, o.check(ctx, time.Now(), true)
 	}
-	cc.AfterConnect = func(context.Context, *pgconn.PgConn) error {
+	configured := cc.AfterConnect
+	cc.AfterConnect = func(ctx context.Context, c *pgconn.PgConn) error {
+		if configured != nil {
+			if err := configured(ctx, c); err != nil {
+				return err
+			}
+		}
 		if pending != nil {
 			pending.finish()
 		}

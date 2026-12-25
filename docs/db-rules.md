@@ -208,6 +208,12 @@ PostgreSQL's rules:
   transaction: one that fails (the script's `statement_timeout`, a cancel
   landing late) fails it. Read `TxStatus` after the last of them, never
   before (`Session.execute`, `endTransaction`).
+- Those reads run `unprepared`: a script's `DISCARD ALL` or `DEALLOCATE ALL`
+  drops what pgx prepared, and the next read failed.
+- Every connection speaks UTF-8 (`pgmo.UseUTF8`; a SQL_ASCII database's text
+  passes as stored). A script's `SET client_encoding` is put back after its
+  statement (`Session.keepEncoding`), since the editor's text is sent as UTF-8
+  whatever it says.
 - `COPY … FROM STDIN` / `TO STDOUT` in the editor is refused with a message
   before anything is sent (no file mapping: `docs/decisions.md` § Query
   execution); psql meta-commands (`\d`, `\i`) are not SQL and are reported
