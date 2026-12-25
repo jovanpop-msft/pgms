@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgms/internal/db"
 	"github.com/radix29/tuikit/controls"
@@ -103,11 +104,9 @@ var publicationTableColumns = []string{"Table", "Columns", "Row filter"}
 // publicationTableRows is a grid row per member: its name, column list and
 // row filter.
 func publicationTableRows(ts []*pgmo.PublicationTable) [][]string {
-	rows := make([][]string, len(ts))
-	for i, t := range ts {
-		rows[i] = []string{publicationTableName(t), publishedColumns(t), t.RowFilter}
-	}
-	return rows
+	return slicex.Map(ts, func(t *pgmo.PublicationTable) []string {
+		return []string{publicationTableName(t), publishedColumns(t), t.RowFilter}
+	})
 }
 
 // publicationMembersNote is what the Tables page says of a publication whose
@@ -312,11 +311,9 @@ var subscriptionTableColumns = []string{"Table", "State", "LSN"}
 // subscriptionTableRows is a grid row per table: its name, state and the
 // position of its last state change.
 func subscriptionTableRows(ts []*pgmo.SubscriptionTable) [][]string {
-	rows := make([][]string, len(ts))
-	for i, t := range ts {
-		rows[i] = []string{t.Schema + "." + t.Name, t.State.String(), lsnText(t.LSN)}
-	}
-	return rows
+	return slicex.Map(ts, func(t *pgmo.SubscriptionTable) []string {
+		return []string{t.Schema + "." + t.Name, t.State.String(), lsnText(t.LSN)}
+	})
 }
 
 // subscriptionStateSummary counts the tables by state, in the states' order

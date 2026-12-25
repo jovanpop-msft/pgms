@@ -3,6 +3,8 @@ package dump
 import (
 	"runtime"
 	"strings"
+
+	"github.com/radix29/gokit/slicex"
 )
 
 // quote.go quotes a command line for the user to read and paste
@@ -15,10 +17,7 @@ func shellLine(words []string) string {
 	if runtime.GOOS == "windows" {
 		quote = cmdQuote
 	}
-	out := make([]string, len(words))
-	for i, w := range words {
-		out[i] = quote(w)
-	}
+	out := slicex.Map(words, quote)
 	return strings.Join(out, " ")
 }
 

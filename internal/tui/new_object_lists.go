@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/tuikit/propsheet"
 	"github.com/radix29/tuikit/widgets"
 )
@@ -124,11 +125,7 @@ func newItemList[E any](spec itemListSpec[E]) (*itemList[E], *propsheet.Form) {
 	if spec.ordered {
 		l.move = propsheet.BindGridMove(l.list.Grid(), spec.headers,
 			func() [][]string {
-				out := make([][]string, len(l.items))
-				for i, e := range l.items {
-					out[i] = spec.cells(e)
-				}
-				return out
+				return slicex.Map(l.items, spec.cells)
 			},
 			l.list.Commit,
 			func() {}, // the detail rows already show the item moved

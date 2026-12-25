@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgms/internal/tui/gate"
 	"github.com/radix29/tuikit/propsheet"
@@ -115,10 +116,7 @@ func TestMembershipRows(t *testing.T) {
 		{Role: "pg_monitor", Member: "alice", Grantor: "", Set: true},
 	}
 	rows := membershipRows("alice", roles, memberOf, true)
-	var names []string
-	for _, r := range rows {
-		names = append(names, r.other)
-	}
+	names := slicex.Map(rows, func(r *membershipRow) string { return r.other })
 	if want := []string{"pg_monitor", "staff", "bob"}; !slices.Equal(names, want) {
 		t.Fatalf("Member Of rows %q, want %q (held first, no pg_database_owner)", names, want)
 	}

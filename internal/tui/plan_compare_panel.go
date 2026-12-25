@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/gdamore/tcell/v3"
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/gokit/textutil"
 	"github.com/radix29/pgms/internal/explain"
 	"github.com/radix29/tuikit/containers"
@@ -343,18 +344,16 @@ func planComparePropRows(props []explain.PropDiff) [][]string {
 // by tree depth, which keeps two adjacent lines readable as parent and child
 // once the pairing has reordered them.
 func planCompareRows(diffs []explain.NodeDiff) [][]string {
-	rows := make([][]string, 0, len(diffs))
-	for _, d := range diffs {
-		rows = append(rows, []string{
+	return slicex.Map(diffs, func(d explain.NodeDiff) []string {
+		return []string{
 			strings.Repeat("  ", d.Depth) + nodeLabel(d.Node()),
 			d.Kind.String(),
 			nodeCost(d.Left), nodeCost(d.Right),
 			nodeEstRows(d.Left), nodeEstRows(d.Right),
 			nodeActualRows(d.Left), nodeActualRows(d.Right),
 			strings.Join(d.Changes, "; "),
-		})
-	}
-	return rows
+		}
+	})
 }
 
 // nodeLabel names a node as the plan tree and EXPLAIN's text do

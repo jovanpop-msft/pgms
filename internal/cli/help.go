@@ -10,6 +10,7 @@ import (
 
 	"github.com/clipperhouse/displaywidth"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgms/internal/cli/agent"
 	"github.com/radix29/pgms/internal/cli/args"
 	"github.com/radix29/pgms/internal/cli/output"
@@ -300,10 +301,7 @@ func unknownTopic(tree *spec.Tree, invoked *spec.Command, words []string) *outpu
 		parent = words[:len(parent)+1]
 	}
 	word := words[len(parent)]
-	var names []string
-	for _, c := range tree.Children(parent) {
-		names = append(names, c.Path[len(parent)])
-	}
+	names := slicex.Map(tree.Children(parent), func(c *spec.Command) string { return c.Path[len(parent)] })
 	hint := fmt.Sprintf("Run `pgms %s` for the command list.", invoked.Name())
 	if s := args.Suggest(word, names); s != "" {
 		hint = fmt.Sprintf("Did you mean `pgms %s %s`?", invoked.Name(), strings.Join(append(append([]string{}, parent...), s), " "))

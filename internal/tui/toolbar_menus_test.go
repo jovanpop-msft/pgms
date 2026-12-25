@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/gdamore/tcell/v3"
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgms/internal/activity"
 	"github.com/radix29/tuikit/controls"
@@ -18,11 +19,7 @@ import (
 // a cell whose target changed after the frame that drew it.
 
 func openMenuLabels(a *App) []string {
-	var labels []string
-	for _, it := range a.contextMenu.Items() {
-		labels = append(labels, it.Label)
-	}
-	return labels
+	return slicex.Map(a.contextMenu.Items(), func(it controls.MenuItem) string { return it.Label })
 }
 
 // openMenuItem is the open context menu's item whose label contains label.

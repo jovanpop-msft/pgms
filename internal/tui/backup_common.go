@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgms/internal/config"
 	"github.com/radix29/pgms/internal/db"
 	"github.com/radix29/pgms/internal/dump"
@@ -46,11 +47,7 @@ func serverRow(sc *db.ServerConn) *styledLinesRow {
 
 // fieldRows borrows each field as a form row of its own.
 func fieldRows(fields ...propsheet.Field) []propsheet.Row {
-	rows := make([]propsheet.Row, len(fields))
-	for i, f := range fields {
-		rows[i] = propsheet.NewFieldRow(f)
-	}
-	return rows
+	return slicex.Map(fields, func(f propsheet.Field) propsheet.Row { return propsheet.NewFieldRow(f) })
 }
 
 // pathRow is a path field taking the width its buttons leave.

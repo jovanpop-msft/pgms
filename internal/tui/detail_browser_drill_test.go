@@ -2,6 +2,8 @@ package tui
 
 import (
 	"testing"
+
+	"github.com/radix29/gokit/slicex"
 )
 
 // A double-click in Object Explorer Details navigates into the row's object,
@@ -28,20 +30,15 @@ func drillTree(t *testing.T, objs []nodeData, loaded bool) (*App, *DetailBrowser
 	pane := a.newDetailBrowser()
 	pane.SetBounds(0, 0, 80, 20)
 	pane.currentNode = folder
-	rows := make([][]string, len(objs))
-	for i, o := range objs {
-		rows[i] = []string{"pane label " + o.Name}
-	}
+	rows := slicex.Map(objs, func(o nodeData) []string { return []string{"pane label " + o.Name} })
 	pane.showRows([]string{"Name"}, rows, objs)
 	return a, pane, folder
 }
 
 func drillChildren(objs []nodeData) []*explorerNode {
-	var children []*explorerNode
-	for _, o := range objs {
-		children = append(children, &explorerNode{label: o.Schema + "." + o.Name, data: o})
-	}
-	return children
+	return slicex.Map(objs, func(o nodeData) *explorerNode {
+		return &explorerNode{label: o.Schema + "." + o.Name, data: o}
+	})
 }
 
 func drillObjs() []nodeData {

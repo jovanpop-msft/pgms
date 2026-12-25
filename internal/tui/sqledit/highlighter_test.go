@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/gdamore/tcell/v3"
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/tuikit/controls/editor"
 	"github.com/radix29/tuikit/theme"
 )
@@ -15,20 +16,13 @@ import (
 // highlighting it is a full replay.
 func docOf(lines [][]rune) *editor.Document {
 	e := editor.NewEditor(nil)
-	parts := make([]string, len(lines))
-	for i, l := range lines {
-		parts[i] = string(l)
-	}
+	parts := slicex.Map(lines, func(l []rune) string { return string(l) })
 	e.SetText(strings.Join(parts, "\n"))
 	return e.Document()
 }
 
 func runesOf(lines ...string) [][]rune {
-	out := make([][]rune, len(lines))
-	for i, l := range lines {
-		out[i] = []rune(l)
-	}
-	return out
+	return slicex.Map(lines, func(l string) []rune { return []rune(l) })
 }
 
 // highlightWords returns the text of every run the highlighter colours on a
@@ -49,11 +43,7 @@ func highlightLineWords(t *testing.T, lines [][]rune, idx int) []string {
 	select {
 	case runs := <-done:
 		line := lines[idx]
-		out := make([]string, len(runs))
-		for i, run := range runs {
-			out[i] = string(line[run.Start : run.Start+run.Len])
-		}
-		return out
+		return slicex.Map(runs, func(run editor.ColorRun) string { return string(line[run.Start : run.Start+run.Len]) })
 	case <-time.After(30 * time.Second):
 		t.Fatal("Highlighter did not return — infinite loop?")
 		return nil

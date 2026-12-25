@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 
 	"github.com/radix29/pgms/internal/cli/output"
@@ -98,10 +99,7 @@ func pidsCell(pids []int) *string {
 	if len(pids) == 0 {
 		return nil
 	}
-	parts := make([]string, len(pids))
-	for i, p := range pids {
-		parts[i] = strconv.Itoa(p)
-	}
+	parts := slicex.Map(pids, strconv.Itoa)
 	return ptr(strings.Join(parts, ","))
 }
 

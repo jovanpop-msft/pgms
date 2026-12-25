@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgmo/pgmotest"
 )
@@ -243,10 +244,7 @@ func TestObjectGroupsCoverEveryKind(t *testing.T) {
 	if h := subsetHeader([]string{"Views", "Schemas"}); h != "-- Only Schemas, Views: run it where what they\n-- name of the other kinds already exists.\n" {
 		t.Errorf("header %q", h)
 	}
-	all2 := make([]string, len(ObjectGroups))
-	for i, g := range ObjectGroups {
-		all2[i] = g.Label
-	}
+	all2 := slicex.Map(ObjectGroups, func(g ObjectGroup) string { return g.Label })
 	if subsetHeader(all2) != "" {
 		t.Error("every group named a subset")
 	}

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgms/internal/sqltext"
 )
 
@@ -154,10 +155,7 @@ SELECT * FROM c`
 	if len(s.CTEs) != 2 || s.CTEs[0].Name != "r" || !reflect.DeepEqual(s.CTEs[0].Columns, []string{"n"}) || s.CTEs[1].Name != "c" {
 		t.Fatalf("CTEs = %+v", s.CTEs)
 	}
-	var names []string
-	for _, it := range s.CTEs[1].Body.Select {
-		names = append(names, it.OutputName())
-	}
+	names := slicex.Map(s.CTEs[1].Body.Select, func(it SelectItem) string { return it.OutputName() })
 	if want := []string{"id", "nm", "count", "x", "one"}; !reflect.DeepEqual(names, want) {
 		t.Errorf("c's output names = %q, want %q", names, want)
 	}

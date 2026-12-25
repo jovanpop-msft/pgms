@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/gdamore/tcell/v3"
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgms/internal/activity"
 	"github.com/radix29/pgms/internal/tui/dashboard"
 	"github.com/radix29/tuikit/charts"
@@ -240,11 +241,7 @@ func spanText(d time.Duration) string {
 // so a tooltip names the clicked column's moment.
 func (am *ActivityMonitor) sampleTimes() []string {
 	samples := am.store.Samples()
-	out := make([]string, len(samples))
-	for i, s := range samples {
-		out[i] = s.At.Format("15:04:05")
-	}
-	return out
+	return slicex.Map(samples, func(s activity.Sample) string { return s.At.Format("15:04:05") })
 }
 
 // waitSeries builds one stacked series per wait category in declaration order,

@@ -9,6 +9,7 @@ import (
 
 	"github.com/gdamore/tcell/v3"
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgmo/pgmotest"
 	"github.com/radix29/pgms/internal/db"
@@ -144,10 +145,7 @@ func TestLocksTabNamesOtherDatabases(t *testing.T) {
 	var lockReads atomic.Int32
 	f.On("pg_locks", func(pgmotest.Query) pgmotest.Result {
 		lockReads.Add(1)
-		var rows [][]any
-		for _, l := range amLocks() {
-			rows = append(rows, amLockRow(l))
-		}
+		rows := slicex.Map(amLocks(), amLockRow)
 		return pgmotest.Result{Types: amLockTypes, Rows: rows}
 	})
 	var asked atomic.Value

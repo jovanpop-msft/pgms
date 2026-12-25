@@ -30,6 +30,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 
 	"github.com/radix29/pgms/internal/config"
@@ -183,11 +184,7 @@ func installedDirs() []string {
 		}
 	}
 	slices.SortStableFunc(dirs, func(a, b dir) int { return b.major - a.major })
-	out := make([]string, len(dirs))
-	for i, d := range dirs {
-		out[i] = d.path
-	}
-	return out
+	return slicex.Map(dirs, func(d dir) string { return d.path })
 }
 
 // globMajor is the major version the wildcard of pat matched in path ("18"

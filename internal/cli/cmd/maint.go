@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgmo/pgsql"
 
@@ -408,10 +409,7 @@ func (d Deps) maintIndexRebuild(ctx context.Context, inv *spec.Invocation) (*out
 	if index != "" {
 		i := slices.IndexFunc(indexes, func(x indexSize) bool { return x.name == index })
 		if i < 0 {
-			names := make([]string, len(indexes))
-			for j, x := range indexes {
-				names[j] = x.name
-			}
+			names := slicex.Map(indexes, func(x indexSize) string { return x.name })
 			return res, output.NewError(output.CodeNotFound, fmt.Sprintf("no index %s on %s", pgsql.QuoteIdent(index), o.Identity),
 				"Its indexes: "+strings.Join(names, ", ")+".")
 		}
@@ -503,9 +501,7 @@ func indexSizes(ctx context.Context, dbase *pgmo.Database, t maintenance.Target)
 	for _, s := range sizes {
 		byOID[s.OID] = s.Size
 	}
-	out := make([]indexSize, len(idx))
-	for i, x := range idx {
-		out[i] = indexSize{name: x.Name, valid: x.Valid, size: byOID[x.OID]}
-	}
-	return out, nil
+	return slicex.Map(idx, func(x *pgmo.Index) indexSize {
+		return indexSize{name: x.Name, valid: x.Valid, size: byOID[x.OID]}
+	}), nil
 }

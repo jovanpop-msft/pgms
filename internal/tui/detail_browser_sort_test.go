@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/gdamore/tcell/v3"
+	"github.com/radix29/gokit/slicex"
 	dbconn "github.com/radix29/pgms/internal/db"
 	"github.com/radix29/tuikit/controls"
 )
@@ -23,10 +24,7 @@ func sortTestPane(t *testing.T) (*DetailBrowser, [][]string) {
 		{"app.gamma", "…", "N/A"},
 		{"app.delta", "1,000,000", "2 MB"},
 	}
-	objs := make([]nodeData, len(rows))
-	for i, r := range rows {
-		objs[i] = nodeData{Type: NodeTable, Schema: "app", Name: r[0][4:]}
-	}
+	objs := slicex.Map(rows, func(r []string) nodeData { return nodeData{Type: NodeTable, Schema: "app", Name: r[0][4:]} })
 	db.applyResult(&detailResult{cols: []string{"Name", "Row Count", "Data (MB)"}, rows: rows, objs: objs})
 	return db, rows
 }

@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	"github.com/jackc/pgservicefile"
+	"github.com/radix29/gokit/slicex"
 )
 
 // libpq's connection service file (D7). pgMS lists its entries in the
@@ -62,10 +63,7 @@ func serviceNamesIn(path string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	names := make([]string, 0, len(sf.Services))
-	for _, s := range sf.Services {
-		names = append(names, s.Name)
-	}
+	names := slicex.Map(sf.Services, func(s *pgservicefile.Service) string { return s.Name })
 	slices.Sort(names)
 	return slices.Compact(names), nil
 }

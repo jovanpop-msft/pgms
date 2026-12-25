@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgmo/pgmotest"
 	"github.com/radix29/pgms/internal/db"
@@ -26,11 +27,7 @@ func rowsOf(types []uint32, rows ...[]any) pgmotest.Responder {
 }
 
 func labels(ns []*explorerNode) []string {
-	out := make([]string, len(ns))
-	for i, n := range ns {
-		out[i] = n.label
-	}
-	return out
+	return slicex.Map(ns, func(n *explorerNode) string { return n.label })
 }
 
 // The server's folders and a database's are fixed, and each carries the

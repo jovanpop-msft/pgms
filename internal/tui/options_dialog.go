@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/gdamore/tcell/v3"
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgms/internal/config"
 	"github.com/radix29/tuikit/controls/editor"
 	"github.com/radix29/tuikit/core"
@@ -45,18 +46,12 @@ func NewOptionsDialog(app *App) *OptionsDialog {
 	d := &OptionsDialog{app: app}
 
 	themes := config.AllColorThemes()
-	themeLabels := make([]string, len(themes))
-	for i, t := range themes {
-		themeLabels[i] = config.ColorThemeName(t)
-	}
+	themeLabels := slicex.Map(themes, config.ColorThemeName)
 	d.ddTheme = widgets.NewDropDown(optionsLabel("Color theme:"), themeLabels, optionsDropDownWidth)
 	d.ddTheme.OnChange = func(int) { d.showTreeStyle() }
 
 	treeStyles := config.AllTreeStyles()
-	treeLabels := make([]string, len(treeStyles))
-	for i, ts := range treeStyles {
-		treeLabels[i] = config.TreeStyleName(ts)
-	}
+	treeLabels := slicex.Map(treeStyles, config.TreeStyleName)
 	d.ddTreeStyle = widgets.NewDropDown(optionsLabel("Tree style:"), treeLabels, optionsDropDownWidth)
 	d.ddTreeStyle.OnChange = func(i int) {
 		if t, ok := d.selectedTheme(); ok && i >= 0 && i < len(treeStyles) {
@@ -65,10 +60,7 @@ func NewOptionsDialog(app *App) *OptionsDialog {
 	}
 
 	styles := config.AllIconStyles()
-	iconLabels := make([]string, len(styles))
-	for i, st := range styles {
-		iconLabels[i] = config.IconStyleName(st)
-	}
+	iconLabels := slicex.Map(styles, config.IconStyleName)
 	d.ddIconStyle = widgets.NewDropDown(optionsLabel("Object Explorer icons:"), iconLabels, optionsDropDownWidth)
 
 	d.fIndentWidth = widgets.NewInputField(optionsLabel("Indent size (spaces):"), optionsFieldWidth, false)

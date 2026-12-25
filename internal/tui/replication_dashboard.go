@@ -7,6 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgms/internal/db"
 	"github.com/radix29/tuikit/containers"
@@ -305,11 +306,9 @@ func joinSubscriptions(workers []*pgmo.SubscriptionWorker, stats []*pgmo.Subscri
 	for _, s := range subs {
 		bySub[s.OID] = s
 	}
-	out := make([]rdSubscription, len(workers))
-	for i, w := range workers {
-		out[i] = rdSubscription{worker: w, stats: byStats[w.SubscriptionOID], sub: bySub[w.SubscriptionOID]}
-	}
-	return out
+	return slicex.Map(workers, func(w *pgmo.SubscriptionWorker) rdSubscription {
+		return rdSubscription{worker: w, stats: byStats[w.SubscriptionOID], sub: bySub[w.SubscriptionOID]}
+	})
 }
 
 // apply installs a reading on the UI goroutine. A failed refresh records

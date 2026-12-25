@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/gdamore/tcell/v3"
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgms/internal/config"
 	"github.com/radix29/pgms/internal/db"
@@ -134,11 +135,7 @@ func completeIn(t *testing.T, inv *completionInventory, text string) ([]editor.C
 }
 
 func itemRows(items []editor.CompletionItem) []string {
-	out := make([]string, len(items))
-	for i, it := range items {
-		out[i] = it.Label + "|" + it.Detail
-	}
-	return out
+	return slicex.Map(items, func(it editor.CompletionItem) string { return it.Label + "|" + it.Detail })
 }
 
 func hasLabel(items []editor.CompletionItem, label string) (editor.CompletionItem, bool) {

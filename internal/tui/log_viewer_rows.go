@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/gokit/textutil"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgms/internal/format"
@@ -91,11 +92,7 @@ func logHeaders(cols []logColumn, export bool) []string {
 }
 
 func logCells(cols []logColumn, r logRow) []string {
-	out := make([]string, len(cols))
-	for i, c := range cols {
-		out[i] = c.cell(r)
-	}
-	return out
+	return slicex.Map(cols, func(c logColumn) string { return c.cell(r) })
 }
 
 // applyFilter rebuilds shown from entries and hands it to the grid, the
@@ -146,11 +143,7 @@ func (lv *LogViewer) filterShown() {
 }
 
 func (lv *LogViewer) gridRows(cols []logColumn) [][]string {
-	rows := make([][]string, 0, len(lv.shown))
-	for _, r := range lv.shown {
-		rows = append(rows, logCells(cols, r))
-	}
-	return rows
+	return slicex.Map(lv.shown, func(r logRow) []string { return logCells(cols, r) })
 }
 
 // summary is the status line under the grid: how much is shown, of which

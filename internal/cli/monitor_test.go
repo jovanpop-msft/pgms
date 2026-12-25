@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgmo/pgmotest"
 
@@ -40,10 +41,7 @@ func monSessionRow(s pgmo.Session) []any {
 	}
 	var blocked any
 	if s.BlockedBy != nil {
-		b := make([]int32, len(s.BlockedBy))
-		for i, p := range s.BlockedBy {
-			b[i] = int32(p)
-		}
+		b := slicex.Map(s.BlockedBy, func(p int) int32 { return int32(p) })
 		blocked = b
 	}
 	return []any{int32(s.PID), int32(0), uint32(1), s.Database, uint32(10), s.Role, s.ApplicationName,
@@ -157,11 +155,7 @@ func runMonitor(t *testing.T, m *monFake, argv ...string) (int, map[string]any) 
 // rowsOf is a named set's rows, each as fmt prints it.
 func rowsOf(t *testing.T, env map[string]any, name string) []string {
 	t.Helper()
-	var out []string
-	for _, r := range contextSet(t, env, name) {
-		out = append(out, fmt.Sprint(r))
-	}
-	return out
+	return slicex.Map(contextSet(t, env, name), func(r []any) string { return fmt.Sprint(r) })
 }
 
 func TestMonitorSessions(t *testing.T) {
@@ -236,10 +230,7 @@ func TestMonitorBlocking(t *testing.T) {
 	if exit != 0 {
 		t.Fatalf("exit %d: %v", exit, env)
 	}
-	var got []string
-	for _, r := range contextSet(t, env, "blocking") {
-		got = append(got, fmt.Sprint(r[:5]))
-	}
+	got := slicex.Map(contextSet(t, env, "blocking"), func(r []any) string { return fmt.Sprint(r[:5]) })
 	want := []string{
 		"[10 0 false 10 <nil>]", "[10 1 false 11 10]", "[10 1 false 12 10,11]", "[10 2 false 13 12]",
 		"[20 0 true 20 21]", "[20 1 true 21 20]", "[20 2 false 22 21]",

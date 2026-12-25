@@ -9,6 +9,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgms/internal/db"
 )
@@ -179,10 +180,7 @@ func readServerLog(app *App, ctx context.Context, sc *db.ServerConn, format pgmo
 		}
 		r.sel = []string{cur.Name}
 	}
-	files := make([]*pgmo.LogFile, len(r.sel))
-	for i, name := range r.sel {
-		files[i] = logFileNamed(r.files, name)
-	}
+	files := slicex.Map(r.sel, func(name string) *pgmo.LogFile { return logFileNamed(r.files, name) })
 	r.rows, r.errs, r.clips, r.tail = readLogFiles(app, ctx, info, files, r.sel)
 	// Follow continues the newest file selected (sel is newest first), and
 	// only while the collector writes it.

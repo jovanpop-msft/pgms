@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 )
 
@@ -105,10 +106,7 @@ func cronHistoryDetails(l loaderCtx, node *explorerNode) *detailResult {
 	if err != nil {
 		return &detailResult{err: err}
 	}
-	rows := make([][]string, len(runs))
-	for i, r := range runs {
-		rows[i] = cronRunRow(r)
-	}
+	rows := slicex.Map(runs, cronRunRow)
 	return &detailResult{cols: cronRunColumns, rows: rows}
 }
 

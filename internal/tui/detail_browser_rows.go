@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/tuikit/core"
 )
@@ -184,10 +185,7 @@ func qualified(o pgmo.ObjectName) string {
 // settingsText renders name=value pairs (a database's or role's settings,
 // a relation's storage options).
 func settingsText(ps []pgmo.ParameterSetting) string {
-	parts := make([]string, len(ps))
-	for i, p := range ps {
-		parts[i] = p.Name + "=" + p.Value
-	}
+	parts := slicex.Map(ps, func(p pgmo.ParameterSetting) string { return p.Name + "=" + p.Value })
 	return strings.Join(parts, ", ")
 }
 
@@ -307,10 +305,7 @@ func validUntil(t time.Time) string {
 
 // membershipNames joins the role name side picks from each membership.
 func membershipNames(ms []pgmo.RoleMembership, side func(pgmo.RoleMembership) string) string {
-	names := make([]string, len(ms))
-	for i, m := range ms {
-		names[i] = side(m)
-	}
+	names := slicex.Map(ms, side)
 	return strings.Join(names, ", ")
 }
 
@@ -376,10 +371,7 @@ func tableDetail(t *pgmo.Table) *nodeDetail {
 		extra = append(extra, []string{"Partition Bound", t.PartitionBound})
 	}
 	if len(t.Parents) > 0 {
-		parents := make([]string, len(t.Parents))
-		for i, p := range t.Parents {
-			parents[i] = p.QualifiedName()
-		}
+		parents := slicex.Map(t.Parents, func(p pgmo.ObjectName) string { return p.QualifiedName() })
 		label := "Inherits"
 		if t.IsPartition {
 			label = "Partition Of"
@@ -527,10 +519,7 @@ func typeDetail(t *pgmo.Type) *nodeDetail {
 		extra = append(extra, []string{"Labels", strings.Join(t.Labels, ", ")})
 	}
 	if len(t.Attributes) > 0 {
-		attrs := make([]string, len(t.Attributes))
-		for i, a := range t.Attributes {
-			attrs[i] = a.Name + " " + a.Type
-		}
+		attrs := slicex.Map(t.Attributes, func(a pgmo.TypeAttribute) string { return a.Name + " " + a.Type })
 		extra = append(extra, []string{"Attributes", strings.Join(attrs, ", ")})
 	}
 	if t.Subtype != "" {
@@ -709,10 +698,7 @@ func indexDetail(ix *pgmo.Index) *nodeDetail {
 }
 
 func triggerDetail(t *pgmo.Trigger) *nodeDetail {
-	events := make([]string, len(t.Events))
-	for i, e := range t.Events {
-		events[i] = string(e)
-	}
+	events := slicex.Map(t.Events, func(e pgmo.TriggerEvent) string { return string(e) })
 	level := "STATEMENT"
 	if t.ForEachRow {
 		level = "ROW"
@@ -778,10 +764,7 @@ func ruleDetail(r *pgmo.Rule) *nodeDetail {
 }
 
 func statisticDetail(s *pgmo.StatisticsObject) *nodeDetail {
-	kinds := make([]string, len(s.Kinds))
-	for i, k := range s.Kinds {
-		kinds[i] = k.String()
-	}
+	kinds := slicex.Map(s.Kinds, func(k pgmo.StatisticsKind) string { return k.String() })
 	target := "Default"
 	if s.StatisticsTarget >= 0 {
 		target = strconv.Itoa(s.StatisticsTarget)

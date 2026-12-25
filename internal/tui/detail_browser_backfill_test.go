@@ -13,6 +13,7 @@ import (
 	"github.com/gdamore/tcell/v3"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo/pgmotest"
 	dbconn "github.com/radix29/pgms/internal/db"
 	"github.com/radix29/tuikit/controls"
@@ -408,11 +409,7 @@ func recordValue(r *detailResult, prop string) string {
 
 // chartTitles are r's charts' titles, in order.
 func chartTitles(r *detailResult) []string {
-	var out []string
-	for _, c := range r.charts {
-		out = append(out, c.Title)
-	}
-	return out
+	return slicex.Map(r.charts, func(c detailChart) string { return c.Title })
 }
 
 // A database's record adds its size and the two bars, read in its own

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgms/internal/cli/spec"
 )
 
@@ -186,9 +187,6 @@ func (st Statement) Describe() string {
 
 // Describe is every refused statement, "; "-separated.
 func (b *Blocked) Describe() string {
-	parts := make([]string, len(b.Statements))
-	for i, st := range b.Statements {
-		parts[i] = st.Describe()
-	}
+	parts := slicex.Map(b.Statements, func(st Statement) string { return st.Describe() })
 	return strings.Join(parts, "; ")
 }

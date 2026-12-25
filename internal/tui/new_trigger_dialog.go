@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgmo/pgsql"
 	"github.com/radix29/pgms/internal/db"
@@ -54,10 +55,7 @@ func triggerFunctions(fns []*pgmo.Function, typ string) []pgmo.ObjectName {
 
 // functionPicker is the Function row over fns, or a note when there is none.
 func functionPicker(fns []pgmo.ObjectName) *propsheet.SelectRow {
-	items := make([]string, len(fns))
-	for i, f := range fns {
-		items[i] = f.QualifiedName()
-	}
+	items := slicex.Map(fns, func(f pgmo.ObjectName) string { return f.QualifiedName() })
 	return propsheet.Select("Function", items, 0)
 }
 
@@ -279,10 +277,7 @@ func eventTriggerEvents(v pgmo.ServerVersion) []pgmo.EventTriggerEvent {
 func (d *NewEventTriggerDialog) build(pf *netrigPrefetch) {
 	sc, dbName := d.sc, d.dbName
 	events := eventTriggerEvents(sc.Server.Version())
-	labels := make([]string, len(events))
-	for i, e := range events {
-		labels[i] = string(e)
-	}
+	labels := slicex.Map(events, func(e pgmo.EventTriggerEvent) string { return string(e) })
 	name := newNameRow("Name")
 	event := propsheet.Select("Event", labels, 0)
 	tags := propsheet.Text("When tag in", "", 40)

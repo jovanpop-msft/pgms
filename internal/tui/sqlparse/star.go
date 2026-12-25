@@ -1,6 +1,10 @@
 package sqlparse
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/radix29/gokit/slicex"
+)
 
 // star.go finds the "*" or "o.*" the cursor stands right after, for writing its
 // columns out, and what a query's own "*" merges or cannot tell.
@@ -103,11 +107,7 @@ type MergedJoin struct {
 // MergedJoins is q's joins with a USING list, an inner one ahead of the one it
 // is a side of.
 func (q *Query) MergedJoins() []MergedJoin {
-	out := make([]MergedJoin, len(q.joinUsing))
-	for i, u := range q.joinUsing {
-		out[i] = u.merged
-	}
-	return out
+	return slicex.Map(q.joinUsing, func(u usingSpan) MergedJoin { return u.merged })
 }
 
 // guessesName reports whether the name classifySelectItem gave item may not be

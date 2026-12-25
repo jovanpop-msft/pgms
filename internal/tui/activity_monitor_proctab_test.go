@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgmo/pgmotest"
 	"github.com/radix29/pgms/internal/config"
@@ -40,10 +41,7 @@ func amSessionRow(s pgmo.Session) []any {
 	}
 	var blocked any
 	if s.BlockedBy != nil {
-		b := make([]int32, len(s.BlockedBy))
-		for i, p := range s.BlockedBy {
-			b[i] = int32(p)
-		}
+		b := slicex.Map(s.BlockedBy, func(p int) int32 { return int32(p) })
 		blocked = b
 	}
 	return []any{int32(s.PID), int32(0), uint32(1), s.Database, uint32(10), s.Role, s.ApplicationName,
@@ -134,10 +132,7 @@ func TestProcessRows(t *testing.T) {
 // under what it waits on.
 func TestBlockingRowsDrawsTheTree(t *testing.T) {
 	r := blockingRows(ptrs(amSessions()), amT0)
-	var tree []string
-	for _, row := range r.set.Rows {
-		tree = append(tree, row[0])
-	}
+	tree := slicex.Map(r.set.Rows, func(row []string) string { return row[0] })
 	want := []string{"100", "├─ 101", "└─ 102", "   └─ 103"}
 	if !slices.Equal(tree, want) {
 		t.Fatalf("tree %q, want %q", tree, want)
@@ -146,10 +141,7 @@ func TestBlockingRowsDrawsTheTree(t *testing.T) {
 	// sibling's line running past its own branch.
 	mid := blockingRows(ptrs([]pgmo.Session{{PID: 1}, {PID: 2, BlockedBy: []int{1}}, {PID: 3, BlockedBy: []int{1}},
 		{PID: 4, BlockedBy: []int{2}}}), amT0)
-	var midTree []string
-	for _, row := range mid.set.Rows {
-		midTree = append(midTree, row[0])
-	}
+	midTree := slicex.Map(mid.set.Rows, func(row []string) string { return row[0] })
 	if want := []string{"1", "├─ 2", "│  └─ 4", "└─ 3"}; !slices.Equal(midTree, want) {
 		t.Errorf("tree %q, want %q", midTree, want)
 	}
@@ -195,10 +187,7 @@ func newAMProcFake(t *testing.T, ss []pgmo.Session) (*pgmotest.Fake, *amProcServ
 				srv.clientOnly.Store(b)
 			}
 		}
-		rows := make([][]any, len(ss))
-		for i, s := range ss {
-			rows[i] = amSessionRow(s)
-		}
+		rows := slicex.Map(ss, amSessionRow)
 		return pgmotest.Result{Types: amSessionTypes, Rows: rows}
 	})
 	f.On("pg_wait_events", func(pgmotest.Query) pgmotest.Result {

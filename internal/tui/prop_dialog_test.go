@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgmo/pgmotest"
 	dbconn "github.com/radix29/pgms/internal/db"
@@ -60,11 +61,7 @@ func openPages(t *testing.T, pages ...*testPage) (*App, *PropDialog, *pgmotest.F
 	}
 	d := a.propDialog()
 	if !d.show(sc, pgmotest.DefaultDatabase, "Test Properties", "left", "right", func() []propPage {
-		out := make([]propPage, len(pages))
-		for i, p := range pages {
-			out[i] = p.page()
-		}
-		return out
+		return slicex.Map(pages, func(p *testPage) propPage { return p.page() })
 	}) {
 		t.Fatal("show refused an open connection")
 	}
@@ -326,10 +323,7 @@ func TestPropertiesMenuItem(t *testing.T) {
 		if !d.Visible() || d.Title() != tc.title {
 			t.Fatalf("Properties opened %q (visible %v), want %q", d.Title(), d.Visible(), tc.title)
 		}
-		var titles []string
-		for _, p := range d.pages {
-			titles = append(titles, p.title)
-		}
+		titles := slicex.Map(d.pages, func(p propPage) string { return p.title })
 		if !slices.Equal(titles, tc.pages) {
 			t.Errorf("%s pages %q, want %q", tc.title, titles, tc.pages)
 		}

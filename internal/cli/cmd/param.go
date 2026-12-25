@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgms/internal/cli/output"
 	"github.com/radix29/pgms/internal/cli/spec"
@@ -110,10 +111,7 @@ func readParams(values []string, script string) ([]param, error) {
 			missing = append(missing, n)
 		}
 		slices.Sort(missing)
-		names := make([]string, len(missing))
-		for i, n := range missing {
-			names[i] = "$" + strconv.Itoa(n)
-		}
+		names := slicex.Map(missing, func(n int) string { return "$" + strconv.Itoa(n) })
 		return nil, usageError("the script uses "+strings.Join(names, ", ")+" but no --param gives it",
 			"Give a --param for each $n the statement uses.")
 	}
@@ -124,10 +122,7 @@ func readParams(values []string, script string) ([]param, error) {
 // type; the result is what query.WithParams binds. Nothing of the script has
 // been sent when it refuses.
 func bindParams(ctx context.Context, sess Session, ps []param) ([]query.Param, error) {
-	names := make([]string, len(ps))
-	for i, p := range ps {
-		names[i] = p.typ
-	}
+	names := slicex.Map(ps, func(p param) string { return p.typ })
 	types, err := sess.ParamTypes(ctx, names)
 	if err != nil {
 		te, named := errors.AsType[*query.ParamTypeError](err)

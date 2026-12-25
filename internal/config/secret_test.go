@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/radix29/gokit/secret"
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 )
 
@@ -251,10 +252,7 @@ func TestLoadOrCreateKeyLeavesOnlyTheKeyFileBehind(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(entries) != 1 || entries[0].Name() != keyFileName {
-		names := make([]string, len(entries))
-		for i, e := range entries {
-			names[i] = e.Name()
-		}
+		names := slicex.Map(entries, func(e os.DirEntry) string { return e.Name() })
 		t.Fatalf("directory holds %v, want just [%s] — a temp file was left behind", names, keyFileName)
 	}
 

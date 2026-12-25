@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/tuikit/core"
 )
@@ -291,10 +292,7 @@ func rdFindRow(old []rdKey, row int, keys []rdKey) int {
 	if i := slices.Index(keys, want); i >= 0 {
 		return i
 	}
-	if i := slices.Index(keys, rdKey{id: want.id}); i >= 0 {
-		return i
-	}
-	return row
+	return slicex.IndexOr(keys, rdKey{id: want.id}, row)
 }
 
 // orUnknown is s, or "—" for "".

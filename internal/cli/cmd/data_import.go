@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/gokit/textenc"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgmo/pgsql"
@@ -206,11 +207,7 @@ type importPlan struct {
 
 // loadColumns is the destination columns of the load, in load order.
 func (p *importPlan) loadColumns() []string {
-	names := make([]string, len(p.load))
-	for i, fi := range p.load {
-		names[i] = p.cols[fi].col.Name
-	}
-	return names
+	return slicex.Map(p.load, func(fi int) string { return p.cols[fi].col.Name })
 }
 
 // planImport maps the file's columns onto object's (cols). A file column the
@@ -355,11 +352,9 @@ func (l rowLines) line(row int64) int64 {
 // jsonColumns marks the json and jsonb columns of cols, and those of a
 // domain over one: the export writes their cells as JSON too.
 func jsonColumns(cols []pgmo.CopyColumn) []bool {
-	out := make([]bool, len(cols))
-	for i, c := range cols {
-		out[i] = c.BaseTypeOID == pgtype.JSONOID || c.BaseTypeOID == pgtype.JSONBOID
-	}
-	return out
+	return slicex.Map(cols, func(c pgmo.CopyColumn) bool {
+		return c.BaseTypeOID == pgtype.JSONOID || c.BaseTypeOID == pgtype.JSONBOID
+	})
 }
 
 func (d Deps) dataImport(ctx context.Context, inv *spec.Invocation) (*output.Result, error) {
@@ -422,10 +417,7 @@ func (d Deps) dataImport(ctx context.Context, inv *spec.Invocation) (*output.Res
 		return res, err
 	}
 	if j, ok := file.(*jsonlImport); ok {
-		names := make([]string, len(plan.cols))
-		for i, ic := range plan.cols {
-			names[i] = ic.col.Name
-		}
+		names := slicex.Map(plan.cols, func(ic importColumn) string { return ic.col.Name })
 		cc, err := s.dbase.CopyColumns(ctx, pgmo.CopyTarget{Schema: s.obj.Schema, Table: s.obj.Name, Columns: names})
 		if err != nil {
 			return res, readError(err)
@@ -481,10 +473,7 @@ func (d Deps) dataImport(ctx context.Context, inv *spec.Invocation) (*output.Res
 		finish()
 		// pgmo scripts no COPY: its rows are a data stream. This is the
 		// statement it sends.
-		quoted := make([]string, len(target.Columns))
-		for i, c := range target.Columns {
-			quoted[i] = pgsql.QuoteIdent(c)
-		}
+		quoted := slicex.Map(target.Columns, pgsql.QuoteIdent)
 		sql += "COPY " + s.name() + " (" + strings.Join(quoted, ", ") + ") FROM STDIN;\n"
 		res.Fields = append(res.Fields, output.Field{Key: "sql", Value: sql, Verbatim: true})
 		warnFile()

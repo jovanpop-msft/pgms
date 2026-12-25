@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 )
 
@@ -32,10 +33,7 @@ func TestWaitTallyAverages(t *testing.T) {
 		t.Errorf("tally %d samples, %v to %v, hidden %d", w.samples, w.first, w.last, w.hidden)
 	}
 	events, cats, total := w.rows()
-	var got []string
-	for _, e := range events {
-		got = append(got, fmt.Sprintf("%s %.4f", e.event.Label(), e.sessions))
-	}
+	got := slicex.Map(events, func(e waitRow) string { return fmt.Sprintf("%s %.4f", e.event.Label(), e.sessions) })
 	if want := []string{"Lock: relation 1.0000", "CPU 0.3333", "IO: DataFileRead 0.3333"}; !slices.Equal(got, want) {
 		t.Errorf("events %v, want %v", got, want)
 	}

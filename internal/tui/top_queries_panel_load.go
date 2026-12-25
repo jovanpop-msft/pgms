@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 )
 
@@ -24,9 +25,8 @@ var tqColumns = []string{"Query ID", "Database", "Role", "Calls", "Total ms", "M
 
 // tqRows renders the ranking under tqColumns.
 func tqRows(rows []*pgmo.StatementStats) [][]string {
-	out := make([][]string, 0, len(rows))
-	for _, st := range rows {
-		out = append(out, []string{
+	return slicex.Map(rows, func(st *pgmo.StatementStats) []string {
+		return []string{
 			tqQueryID(st),
 			tqName(st.Database),
 			tqName(st.Role),
@@ -39,9 +39,8 @@ func tqRows(rows []*pgmo.StatementStats) [][]string {
 			tqCount(st.TempBlocksRead + st.TempBlocksWritten),
 			boolStr(st.TopLevel),
 			tqQueryCell(st),
-		})
-	}
-	return out
+		}
+	})
 }
 
 // Load reads the ranking in the background and applies it on the UI

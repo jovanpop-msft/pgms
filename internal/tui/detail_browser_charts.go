@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/gdamore/tcell/v3"
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/tuikit/charts"
 	"github.com/radix29/tuikit/containers"
@@ -215,16 +216,15 @@ func (db *DetailBrowser) drawCharts(s tcell.Screen) {
 // strip too narrow for both keeps only the first, the space — the half a
 // database's record is normally read for.
 func (db *DetailBrowser) chartSections() containers.ChartSections {
-	panels := make([]charts.Panel, len(db.charts))
-	for i, c := range db.charts {
-		panels[i] = charts.Panel{Title: c.Title, Plot: charts.StackedBar{
+	panels := slicex.Map(db.charts, func(c detailChart) charts.Panel {
+		return charts.Panel{Title: c.Title, Plot: charts.StackedBar{
 			Series:     c.Series,
 			Rows:       detailChartBarH,
 			LegendRows: detailChartLegendH,
 			ShowTotal:  true,
 			Format:     c.TotalFormat,
 		}.DrawHit}
-	}
+	})
 	return containers.ChartSections{Sections: []containers.ChartSection{{
 		Title: detailChartSection, BodyRows: detailChartBodyH, Panels: panels,
 	}}}

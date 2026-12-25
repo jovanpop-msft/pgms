@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/gokit/textutil"
 )
 
@@ -172,11 +173,9 @@ func newEnvelope(r *Result) jsonEnvelope {
 }
 
 func jsonColumns(cols []Column) []jsonColumn {
-	out := []jsonColumn{}
-	for _, c := range cols {
-		out = append(out, jsonColumn{Name: c.Name, Type: textutil.Nullable(c.Type), Nullable: c.Nullable})
-	}
-	return out
+	return slicex.Map(cols, func(c Column) jsonColumn {
+		return jsonColumn{Name: c.Name, Type: textutil.Nullable(c.Type), Nullable: c.Nullable}
+	})
 }
 
 // jsonRow is one row's cells as JSON values; a short row is padded with

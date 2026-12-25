@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strconv"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/tuikit/containers"
 )
@@ -41,11 +42,7 @@ func tqOrderIndex(o pgmo.StatementOrder) int {
 func (p *TopQueriesPanel) bindChoices() {
 	p.choices.order.SetConfig(containers.ChoiceConfig[pgmo.StatementOrder]{
 		Values: func() []pgmo.StatementOrder {
-			orders := make([]pgmo.StatementOrder, len(tqOrders))
-			for i, o := range tqOrders {
-				orders[i] = o.order
-			}
-			return orders
+			return slicex.Map(tqOrders, func(o tqOrder) pgmo.StatementOrder { return o.order })
 		},
 		Current: func() (pgmo.StatementOrder, bool) { return p.order().order, true },
 		Label:   func(o pgmo.StatementOrder) string { return tqOrders[tqOrderIndex(o)].label },

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgmo/pgsql"
 	"github.com/radix29/pgms/internal/db"
@@ -233,11 +234,7 @@ func indexKeysPage(columns []string) (*itemList[nikeyItem], *propsheet.Form) {
 
 // quotedNames is names each as SQL writes it.
 func quotedNames(names []string) []string {
-	out := make([]string, len(names))
-	for i, n := range names {
-		out[i] = pgsql.QuoteIdent(n)
-	}
-	return out
+	return slicex.Map(names, pgsql.QuoteIdent)
 }
 
 // indexColumn is the key as CREATE INDEX takes it, or why it cannot be

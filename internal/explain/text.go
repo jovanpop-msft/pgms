@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 )
 
@@ -28,10 +29,7 @@ import (
 // Text returns the plan as EXPLAIN (FORMAT TEXT) would have written it, one
 // statement after another, a blank line between them.
 func (p *Plan) Text() string {
-	parts := make([]string, len(p.Statements))
-	for i, st := range p.Statements {
-		parts[i] = st.Text()
-	}
+	parts := slicex.Map(p.Statements, func(st *Statement) string { return st.Text() })
 	return strings.Join(parts, "\n")
 }
 
@@ -499,10 +497,7 @@ func (w *textWriter) jit(v any, indent int) {
 	w.line(in, "Functions: "+numText(props, "Functions"))
 	if o, ok := props.Get("Options"); ok {
 		opts, _ := o.(pgmo.PlanProperties)
-		parts := make([]string, len(opts))
-		for i, kv := range opts {
-			parts[i] = kv.Key + " " + valueText(kv.Value)
-		}
+		parts := slicex.Map(opts, func(kv pgmo.PlanProperty) string { return kv.Key + " " + valueText(kv.Value) })
 		w.line(in, "Options: "+strings.Join(parts, ", "))
 	}
 	if t, ok := props.Get("Timing"); ok {
@@ -657,16 +652,10 @@ func valueText(v any) string {
 		}
 		return "false"
 	case []any:
-		parts := make([]string, len(t))
-		for i, e := range t {
-			parts[i] = valueText(e)
-		}
+		parts := slicex.Map(t, valueText)
 		return strings.Join(parts, ", ")
 	case pgmo.PlanProperties:
-		parts := make([]string, len(t))
-		for i, kv := range t {
-			parts[i] = kv.Key + "=" + valueText(kv.Value)
-		}
+		parts := slicex.Map(t, func(kv pgmo.PlanProperty) string { return kv.Key + "=" + valueText(kv.Value) })
 		return strings.Join(parts, " ")
 	}
 	return ""

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgmo/pgsql"
 
@@ -366,10 +367,7 @@ func checkOneRead(stmt string) (*output.Result, error) {
 	default:
 		return nil, nil
 	}
-	descs := make([]string, len(sc.Statements))
-	for i, st := range sc.Statements {
-		descs[i] = st.Describe()
-	}
+	descs := slicex.Map(sc.Statements, func(st safety.Statement) string { return st.Describe() })
 	return &output.Result{Fields: []output.Field{
 		{Key: "detectedClass", Value: string(sc.Class)},
 		{Key: "statements", Value: strings.Join(descs, "; ")},
@@ -453,10 +451,7 @@ func selectList(cols []*pgmo.Column) string {
 	if len(cols) == 0 {
 		return "*"
 	}
-	q := make([]string, len(cols))
-	for i, c := range cols {
-		q[i] = pgsql.QuoteIdent(c.Name)
-	}
+	q := slicex.Map(cols, func(c *pgmo.Column) string { return pgsql.QuoteIdent(c.Name) })
 	return strings.Join(q, ", ")
 }
 

@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgms/internal/db"
 	"github.com/radix29/pgms/internal/tui/sqledit"
@@ -219,10 +220,9 @@ func pageCronJobHistory(d *PropDialog, sc *db.ServerConn, dbName string, id int6
 			if err != nil {
 				return nil, nil, err
 			}
-			rows := make([][]string, len(runs))
-			for i, r := range runs {
-				rows[i] = []string{formatTime(r.Start), string(r.Status), cronRunDuration(r.Start, r.End), strconv.FormatInt(r.RunID, 10)}
-			}
+			rows := slicex.Map(runs, func(r *pgmo.CronJobRun) []string {
+				return []string{formatTime(r.Start), string(r.Status), cronRunDuration(r.Start, r.End), strconv.FormatInt(r.RunID, 10)}
+			})
 			grid := controls.NewDataGrid()
 			grid.SetData([]string{"Start", "Status", "Duration", "Run ID"}, rows)
 

@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgmo/pgsql"
 )
@@ -78,10 +79,7 @@ func Describe(o Op, p *pgmo.Progress, s *pgmo.Session, pid int) string {
 	if s != nil && s.WaitEventType == "Lock" {
 		msg += " — waiting for a lock"
 		if len(s.BlockedBy) > 0 {
-			pids := make([]string, len(s.BlockedBy))
-			for i, b := range s.BlockedBy {
-				pids[i] = strconv.Itoa(b)
-			}
+			pids := slicex.Map(s.BlockedBy, strconv.Itoa)
 			msg += " held by PID " + strings.Join(pids, ", ")
 		}
 	}

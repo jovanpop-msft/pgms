@@ -9,6 +9,7 @@ import (
 	"unicode"
 
 	"github.com/clipperhouse/displaywidth"
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/gokit/textutil"
 )
 
@@ -283,10 +284,7 @@ func alignedTable(head []string, rows [][]string, ncols int) []string {
 	var out []string
 	if head != nil {
 		out = append(out, join(head))
-		rule := make([]string, len(widths))
-		for i, wd := range widths {
-			rule[i] = strings.Repeat("-", wd)
-		}
+		rule := slicex.Map(widths, func(wd int) string { return strings.Repeat("-", wd) })
 		out = append(out, strings.Join(rule, "-+-"))
 	}
 	for _, line := range rows {
@@ -337,11 +335,7 @@ func keyValue(key, value string) string {
 }
 
 func mapLines(ss []string) []string {
-	out := make([]string, len(ss))
-	for i, s := range ss {
-		out[i] = textutil.OneLine(s)
-	}
-	return out
+	return slicex.Map(ss, textutil.OneLine)
 }
 
 // upperSnake is a camelCase JSON key as a text key: "cliSchema" ->

@@ -7,6 +7,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgmo/pgsql"
 	"github.com/radix29/pgms/internal/db"
@@ -118,10 +119,7 @@ func indexPropPages(d *PropDialog, r indexRelation, name string) []propPage {
 func indexKeyText(i *pgmo.Index) string {
 	key := strings.Join(i.KeyColumns, ", ")
 	if len(i.IncludedColumns) > 0 {
-		inc := make([]string, len(i.IncludedColumns))
-		for j, c := range i.IncludedColumns {
-			inc[j] = pgsql.QuoteIdent(c)
-		}
+		inc := slicex.Map(i.IncludedColumns, pgsql.QuoteIdent)
 		key += " INCLUDE (" + strings.Join(inc, ", ") + ")"
 	}
 	return key

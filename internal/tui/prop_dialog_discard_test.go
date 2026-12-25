@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/gdamore/tcell/v3"
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/tuikit/propsheet"
 	"github.com/radix29/tuikit/tuikittest"
 )
@@ -43,10 +44,7 @@ func newSheetDialog(t *testing.T, pages []propPage, applies map[int]propApply, r
 	sheet := withScreen(propsheet.NewPropertySheet("Test Properties"), tuikittest.NewScreen(120, 40))
 	d := &PropDialog{PropertySheet: sheet, pages: pages, applyFn: applies}
 
-	titles := make([]string, len(pages))
-	for i, p := range pages {
-		titles[i] = p.title
-	}
+	titles := slicex.Map(pages, func(p propPage) string { return p.title })
 	d.SetPages(titles)
 	d.OnLoadPage = func(page, seq int) {
 		f, row := dirtyForm(t, "edited-"+titles[page])

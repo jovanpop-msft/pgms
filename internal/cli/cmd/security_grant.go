@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgmo/pgsql"
 
@@ -208,10 +209,7 @@ func parsePrivileges(words []string) (privs []pgmo.Privilege, all bool, err erro
 }
 
 func joinPrivileges(ps []pgmo.Privilege) string {
-	s := make([]string, len(ps))
-	for i, p := range ps {
-		s[i] = string(p)
-	}
+	s := slicex.Map(ps, func(p pgmo.Privilege) string { return string(p) })
 	return strings.Join(s, ", ")
 }
 
@@ -620,10 +618,7 @@ func (req privilegeRequest) fields(t *grantTarget, principal, typ string) []outp
 	if req.change.All {
 		permission = "ALL PRIVILEGES"
 	}
-	cols := make([]string, len(t.on.Columns))
-	for i, c := range t.on.Columns {
-		cols[i] = pgsql.QuoteIdent(c)
-	}
+	cols := slicex.Map(t.on.Columns, pgsql.QuoteIdent)
 	var modifiers []string
 	switch {
 	case req.change.GrantOption && req.change.Action == pgmo.ActionGrant:

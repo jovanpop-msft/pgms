@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo/pgmotest"
 	dbconn "github.com/radix29/pgms/internal/db"
 )
@@ -19,11 +20,7 @@ import (
 func TestPropertiesApplyReloadsTheFolderListingTheObject(t *testing.T) {
 	const dbName, other = pgmotest.DefaultDatabase, "otherdb"
 	in := func(db string, types ...NodeType) []nodeData {
-		var out []nodeData
-		for _, typ := range types {
-			out = append(out, nodeData{Type: typ, DBName: db})
-		}
-		return out
+		return slicex.Map(types, func(typ NodeType) nodeData { return nodeData{Type: typ, DBName: db} })
 	}
 	cases := []struct {
 		pages string // the dialog's …PropPages constructor

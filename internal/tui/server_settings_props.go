@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgms/internal/db"
 	"github.com/radix29/tuikit/controls"
@@ -512,10 +513,9 @@ var configFileColumns = []string{"File", "Line", "Parameter", "Value", "Applied"
 
 // configFilesForm is the Configuration Files page over pg_file_settings' rows.
 func configFilesForm(files []pgmo.FileSetting) *propsheet.Form {
-	rows := make([][]string, len(files))
-	for i, f := range files {
-		rows[i] = []string{f.SourceFile, strconv.Itoa(f.SourceLine), f.Name, f.Value, boolStr(f.Applied), f.Error}
-	}
+	rows := slicex.Map(files, func(f pgmo.FileSetting) []string {
+		return []string{f.SourceFile, strconv.Itoa(f.SourceLine), f.Name, f.Value, boolStr(f.Applied), f.Error}
+	})
 	grid := controls.NewDataGrid()
 	grid.SetData(configFileColumns, rows)
 	return propsheet.NewForm(

@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"sync"
 	"testing"
+
+	"github.com/radix29/gokit/slicex"
 )
 
 // S13: two pgms instances each load config.json at start and save whenever
@@ -17,10 +19,7 @@ import (
 // onto the file as it is now, instead of writing back the list it loaded.
 
 func hostsOf(conns []Connection) []string {
-	var out []string
-	for _, c := range conns {
-		out = append(out, c.Host)
-	}
+	out := slicex.Map(conns, func(c Connection) string { return c.Host })
 	slices.Sort(out)
 	return out
 }

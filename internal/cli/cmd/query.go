@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgms/internal/cli/connect"
 	"github.com/radix29/pgms/internal/cli/output"
@@ -702,10 +703,7 @@ func sqlError(m query.Message) *output.Error {
 type rowSink struct{ *output.Sink }
 
 func (s *rowSink) BeginSet(columns []string, oids []uint32) error {
-	types := make([]string, len(oids))
-	for i, oid := range oids {
-		types[i] = query.BuiltinTypeName(oid)
-	}
+	types := slicex.Map(oids, query.BuiltinTypeName)
 	return s.BeginTypedSet(columns, types, nil)
 }
 

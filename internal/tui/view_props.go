@@ -4,6 +4,7 @@ import (
 	"context"
 	"strconv"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgmo/pgsql"
 	"github.com/radix29/pgms/internal/db"
@@ -39,11 +40,7 @@ var checkOptions = []pgmo.ViewCheckOption{pgmo.CheckOptionNone, pgmo.CheckOption
 
 // checkOptionLabels are checkOptions as the picker shows them.
 func checkOptionLabels() []string {
-	out := make([]string, len(checkOptions))
-	for i, o := range checkOptions {
-		out[i] = o.String()
-	}
-	return out
+	return slicex.Map(checkOptions, func(o pgmo.ViewCheckOption) string { return o.String() })
 }
 
 // viewRows are a view's General page's editable rows.

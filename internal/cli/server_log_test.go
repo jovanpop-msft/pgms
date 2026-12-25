@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo/pgmotest"
 	"github.com/radix29/pgms/internal/cli/cmd"
 	"github.com/radix29/pgms/internal/config"
@@ -93,11 +94,7 @@ func runLog(t *testing.T, l *logFake, argv ...string) (int, map[string]any) {
 
 // logMessages is the set's message column.
 func logMessages(env map[string]any) []string {
-	var out []string
-	for _, r := range env["resultSets"].([]any)[0].(map[string]any)["rows"].([]any) {
-		out = append(out, r.([]any)[7].(string))
-	}
-	return out
+	return slicex.Map(env["resultSets"].([]any)[0].(map[string]any)["rows"].([]any), func(r any) string { return r.([]any)[7].(string) })
 }
 
 func TestServerLog(t *testing.T) {

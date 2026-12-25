@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 )
 
@@ -99,10 +100,7 @@ func TestWalkDependencies(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var got []string
-	for _, e := range edges {
-		got = append(got, fmt.Sprintf("%d %s→%s", e.level, e.via, e.dep.Identity))
-	}
+	got := slicex.Map(edges, func(e depEdge) string { return fmt.Sprintf("%d %s→%s", e.level, e.via, e.dep.Identity) })
 	// Level 2 lists a's edges back to b and t but follows neither again,
 	// and c once for its two edges; the role is listed, never read; depth
 	// 3 stops before d's edges.

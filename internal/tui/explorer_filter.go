@@ -5,6 +5,7 @@ import (
 	"maps"
 	"strings"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgmo/pgsql"
 	"github.com/radix29/pgms/internal/db"
@@ -141,10 +142,9 @@ func (f *nodeFilter) summary() string {
 	if !f.active() {
 		return ""
 	}
-	parts := make([]string, 0, len(f.criteria))
-	for _, c := range f.criteria {
-		parts = append(parts, fmt.Sprintf("%s %s %s", c.prop.name, strings.ToLower(c.op.String()), c.value))
-	}
+	parts := slicex.Map(f.criteria, func(c filterCriterion) string {
+		return fmt.Sprintf("%s %s %s", c.prop.name, strings.ToLower(c.op.String()), c.value)
+	})
 	return strings.Join(parts, ", ")
 }
 

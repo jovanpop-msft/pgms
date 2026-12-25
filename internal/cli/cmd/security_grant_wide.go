@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgmo/pgsql"
 
@@ -218,10 +219,9 @@ func defaultTarget(ctx context.Context, dbase *pgmo.Database, v pgmo.ServerVersi
 // owner: what the database-wide default privileges are while no entry
 // replaces them.
 func hardWiredDefault(kind pgmo.SecurableKind, owner string, v pgmo.ServerVersion) []pgmo.PrivilegeGrant {
-	var out []pgmo.PrivilegeGrant
-	for _, p := range kind.PublicDefaults() {
-		out = append(out, pgmo.PrivilegeGrant{Grantor: owner, Privilege: p})
-	}
+	out := slicex.Map(kind.PublicDefaults(), func(p pgmo.Privilege) pgmo.PrivilegeGrant {
+		return pgmo.PrivilegeGrant{Grantor: owner, Privilege: p}
+	})
 	for _, p := range releasePrivileges(kind.Privileges(), v) {
 		out = append(out, pgmo.PrivilegeGrant{Grantee: owner, Grantor: owner, Privilege: p})
 	}

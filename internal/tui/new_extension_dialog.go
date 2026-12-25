@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgmo/pgsql"
 	"github.com/radix29/pgms/internal/db"
@@ -141,10 +142,7 @@ func (d *NewExtensionDialog) build(pf *nextPrefetch) {
 		d.preflight = func() error { return errors.New("there is no extension left to install") }
 		return
 	}
-	names := make([]string, len(pf.available))
-	for i, e := range pf.available {
-		names[i] = e.Name
-	}
+	names := slicex.Map(pf.available, func(e *pgmo.AvailableExtension) string { return e.Name })
 	ext := propsheet.Select("Extension", names, 0)
 	version := propsheet.Select("Version", nil, 0)
 	schemaItems, _ := schemaPickerItems(pf.schemas, "")

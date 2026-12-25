@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync/atomic"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgmo/pgsql"
 	"github.com/radix29/pgms/internal/config"
@@ -274,10 +275,7 @@ func (d *RestoreDialog) startRestore() {
 				return
 			}
 			d.archive = a
-			names := make([]string, len(dbs))
-			for i, x := range dbs {
-				names[i] = x.Name
-			}
+			names := slicex.Map(dbs, func(x *pgmo.Database) string { return x.Name })
 			p, err := planRestore(o, a, names, sc.Server.CurrentDatabase(), target)
 			if err != nil {
 				d.backToFormWith(err.Error())
