@@ -401,6 +401,7 @@ func TestResultsSortMatchesTheServersOrder(t *testing.T) {
 			"10 days", "1 mon", "29 days 25:00:00", "1 year 2 mons -3 days", "178000000 years", "infinity"}},
 		{"inet", oidInet, []string{"10.0.0.5/8", "10.0.0.0/24", "10.0.0.2", "10.0.0.10", "10.1.0.0/16", "192.168.1.1", "::1", "fe80::1/64"}},
 		{"pg_lsn", oidLSN, []string{"0/9", "0/10", "9/0", "16/B374D848", "FFFFFFFF/0"}},
+		{"tid", oidTID, []string{"(0,2)", "(0,10)", "(2,1)", "(10,1)", "(4294967295,65535)"}},
 	} {
 		cells := slices.Clone(tc.want)
 		slices.Reverse(cells)
@@ -426,6 +427,7 @@ func TestResultsSortReadsOnlyTheFormsItKnows(t *testing.T) {
 		{oidTimestamptz, []string{"Mon Jan 01 00:00:00 2024 UTC", "2024-01-01 25:00:00+00", "2024-01-01 "}},
 		{oidInterval, []string{"", "P1Y2M", "@ 1 year 2 mons", "1-2 +3", "1:2", "00:00:00.1234567", "x days"}},
 		{oidInet, []string{"", "10.0.0", "10.0.0.1/33"}},
+		{oidTID, []string{"", "0,1", "(0,1", "(0)", "(4294967296,1)", "(0,65536)"}},
 		{oidLSN, []string{"", "16", "16/G", "1FFFFFFFF/0"}},
 	} {
 		for _, cell := range tc.cells {

@@ -50,6 +50,8 @@ any decision taken; what could not be decided is under § Needs the author.
    add were left out; they complete by name now too. Found by describing 3,172
    expansions over the regression suite's SQL on pg15 and pg18 beside the
    original: none differs now.
+7. **The results grid sorted `ctid` as text** (pgms), `(0,10)` before `(0,2)`.
+   By block and item now, as the server orders it.
 
 ## Needs the author
 
@@ -80,6 +82,8 @@ Nothing open.
   invalid partitioned index).
 - What the New dialogs' tests script, run on pg15 and pg18: no statement the
   server cannot parse.
+- The editor's unknown-table marks over the regression suite's SQL on pg15 and
+  pg18: of 15,341 names in statements the server accepts, none is marked.
 - The statement splitter against what psql sends, over the regression suite's
   446 scripts (90,845 statements): the only differences are psql's own (its
   variables and inline meta-commands, COPY's rows).
