@@ -1,7 +1,7 @@
 # Fix progress
 
 Log of the bug-fixing loop over pgms and pgmo restarted 2026-12-25 on branch
-`fix/open_threads` of both. Earlier logs are in git history
+`fix/open_threads` of both, and again the same day from item 14. Earlier logs are in git history
 (`git show 39a0143:docs/fix_progress.md` is the last). One entry per issue, with
 any decision taken; what could not be decided is under § Needs the author.
 
@@ -88,6 +88,10 @@ any decision taken; what could not be decided is under § Needs the author.
     only past the file name's length limit still shared a name, which ends in a
     hash of the types when cut now.
 
+14. **The Privileges grid offered PUBLIC "Grant With Grant"** (pgms), which the
+    server always refuses (0LP01), after the page's plain grants had landed.
+    PUBLIC's cell goes from Grant to (none) now, as the command line refuses it.
+
 ## Needs the author
 
 Nothing open.
@@ -126,12 +130,11 @@ Nothing open.
 - Fix 1 again over the regression database's functions and operators, pg15 and
   pg18: nothing is lost now.
 - pgms's live tests on pg15 and pg18, and its unit tests on Windows.
+- Privilege grids, parameter lists and the Comment editor on every kind of
+  Properties sheet (odd names, pg15 and pg18), each edit applied, read back and
+  undone: only item 14.
 
-## Stopped here
+## Not checked yet
 
-The author stopped the loop on 2026-12-25, before it ran out of places to look.
-
-Not checked: privilege grids, Parameters lists and the Comment editor edited on
-every kind of object and read back; the pg_cron folder, Signal and Back Up
-Globals in the TUI as a role that is not a superuser; whether gossms drops a
-typed list name as fix 2 describes.
+The pg_cron folder, Signal and Back Up Globals in the TUI as a role that is not
+a superuser; whether gossms drops a typed list name as fix 2 describes.
