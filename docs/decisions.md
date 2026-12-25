@@ -398,6 +398,8 @@ Microsoft Entra Browser and Device Code are methods of the Connect dialog
   recovered with Disconnect and Connect on the server, then a new query tab.
 - **TLS is verify-full**, and the token scope is never retried with another
   audience.
+- **Runtime-only is v1's rule**: persisting an Entra connection (profiles,
+  history) is P16.2.
 
 ## The Connection String tab is editable
 
@@ -709,9 +711,8 @@ inventory) over one pgmo read, `Database.Catalog`.
   line.
 - **`CALL` offers procedures on the path, and schemas**; after
   `CALL s.`, that schema's.
-- **Statements end at `;` only** (`sqltext.StatementSpan`, psql's rule) for
-  running, selecting and colouring; **completion also splits them at the next
-  statement's verb** (`sqlparse/statement.go`, gossms's
+- **Completion also splits statements at the next statement's verb**, beyond
+  the `;` they end at elsewhere (§ PostgreSQL lexing) (`sqlparse/statement.go`, gossms's
   `NarrowToDMLStatement`; the author).
   PostgreSQL refuses two statements with no `;` between, but a script being
   written has them, and `SELECT *|` in one wrote out the other's columns.
@@ -929,7 +930,8 @@ protocol.
   transaction question, as SSMS orders them.
 - **The grid sort compares by type OID**: integers and floats by value
   (NaN last, as PostgreSQL), numeric exactly by its digits with ±Infinity
-  and NaN at the ends, timestamptz by instant across offsets, everything
+  and NaN at the ends, dates and timestamps by instant across offsets,
+  intervals by length, inet, cidr, pg_lsn and tid by value, everything
   else case-insensitively by code point; NULL last both ways. money goes by
   its digits and sign, whatever `lc_monetary`'s form. Display only:
   Results To Text and a re-run show the server's order.
@@ -965,8 +967,7 @@ protocol.
   for both and `current_schemas(true)` after every run (a script's own SET
   shows) and after a close/reconnect prompt's COMMIT or ROLLBACK — except
   in a failed transaction, which answers only ROLLBACK; the last reading
-  stands there. IntelliSense resolves the tab's bare names through that
-  `current_schemas`, not the pool's.
+  stands there.
 - **Autocommit off is psql's AUTOCOMMIT off**: a BEGIN, unannounced,
   before a statement run while the session is idle, except those psql's
   `command_no_begin` exempts (transaction control, and what calls
@@ -1665,8 +1666,6 @@ menu, File > Save Execution Plan As.... What differs is PostgreSQL's:
   exist, rather than failing in one just created. `--clean` is refused with
   data alone, as the tools do; `--disable-triggers` is for data alone, the
   one case pg_restore does not ignore it in.
-- **`--role`** folds in the dialog and is exact on the command line (§ Names
-  match exactly).
 - **The command line shown is quoted for the platform's shell**: POSIX, or cmd
   on Windows. Not PowerShell: no one quoting serves both once an argument
   holds a `"`, and cmd's needs no `&`.
@@ -1804,8 +1803,9 @@ After gossms's Index Properties Fragmentation page.
   every function it calls is a `pg_catalog` built-in with no volatile
   overload (generated from the lab, pg15–pg18), or a volatile built-in
   listed as reading. The user's own functions, extensions' and unlisted
-  volatile built-ins are `write`; `pg_terminate_backend` and its kind
-  `admin`. Fail closed, as gossms's procedure allow-list.
+  volatile built-ins are `write`; `pg_terminate_backend` and its kind, and
+  pg_cron's (§ Command line: the job group), `admin`. Fail closed, as gossms's
+  procedure allow-list.
 - **The call scan lists where a call cannot be, not where it can**: a position
   nobody thought of is a call, so an omission costs a false `write`, never an
   admin call taken for `read`. `callPlaces` (`safety/calls_test.go`) has a
@@ -2049,10 +2049,8 @@ gossms's `script` group (`docs/cli.md` § Scripting).
   `vacuum`, `analyze`, `reindex`) are `--as` values too: Script As offers
   them, and they are text here as there. `cluster` is an index's verb, and
   no index is named alone, so it is not offered.
-- **A system object is scripted as its template, not refused.** gossms
-  refuses an object SQL Server ships; pgms follows its own Script As
-  (`scripting.OfferedVerbs`): `select`/`execute` for a `pg_catalog` table,
-  view, function or procedure, nothing for the other kinds.
+- **A system object is scripted as its template, not refused** as gossms
+  does: Script As's rule (§ Script As, `scripting.OfferedVerbs`).
 - **The routine's overload by OID.** The object argument resolves to one
   OID (`f(int)` picks it); its `ArgumentTypes` become `Target.Args`, never
   nil, so a zero-argument overload beside others is scripted rather than
@@ -2064,8 +2062,7 @@ gossms's `script` group (`docs/cli.md` § Scripting).
   Generate Scripts does, rather than requiring `-d`.
 - **No scriptError.** gossms's hints were for VIEW DEFINITION and
   encrypted modules; neither exists here (every role reads the catalog
-  pgmo scripts from), so `readError`'s mapping stands. gossms's wizard
-  per-object choice is not offered.
+  pgmo scripts from), so `readError`'s mapping stands.
 
 ## Command line: data top, sample, profile, count and export
 
@@ -2352,8 +2349,9 @@ gossms's rule, over tuikit's `Editor.SetTabExpansion` (the author).
   while its session is the run's database and user.
 - **`create`, `set` and `delete` are additions to gossms's group**: the TUI has
   them, and a pg_cron job is small enough to give as options.
-- **`admin`, not the `write` `query run` gives `cron.schedule`** (a function
-  whose body the classifier does not see): gossms's class for the group.
+- **`admin`**, gossms's class for the group, and `query run`'s for any call in
+  schema `cron`, so a `write` limit cannot schedule by that route. Unqualified,
+  through `search_path`, it reads as a user function (`write`).
 - **A whole number is always a job id**, and `create` refuses such a name;
   `create` also refuses the replacement pg_cron would make, as New Job does.
 - **Zoneless times are UTC**, as printed; gossms's server local time is msdb's.

@@ -28,6 +28,8 @@ func TestClassify(t *testing.T) {
 		{`SELECT "lower"('A')`, spec.ClassWrite, "SELECT", "", []string{"exec"}, "function lower"},
 		{"SELECT pg_catalog.lower('A'), now(), random()", spec.ClassRead, "SELECT", "", nil, ""},
 		{"SELECT pg_terminate_backend(42)", spec.ClassAdmin, "SELECT", "", nil, "pg_terminate_backend is administration"},
+		{"SELECT cron.schedule('j', '* * * * *', 'SELECT 1')", spec.ClassAdmin, "SELECT", "", []string{"exec"}, "cron.schedule manages pg_cron's jobs"},
+		{`SELECT radu."cron"."unschedule"(1)`, spec.ClassAdmin, "SELECT", "", []string{"exec"}, "manages pg_cron's jobs"},
 		{"SELECT pg_stat_reset_shared('io')", spec.ClassAdmin, "SELECT", "", nil, "administration"},
 		{"SELECT nextval('s')", spec.ClassWrite, "SELECT", "", []string{"sequence-advance"}, "advances a sequence"},
 		{"SELECT lo_unlink(42)", spec.ClassWrite, "SELECT", "", []string{"uncounted"}, "changes data"},

@@ -53,6 +53,12 @@ any decision taken; what could not be decided is under § Needs the author.
 7. **The results grid sorted `ctid` as text** (pgms), `(0,10)` before `(0,2)`.
    By block and item now, as the server orders it.
 
+8. **The command line classed a pg_cron function call as a plain write** (pgms),
+   so `SELECT cron.schedule(…)` passed where the `job` commands need admin. Any
+   function called in schema `cron` is `admin` with `exec` now. (Found
+   uncommitted in the tree when this loop started, with three doc touch-ups;
+   tested and committed.)
+
 ## Needs the author
 
 Nothing open.

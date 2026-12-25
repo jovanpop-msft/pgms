@@ -6,7 +6,7 @@ being done, or is blocked.
 
 ## Open work
 
-- [ ] W48 [pgms] Tag tuikit `main` (`357623d` or later: `399d209` lacks the fixes `d3b9a4a`, a panic, and `4d12501`, a press reaching the widget under an open list) and gokit (with `d70abe7` and `slicex`), then bump `go.mod`. v0.1.0 needs both; v0.3.0 and v0.0.3 are too old.
+- [ ] W48 [pgms] Tag tuikit `main` (`1519720` or later) and gokit (with `slicex`), then bump `go.mod`. v0.1.0 needs both; v0.3.0 and v0.0.3 are too old.
 - [ ] P4.13.5 [pgmo] Writes for the remaining families (e.g. FDW — pgmo `OPEN-THREADS.md`).
 - [ ] P16.2 [both] Managed PostgreSQL: AWS IAM, Cloud SQL, managed-service detection, non-superuser layouts, Entra persistence (profiles/history).
 - [ ] P16.3 [both] GSSAPI auth, `LISTEN/NOTIFY` viewer, deadlock reports from the log, `pgaudit`, writes for logical replication.
@@ -75,7 +75,9 @@ Offline tests pass; Browser is live-tested on Azure PostgreSQL and MSIT Fabric.
 ## Not driven live
 
 - **As a non-superuser** (unit-tested or `SET ROLE` only): pg_cron's folder,
-  the Signal gate, the Server Log viewer, Activity Monitor, Back Up Globals.
+  the Signal gate, Back Up Globals.
+- **Privilege grids, Parameters lists and the Comment editor**: not edited on
+  every kind of object and read back.
 - **As a role without `pg_read_all_stats`**: the replication dashboard's note.
 - **New Tablespace** past the server's refusal; New dialogs on relations other
   than Index and Policy on pg15.

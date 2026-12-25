@@ -1765,6 +1765,8 @@ only when every function it calls is a built-in that cannot:
   `admin`; `query_to_xml`, `ts_stat` and `dblink` run SQL the classifier
   cannot see (`write`, `dynamic-sql`). A volatile built-in on no list is
   `write`.
+- pg_cron's functions, any called in schema `cron`, are `admin` with `exec`,
+  as the `job` commands are.
 - Any other function — the user's, an extension's, one schema-qualified
   outside `pg_catalog`, or a quoted name — is `write` with `exec`: its body
   is unseen.

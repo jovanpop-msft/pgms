@@ -7,12 +7,15 @@ import (
 )
 
 // funcClass is what a call of schema.name may do: its class, the flag it
-// sets, and why when it is above read. A schema other than pg_catalog, or
-// a quoted name (a built-in's name is lower case and never needs quoting),
-// is the user's own function.
+// sets, and why when it is above read. pg_cron's, in schema cron, are admin,
+// as the job commands. Any other schema than pg_catalog, or a quoted name (a
+// built-in's name is lower case and never needs quoting), is the user's own
+// function.
 func funcClass(schema, name string, quoted bool) (spec.Class, Flag, string) {
 	builtin := !quoted && (schema == "" || schema == "pg_catalog")
 	switch {
+	case schema == "cron":
+		return spec.ClassAdmin, FlagExec, "manages pg_cron's jobs"
 	case builtin && stableFuncs[name]:
 		return spec.ClassRead, 0, ""
 	case builtin && (readVolatile[name] || hasPrefix(name, readVolatilePrefixes)):
