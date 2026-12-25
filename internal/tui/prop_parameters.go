@@ -198,7 +198,7 @@ func parametersForm(spec paramsSpec) (*propsheet.Form, propApply) {
 		selected,
 		value,
 	)
-	addRemove := list.AddRemoveRows()
+	addRemove := addRemoveRows(list, "parameter")
 	if addScope != nil {
 		// The scope picker beside the name it adds: after the section heading.
 		addRemove = slices.Insert(addRemove, 1, propsheet.Row(addScope))

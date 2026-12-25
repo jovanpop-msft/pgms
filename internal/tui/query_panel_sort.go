@@ -27,7 +27,7 @@ import (
 // (NaN above every number, as PostgreSQL orders it), numeric exactly by its
 // digits (±Infinity and NaN at the ends), money by its amount, dates and
 // timestamps by instant whatever offset each cell shows, intervals by length,
-// inet, cidr and pg_lsn by value (query_panel_sort_values.go), NULL last in
+// inet, cidr, pg_lsn and tid (ctid) by value (query_panel_sort_values.go), NULL last in
 // either direction (as the Details pane's blanks, not as ORDER BY's default),
 // everything else as case-insensitive code-point order — not a collation's: é
 // sorts after z.
@@ -175,6 +175,7 @@ const (
 	sortAsInterval
 	sortAsInet
 	sortAsLSN
+	sortAsTID
 )
 
 // oidMoney is money's type OID.
@@ -191,6 +192,8 @@ func resultSortKindOf(oid uint32) resultSortKind {
 		return sortAsInet
 	case oidLSN:
 		return sortAsLSN
+	case oidTID:
+		return sortAsTID
 	case oidMoney:
 		return sortAsMoney
 	}
@@ -210,7 +213,7 @@ func resultSortKindOf(oid uint32) resultSortKind {
 // not falls back to text, after every typed one. A decimal key is
 // decimalSortKey's; an instant key holds Unix seconds in i and the
 // nanoseconds in f, an interval's its days and microseconds, a WAL position's
-// its two halves; an address's is text (inetSortKey).
+// its two halves, a tid's its block and item; an address's is text (inetSortKey).
 type resultSortKey struct {
 	null  bool
 	typed bool
@@ -301,6 +304,10 @@ func newResultSortKey(cell string, kind resultSortKind) resultSortKey {
 		if hi, lo, ok := lsnSortKey(cell); ok {
 			return resultSortKey{typed: true, kind: kind, i: hi, f: float64(lo)}
 		}
+	case sortAsTID:
+		if block, item, ok := tidSortKey(cell); ok {
+			return resultSortKey{typed: true, kind: kind, i: block, f: float64(item)}
+		}
 	}
 	// ToLower returns an already-lower ASCII cell as is, without allocating.
 	return resultSortKey{text: strings.ToLower(cell)}
@@ -341,7 +348,7 @@ func compareResultValues(a, b resultSortKey) int {
 			return c
 		case sortAsInet:
 			return strings.Compare(a.text, b.text)
-		case sortAsInstant, sortAsInterval, sortAsLSN:
+		case sortAsInstant, sortAsInterval, sortAsLSN, sortAsTID:
 			return cmp.Or(cmp.Compare(a.i, b.i), cmp.Compare(a.f, b.f))
 		}
 		// i is 0 for both outside an integer cell; MaxInt64 marks NaN, which

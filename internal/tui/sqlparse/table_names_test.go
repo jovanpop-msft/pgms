@@ -77,6 +77,8 @@ var tableNameCases = []struct {
 	{"SELECT * FROM a;\n\\c other\nSELECT * FROM b", []string{"a"}},
 	{"SELECT * FROM a \\gx\nSELECT * FROM b", []string{"a"}},
 	{"COPY t FROM STDIN;\nselect x from y\n", nil},
+	{"COPY t (a) FROM STDOUT;\nselect x from y\n", nil},
+	{"COPY (SELECT a FROM stdin) TO '/tmp/x';\nselect x from y\n", []string{"stdin", "y"}},
 }
 
 func TestTableNames(t *testing.T) {

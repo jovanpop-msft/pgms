@@ -44,6 +44,27 @@ func TableNames(buf []rune) []TableName {
 	})
 }
 
+// copiesFromStdin reports whether tokens are a COPY ... FROM STDIN, which data
+// follows. FROM STDOUT is the same to the server; a COPY (query)'s own FROM is
+// inside its parentheses.
+func copiesFromStdin(tokens []Token) bool {
+	if len(tokens) == 0 || !identFold(tokens[0], "copy") {
+		return false
+	}
+	depth := 0
+	for i, t := range tokens[1:] {
+		switch {
+		case t.Kind == TokenParenOpen:
+			depth++
+		case t.Kind == TokenParenClose:
+			depth--
+		case depth == 0 && tokens[i].Kind == TokenKeyword && tokens[i].Text == "FROM" && (identFold(t, "stdin") || identFold(t, "stdout")):
+			return true
+		}
+	}
+	return false
+}
+
 // scriptStatements splits buf, up to its first psql command, into its
 // statements' tokens: by psql's ';', by the keywords that begin another
 // statement (DMLStatementStarts), and before the query of a CREATE ... AS, a
@@ -73,9 +94,7 @@ func scriptStatements(buf []rune) [][]Token {
 		if from < len(tokens) {
 			out = append(out, tokens[from:])
 		}
-		// What follows COPY ... FROM STDIN is data.
-		return !(len(tokens) > 0 && identFold(tokens[0], "copy") &&
-			slices.ContainsFunc(tokens, func(t Token) bool { return identFold(t, "stdin") }))
+		return !copiesFromStdin(tokens)
 	}
 	var sp sqltext.Splitter
 	var st sqltext.State

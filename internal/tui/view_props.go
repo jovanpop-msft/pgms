@@ -168,12 +168,13 @@ func pageViewColumns(sc *db.ServerConn, dbName, schema, name string) propPage {
 
 func pageViewPrivileges(sc *db.ServerConn, dbName, schema, name string) propPage {
 	sec := sc.Server.DatabaseRef(dbName).ViewRef(schema, name).Securable()
-	return relationPrivilegesPage(sc, dbName, sec, func(ctx context.Context) (string, []pgmo.PrivilegeGrant, bool, error) {
+	return relationPrivilegesPage(sc, dbName, sec, func(ctx context.Context) (relationACL, error) {
 		v, err := findView(ctx, sc, dbName, schema, name)
 		if err != nil {
-			return "", nil, false, err
+			return relationACL{}, err
 		}
-		return v.Owner, v.Privileges, v.PrivilegesDefault, nil
+		cols, err := v.Columns(ctx)
+		return relationACL{owner: v.Owner, grants: v.Privileges, isDefault: v.PrivilegesDefault, columns: cols}, err
 	})
 }
 
@@ -330,12 +331,13 @@ func pageMatviewStorage(sc *db.ServerConn, dbName, schema, name string) propPage
 
 func pageMatviewPrivileges(sc *db.ServerConn, dbName, schema, name string) propPage {
 	sec := sc.Server.DatabaseRef(dbName).MaterializedViewRef(schema, name).Securable()
-	return relationPrivilegesPage(sc, dbName, sec, func(ctx context.Context) (string, []pgmo.PrivilegeGrant, bool, error) {
+	return relationPrivilegesPage(sc, dbName, sec, func(ctx context.Context) (relationACL, error) {
 		m, err := findMatview(ctx, sc, dbName, schema, name)
 		if err != nil {
-			return "", nil, false, err
+			return relationACL{}, err
 		}
-		return m.Owner, m.Privileges, m.PrivilegesDefault, nil
+		cols, err := m.Columns(ctx)
+		return relationACL{owner: m.Owner, grants: m.Privileges, isDefault: m.PrivilegesDefault, columns: cols}, err
 	})
 }
 

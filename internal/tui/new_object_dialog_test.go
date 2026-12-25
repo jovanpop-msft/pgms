@@ -260,3 +260,32 @@ func errString(err error) string {
 	}
 	return err.Error()
 }
+
+// A name typed in a list page's Add field and never added is refused, on a New
+// dialog's list and on a Parameters page: OK used to drop it and report success.
+func TestTypedNameNotAddedIsRefused(t *testing.T) {
+	d := newTable(t, unprobed(t), "t")
+	addItem(t, d.forms[1], "New column", "a")
+	text(t, d.forms[1], "Data type", "int")
+	formRow[*propsheet.TextRow](t, d.forms[1], "New column").Edit("b")
+	if err := d.forms[1].Validate(); err == nil || !strings.Contains(err.Error(), "the column b is typed but not added") {
+		t.Errorf("a typed column: %v", err)
+	}
+	pressButton(t, d.forms[1], "Add")
+	if err := d.forms[1].Validate(); err != nil {
+		t.Errorf("the column added: %v", err)
+	}
+
+	f, _ := parametersForm(paramsSpec{})
+	name := formRow[*propsheet.TextRow](t, f, "New parameter")
+	name.Edit("work_mem")
+	if err := f.Validate(); err == nil || !strings.Contains(err.Error(), "the parameter work_mem is typed but not added") {
+		t.Errorf("a typed parameter: %v", err)
+	}
+	for _, v := range []string{"  ", ""} {
+		name.Edit(v)
+		if err := f.Validate(); err != nil {
+			t.Errorf("name %q: %v", v, err)
+		}
+	}
+}

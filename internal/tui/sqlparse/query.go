@@ -1,6 +1,10 @@
 package sqlparse
 
-import "github.com/radix29/pgms/internal/sqltext"
+import (
+	"slices"
+
+	"github.com/radix29/pgms/internal/sqltext"
+)
 
 // ---------------------------------------------------------------------------
 // Query tree: CTEs, derived tables and subqueries
@@ -106,7 +110,15 @@ type CTE struct {
 	Name    string
 	Columns []string // explicit "(a, b, c)" list; nil when absent
 	Body    *Query
+
+	// Added are the columns a recursive one's SEARCH and CYCLE clauses add
+	// after the body's.
+	Added []AddedColumn
 }
+
+// AddedColumn is a column of CTE.Added; Type is "" where the clause's own
+// values give it.
+type AddedColumn struct{ Name, Type string }
 
 // FromRef is one relation reference.
 type FromRef struct {
@@ -175,6 +187,7 @@ type Scope struct {
 // typed below the cursor still defines the names the cursor completes
 // against.
 func ScopeAt(tokens []Token, upTo int) Scope {
+	tokens = createdQuery(tokens, upTo)
 	p := &queryParser{toks: tokens, upTo: upTo}
 	root := p.parseChain(false)
 	if root == nil {
@@ -198,6 +211,26 @@ func ScopeAt(tokens []Token, upTo int) Scope {
 		s.Clause = ClauseColumn // a CALL's arguments
 	}
 	return s
+}
+
+// createdQuery is the query a CREATE TABLE or VIEW ... AS, a PREPARE or a
+// DECLARE ... FOR holds, when upTo is in it: what the statement creates is
+// nothing the query reads. Else it is tokens.
+func createdQuery(tokens []Token, upTo int) []Token {
+	depth := 0
+	for i, t := range tokens {
+		switch {
+		case t.Start >= upTo:
+			return tokens
+		case t.Kind == TokenParenOpen:
+			depth++
+		case t.Kind == TokenParenClose:
+			depth--
+		case i > 0 && depth == 0 && opensBody(tokens[0], tokens[i-1], t):
+			return tokens[i:]
+		}
+	}
+	return tokens
 }
 
 type scopeFinder struct {
@@ -234,6 +267,15 @@ func (f *scopeFinder) visit(q *Query, enclosing []CTE, outer []Scope, depth int)
 		}
 		f.visit(s, visible, correlated, depth+1)
 	}
+}
+
+// StarAdds reports whether a "*" of q's yields the Added columns of the CTE
+// called name: only where q itself has the WITH, not in a query inside it, the
+// CTE's own body included, nor in a set operation, whose branches are queries
+// inside it to the server.
+func (q *Query) StarAdds(name string) bool {
+	return !q.insert && !slices.ContainsFunc(q.Subqueries, func(s *Query) bool { return s.branch }) &&
+		slices.ContainsFunc(q.CTEs, func(c CTE) bool { return c.Name == name })
 }
 
 func (q *Query) contains(off int) bool {
@@ -431,6 +473,15 @@ func (p *queryParser) parseBranch(source bool) *Query {
 			case p.i >= 2 && p.toks[p.i-2].Kind == TokenKeyword && p.toks[p.i-2].Text == "MERGE":
 				p.parseTarget(q, true)
 				usingRefs, q.Merge = true, true
+			default:
+				// SELECT ... INTO [TEMP] TABLE t creates t, and reads nothing
+				// of it.
+				for p.atIdent("temp") || p.atIdent("temporary") || p.atIdent("local") || p.atIdent("global") || p.atIdent("unlogged") {
+					p.i++
+				}
+				if p.atKeyword("TABLE") {
+					p.i++
+				}
 			}
 		case "TABLE":
 			// "TABLE t" as a query of its own; CREATE TABLE and TRUNCATE TABLE
@@ -537,7 +588,7 @@ func (p *queryParser) parseCTEs(q *Query) {
 		if p.at(TokenParenClose) {
 			p.i++
 		}
-		p.skipCTEClauses()
+		cte.Added = p.parseCTEClauses()
 		ctes = append(ctes, cte)
 		resume = p.i
 		if p.at(TokenComma) {
@@ -551,32 +602,53 @@ func (p *queryParser) parseCTEs(q *Query) {
 	p.i = resume
 }
 
-// skipCTEClauses consumes a recursive CTE's SEARCH and CYCLE clauses, which
+// parseCTEClauses consumes a recursive CTE's SEARCH and CYCLE clauses, which
 // follow its body: "SEARCH DEPTH FIRST BY a SET ord", "CYCLE a SET
-// is_cycle [TO x DEFAULT y] USING path". The columns they add are not
-// tracked.
-func (p *queryParser) skipCTEClauses() {
+// is_cycle [TO x DEFAULT y] USING path", and returns the columns they add.
+func (p *queryParser) parseCTEClauses() []AddedColumn {
+	var added []AddedColumn
+	// add takes the name after the SET or USING at p.i.
+	add := func(typ string) {
+		p.i++
+		if t, ok := p.cur(); ok && t.Kind == TokenIdent {
+			added = append(added, AddedColumn{t.Text, typ})
+		}
+		p.i = min(p.i+1, len(p.toks))
+	}
 	for p.atIdent("search") || p.atIdent("cycle") {
+		order := "record[]"
+		if p.i+1 < len(p.toks) && identFold(p.toks[p.i+1], "breadth") {
+			order = "record"
+		}
 		for p.i < len(p.toks) {
 			t := p.toks[p.i]
 			if t.Kind == TokenComma && p.i+1 < len(p.toks) && p.toks[p.i+1].Kind == TokenIdent &&
 				p.i+2 < len(p.toks) && (p.toks[p.i+2].Kind == TokenKeyword && p.toks[p.i+2].Text == "AS" || p.toks[p.i+2].Kind == TokenParenOpen) {
-				return // the next binding
+				return added // the next binding
 			}
 			if t.Kind == TokenKeyword && (t.Text == "SELECT" || t.Text == "INSERT" || t.Text == "UPDATE" || t.Text == "DELETE" || t.Text == "MERGE") {
-				return
+				return added
 			}
 			if t.Kind == TokenKeyword && t.Text == "USING" {
-				p.i = min(p.i+2, len(p.toks)) // USING path_col
+				add("record[]") // the path
 				break
 			}
-			if t.Kind == TokenKeyword && t.Text == "SET" && p.atSearchSet() {
-				p.i = min(p.i+2, len(p.toks)) // SEARCH's SET ord
-				break
+			if t.Kind == TokenKeyword && t.Text == "SET" {
+				if p.atSearchSet() {
+					add(order)
+					break
+				}
+				mark := "boolean"
+				if p.i+2 < len(p.toks) && p.toks[p.i+2].Kind == TokenKeyword && p.toks[p.i+2].Text == "TO" {
+					mark = "" // TO x DEFAULT y: x's type
+				}
+				add(mark)
+				continue
 			}
 			p.i++
 		}
 	}
+	return added
 }
 
 func (p *queryParser) atSearchSet() bool {

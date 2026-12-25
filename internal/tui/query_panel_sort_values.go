@@ -9,8 +9,9 @@ import (
 
 // query_panel_sort_values.go reads the cells whose text order is not their
 // value's into sort keys (query_panel_sort.go): dates and timestamps with a
-// year of more than four digits or BC, intervals, addresses and WAL positions.
-// Each orders as the server's ORDER BY does (checked on pg15 and pg18). A cell
+// year of more than four digits or BC, intervals, addresses, WAL positions and
+// row positions (ctid). Each orders as the server's ORDER BY does (checked on
+// pg15 and pg18). A cell
 // not in the form named, an interval of another IntervalStyle or a date of
 // another DateStyle, is not read and sorts as text.
 
@@ -23,6 +24,7 @@ const (
 	oidCIDR        = 650
 	oidInet        = 869
 	oidLSN         = 3220
+	oidTID         = 27
 )
 
 const secondsPerDay = 24 * 60 * 60
@@ -146,4 +148,14 @@ func lsnSortKey(cell string) (hi, lo int64, ok bool) {
 	a, err1 := strconv.ParseUint(h, 16, 32)
 	b, err2 := strconv.ParseUint(l, 16, 32)
 	return int64(a), int64(b), err1 == nil && err2 == nil
+}
+
+// tidSortKey reads a tid cell, a row's block and its item in it: "(12,3)".
+func tidSortKey(cell string) (block, item int64, ok bool) {
+	s, opened := strings.CutPrefix(cell, "(")
+	s, closed := strings.CutSuffix(s, ")")
+	b, i, _ := strings.Cut(s, ",")
+	n, err1 := strconv.ParseUint(b, 10, 32)
+	m, err2 := strconv.ParseUint(i, 10, 16)
+	return int64(n), int64(m), opened && closed && err1 == nil && err2 == nil
 }

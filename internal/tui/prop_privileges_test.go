@@ -144,3 +144,39 @@ func TestPrivilegesFormApplyAndRevert(t *testing.T) {
 		t.Error("an activation outside the State cells changed a cell")
 	}
 }
+
+// A REVOKE on a relation takes the same privilege off each column, which the
+// page does not list: the warning names the columns, and nothing a change
+// leaves alone.
+func TestColumnRevokeWarning(t *testing.T) {
+	grant := func(to string, p pgmo.Privilege, option bool) pgmo.PrivilegeGrant {
+		return pgmo.PrivilegeGrant{Grantee: to, Grantor: "o", Privilege: p, Grantable: option}
+	}
+	cols := []*pgmo.Column{
+		{Name: "a", Privileges: []pgmo.PrivilegeGrant{grant("app", pgmo.PrivilegeSelect, false), grant("", pgmo.PrivilegeSelect, false)}},
+		{Name: "B b", Privileges: []pgmo.PrivilegeGrant{grant("app", pgmo.PrivilegeSelect, true), grant("app", pgmo.PrivilegeUpdate, false)}},
+		{Name: "c"},
+	}
+	change := func(a pgmo.PrivilegeAction, to string, option bool, p ...pgmo.Privilege) []pgmo.PrivilegeChange {
+		return []pgmo.PrivilegeChange{{Action: a, Privileges: p, Grantees: []string{to}, GrantOption: option}}
+	}
+	const lead = "A REVOKE on the whole object also takes the privilege granted on single columns: "
+	for _, c := range []struct {
+		what    string
+		changes []pgmo.PrivilegeChange
+		want    string
+	}{
+		{"nothing", nil, ""},
+		{"a grant", change(pgmo.ActionGrant, "app", false, pgmo.PrivilegeSelect), ""},
+		{"no column has it", change(pgmo.ActionRevoke, "app", false, pgmo.PrivilegeInsert), ""},
+		{"another role's", change(pgmo.ActionRevoke, "other", false, pgmo.PrivilegeSelect), ""},
+		{"revoke", change(pgmo.ActionRevoke, "app", false, pgmo.PrivilegeSelect, pgmo.PrivilegeUpdate),
+			lead + `app may lose SELECT on a, "B b"; app may lose UPDATE on "B b".`},
+		{"PUBLIC", change(pgmo.ActionRevoke, "", false, pgmo.PrivilegeSelect), lead + "PUBLIC may lose SELECT on a."},
+		{"the option", change(pgmo.ActionRevoke, "app", true, pgmo.PrivilegeSelect), lead + `app may lose the grant option for SELECT on "B b".`},
+	} {
+		if got := columnRevokeWarning(c.changes, cols); got != c.want {
+			t.Errorf("%s:\n got %s\nwant %s", c.what, got, c.want)
+		}
+	}
+}

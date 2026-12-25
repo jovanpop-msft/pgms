@@ -55,6 +55,27 @@ func TestCompletionExpandsStar(t *testing.T) {
 		{"SELECT *| FROM orders o JOIN app.items i USING (sku)", ""},
 		{"SELECT *| FROM orders NATURAL JOIN app.items", ""},
 		{"SELECT *| FROM (orders o JOIN app.items i ON true) j", ""},
+		// What the statement creates is not read, whether or not it exists.
+		{"CREATE TABLE orders AS SELECT *| FROM app.items", "id, order_id, sku"},
+		{"CREATE TEMP TABLE IF NOT EXISTS new (a, b, c) AS SELECT *| FROM app.items", "id, order_id, sku"},
+		{"CREATE TABLE new AS WITH c AS (SELECT id FROM orders) SELECT *| FROM c", "id"},
+		{"CREATE VIEW v AS WITH c AS (SELECT id FROM orders) SELECT *| FROM c", "id"},
+		{"PREPARE p AS SELECT *| FROM app.items", "id, order_id, sku"},
+		{"SELECT *| INTO TABLE orders FROM app.items", "id, order_id, sku"},
+		{"SELECT *| INTO TEMP TABLE new FROM app.items", "id, order_id, sku"},
+		{"SELECT *| INTO new FROM app.items", "id, order_id, sku"},
+		// SEARCH and CYCLE add columns, to a star of the query with the WITH.
+		{"@SEARCH DEPTH FIRST BY id SET ord SELECT *| FROM a", "id, ord"},
+		{"@CYCLE id SET hit USING path SELECT *| FROM a", "id, hit, path"},
+		{"@SEARCH BREADTH FIRST BY id SET ord CYCLE id SET hit TO 'y' DEFAULT 'n' USING path SELECT x.*| FROM a x", "id, x.ord, x.hit, x.path"},
+		{"@CYCLE id SET hit USING path, b AS (SELECT * FROM a) SELECT *| FROM b", "id"},
+		{"@CYCLE id SET hit USING path, b AS (SELECT *, hit FROM a) SELECT *| FROM b", "id, hit"},
+		{"@CYCLE id SET hit USING path SELECT *| FROM (SELECT * FROM a) z", "id"},
+		{"@CYCLE id SET hit USING path SELECT 1 WHERE EXISTS (SELECT *| FROM a)", "id"},
+		{"@CYCLE id SET hit USING path SELECT *| FROM a UNION ALL SELECT * FROM a", "id"},
+		{"@CYCLE id SET hit USING path SELECT * FROM a UNION ALL SELECT *| FROM a", "id"},
+		{"@CYCLE id SET hit USING path INSERT INTO orders SELECT *| FROM a", "id"},
+		{"WITH RECURSIVE a AS (SELECT id FROM orders UNION ALL SELECT *| FROM a) CYCLE id SET hit USING path SELECT 1", "id"},
 		// CTEs, derived tables, functions.
 		{"WITH c(a, b) AS (SELECT id, total * 2 FROM orders) SELECT *| FROM c", "a, b"},
 		{"WITH c AS (SELECT id, total * 2 FROM orders) SELECT *| FROM c", ""},
@@ -87,6 +108,10 @@ func TestCompletionExpandsStar(t *testing.T) {
 		{"UPDATE orders o SET total = 1 FROM sales.leads l RETURNING *|", `o.id, o.customer, o.total, l.id, l."Source"`},
 		{"MERGE INTO orders o USING sales.leads l ON o.id = l.id WHEN MATCHED THEN DELETE RETURNING *|", `l.id, l."Source", o.id, o.customer, o.total`},
 	} {
+		// A leading @ is a recursive CTE called a, up to its clauses.
+		if rest, ok := strings.CutPrefix(c.text, "@"); ok {
+			c.text = "WITH RECURSIVE a AS (SELECT id FROM orders UNION ALL SELECT id FROM a) " + rest
+		}
 		items, from := completeIn(t, expandInventory(), c.text)
 		got := ""
 		if len(items) > 0 {

@@ -21,6 +21,7 @@ func TestConfiguredEditorKeepsDataTabs(t *testing.T) {
 		{"routine body", "DO\t$x$\nif a:\n\tb\n$x$\tLANGUAGE plpython3u;", "DO  $x$\nif a:\n\tb\n$x$  LANGUAGE plpython3u;"},
 		{"copy", "COPY\tpublic.t (a, b) FROM stdin;\n1\tdon't\n\t2\n\\.\n\tSELECT\t1;",
 			"COPY  public.t (a, b) FROM stdin;\n1\tdon't\n\t2\n\\.\n  SELECT  1;"},
+		{"copy from stdout, the same", "COPY t FROM stdout;\n1\t2\n\\.\n\tx", "COPY t FROM stdout;\n1\t2\n\\.\n  x"},
 		{"copy with options over lines", "copy t\n\tfrom STDIN\n\twith (format csv);\n1\t2\n\\.\n\tx",
 			"copy t\n  from STDIN\n  with (format csv);\n1\t2\n\\.\n  x"},
 		{"two copies", "COPY t FROM stdin;\n\\.\n\n--\tb\nCOPY u FROM stdin;\n1\t2\n\\.\n",

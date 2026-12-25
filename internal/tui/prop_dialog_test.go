@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgmo/pgmotest"
@@ -417,5 +418,26 @@ func TestPrivilegesGatedPage(t *testing.T) {
 	}
 	if _, apply, _ := privilegesGated(sc, propsheet.NewForm(), noop, "other", nil); apply != nil {
 		t.Error("offered to a role with neither ownership nor a grant option")
+	}
+}
+
+// The server's warnings are noted, the first few and that there were more; a
+// notice of what a write did is not.
+func TestWarningNotes(t *testing.T) {
+	var got []string
+	h := warningNotes(func(s string) { got = append(got, s) })
+	send := func(severity, msg string) {
+		// Severity is in the server's language; only the other is a fixed word.
+		h(&pgconn.Notice{Severity: "WARNUNG", SeverityUnlocalized: severity, Message: msg})
+	}
+	send("NOTICE", "drop cascades to view v")
+	if got != nil {
+		t.Errorf("a notice was noted: %q", got)
+	}
+	for _, m := range []string{"a", "b", "c", "d"} {
+		send("WARNING", m)
+	}
+	if want := []string{"Server warning: a.", "Server warning: b.", "There were more warnings."}; !slices.Equal(got, want) {
+		t.Errorf("noted %q, want %q", got, want)
 	}
 }

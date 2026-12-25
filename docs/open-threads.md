@@ -7,10 +7,6 @@ being done, or is blocked.
 ## Open work
 
 - [ ] W48 [pgms] Tag tuikit `main` (`357623d` or later: `399d209` lacks the fixes `d3b9a4a`, a panic, and `4d12501`, a press reaching the widget under an open list) and gokit (with `d70abe7` and `slicex`), then bump `go.mod`. v0.1.0 needs both; v0.3.0 and v0.0.3 are too old.
-- [ ] W99 [both] Try three of gossms's availability group bugs here (its `docs/availability-group-fix-plan.md`, bugs 3, 5 to 7). The lab has no standby, so each needs a scratch pair of clusters.
-  - A server's identity is read once, but the pool may reconnect elsewhere after a failover: try a multi-host connection.
-  - Lag shown for a replica that is caught up, or `0s` for one that never connected: compare the dashboard's and the topology's lag columns.
-  - A role label left stale after a failover.
 - [ ] P4.13.5 [pgmo] Writes for the remaining families (e.g. FDW — pgmo `OPEN-THREADS.md`).
 - [ ] P16.2 [both] Managed PostgreSQL: AWS IAM, Cloud SQL, managed-service detection, non-superuser layouts, Entra persistence (profiles/history).
 - [ ] P16.3 [both] GSSAPI auth, `LISTEN/NOTIFY` viewer, deadlock reports from the log, `pgaudit`, writes for logical replication.
@@ -81,7 +77,6 @@ Offline tests pass; Browser is live-tested on Azure PostgreSQL and MSIT Fabric.
 - **As a non-superuser** (unit-tested or `SET ROLE` only): pg_cron's folder,
   the Signal gate, the Server Log viewer, Activity Monitor, Back Up Globals.
 - **As a role without `pg_read_all_stats`**: the replication dashboard's note.
-- **On a standby**: the replication dashboard's standby half.
 - **New Tablespace** past the server's refusal; New dialogs on relations other
   than Index and Policy on pg15.
 - **Query window plans** in the TUI on pg15–17.
@@ -150,15 +145,15 @@ Offline tests pass; Browser is live-tested on Azure PostgreSQL and MSIT Fabric.
   New Role or New Database. Owner and Member Of pickers are not narrowed to
   what the server will accept.
 - The selection does not follow a created object.
-- New Policy does not warn that `TO x, PUBLIC` stores PUBLIC alone.
+- New Policy says that `TO x, PUBLIC` stores PUBLIC alone only once it is
+  created (the server's warning).
 
 ## Editor and completion
 
 - Completion is O(script) per keystroke (lines are flattened each call).
 - In a New dialog's editor Tab leaves the editor (tuikit `propsheet.EditorRow`).
   Ctrl+R reloads in the query panel only.
-- Not resolved: `U&"…"` names, a parenthesised join's alias, recursive CTE
-  `SEARCH`/`CYCLE` columns, temporary tables.
+- Not resolved: `U&"…"` names, a parenthesised join's alias, temporary tables.
 - Routine bodies: nothing in single-quoted bodies or nested dollar quotes; no
   `sql` parameters; no `f.p_id`, record or composite fields, `RAISE … USING`,
   `GET DIAGNOSTICS` items, condition names, `%ROWTYPE`.

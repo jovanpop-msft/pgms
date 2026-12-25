@@ -315,6 +315,8 @@ type completionColumn struct {
 	// column standing for any number that could not be read; its name is "" or
 	// one an alias's or CTE's list gave it.
 	guess, unread bool
+	// noStar is a column a "*" leaves out where it is read (Query.StarAdds).
+	noStar bool
 }
 
 // catalogColumns converts a relation's catalog columns.

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/radix29/pgmo"
+	"github.com/radix29/pgmo/pgsql"
 	"github.com/radix29/tuikit/core"
 	"github.com/radix29/tuikit/propsheet"
 )
@@ -202,12 +203,67 @@ var (
 	privStateColumns   = []string{"Privilege", "State", "Grantor"}
 )
 
-// buildPrivilegesForm builds the Privileges page's two-pane editor over grants,
-// the object's ACL as pgmo read it, offering catalog (the privileges its kind
-// accepts) to every grantee. apply issues one GRANT or REVOKE; the page's apply
-// runs it for every changed grantee in grantee-list order.
+// columnRevokeWarning is what changes to a relation's privileges take from
+// grants on its columns alone, "" for nothing: REVOKE on a table revokes the
+// privilege on each column too, which the page does not show. A column grant by
+// another grantor stays, so the text says "may".
+func columnRevokeWarning(changes []pgmo.PrivilegeChange, cols []*pgmo.Column) string {
+	var lost []string
+	for _, c := range changes {
+		if c.Action != pgmo.ActionRevoke {
+			continue
+		}
+		for _, p := range c.Privileges {
+			var names []string
+			for _, col := range cols {
+				if slices.ContainsFunc(col.Privileges, func(g pgmo.PrivilegeGrant) bool {
+					return g.Privilege == p && slices.Contains(c.Grantees, g.Grantee) && (g.Grantable || !c.GrantOption)
+				}) {
+					names = append(names, pgsql.QuoteIdent(col.Name))
+				}
+			}
+			if len(names) == 0 {
+				continue
+			}
+			what := string(p)
+			if c.GrantOption {
+				what = "the grant option for " + what
+			}
+			lost = append(lost, privGrantee{Name: c.Grantees[0]}.label()+" may lose "+what+" on "+strings.Join(names, ", "))
+		}
+	}
+	if len(lost) == 0 {
+		return ""
+	}
+	return "A REVOKE on the whole object also takes the privilege granted on single columns: " + strings.Join(lost, "; ") + "."
+}
+
+// buildPrivilegesForm is privilegesForm and the page's apply over apply, which
+// issues one GRANT or REVOKE.
 func buildPrivilegesForm(roles []*pgmo.Role, catalog []pgmo.Privilege, grants []pgmo.PrivilegeGrant, aclDefault bool,
 	apply func(ctx context.Context, c pgmo.PrivilegeChange) error) (*propsheet.Form, propApply) {
+	f, changes := privilegesForm(roles, catalog, grants, aclDefault)
+	return f, applyPrivilegeChanges(changes, apply)
+}
+
+// applyPrivilegeChanges is a page's apply: apply for each change, stopping at
+// the first error.
+func applyPrivilegeChanges(changes func() []pgmo.PrivilegeChange, apply func(ctx context.Context, c pgmo.PrivilegeChange) error) propApply {
+	return func(ctx context.Context) error {
+		for _, c := range changes() {
+			if err := apply(ctx, c); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+}
+
+// privilegesForm builds the Privileges page's two-pane editor over grants,
+// the object's ACL as pgmo read it, offering catalog (the privileges its kind
+// accepts) to every grantee. changes are the statements its edits ask for, in
+// grantee-list order.
+func privilegesForm(roles []*pgmo.Role, catalog []pgmo.Privilege, grants []pgmo.PrivilegeGrant, aclDefault bool) (f *propsheet.Form, changes func() []pgmo.PrivilegeChange) {
 	grantees := privGrantees(roles, grants)
 
 	// Cells are built for every grantee up front, from the ACL, so the grantee
@@ -291,20 +347,15 @@ func buildPrivilegesForm(roles []*pgmo.Role, catalog []pgmo.Privilege, grants []
 	if aclDefault {
 		rows = append(rows, propsheet.Note("No GRANT or REVOKE has touched this object: these are the owner's built-in defaults."))
 	}
-	f := propsheet.NewForm(rows...)
-
-	pageApply := func(ctx context.Context) error {
+	changes = func() []pgmo.PrivilegeChange {
 		// Walked over grantees, not the map: ranging a map picks a different order
 		// every run, so which statements landed before a failure would not be
 		// reproducible and Script Changes would reorder its output.
+		var out []pgmo.PrivilegeChange
 		for _, g := range grantees {
-			for _, c := range privTransitions(g.Name, edits[g.Name]) {
-				if err := apply(ctx, c); err != nil {
-					return err
-				}
-			}
+			out = append(out, privTransitions(g.Name, edits[g.Name])...)
 		}
-		return nil
+		return out
 	}
-	return f, pageApply
+	return propsheet.NewForm(rows...), changes
 }

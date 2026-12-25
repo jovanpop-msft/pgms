@@ -143,15 +143,22 @@ func TestMessageSeverity(t *testing.T) {
 
 func TestRefused(t *testing.T) {
 	for text, want := range map[string]string{
-		"SELECT 1":                          "",
-		"COPY t TO STDOUT":                  "COPY",
-		"copy t (a) from stdin with csv":    "COPY",
-		"COPY t TO '/tmp/x'":                "",
-		"COPY (SELECT 'stdin') TO '/tmp/x'": "",
-		"-- note\n\\d t":                    "psql",
-		"/* c */ \\i file.sql":              "psql",
-		"SELECT 1 \\gset":                   "",
-		"SELECT stdin FROM copy":            "",
+		"SELECT 1":                                            "",
+		"COPY t TO STDOUT":                                    "COPY",
+		"copy t (a) from stdin with csv":                      "COPY",
+		"COPY t TO '/tmp/x'":                                  "",
+		"COPY (SELECT 'stdin') TO '/tmp/x'":                   "",
+		"COPY t FROM /* c */\n STDOUT":                        "COPY", // the server takes either word
+		"COPY (SELECT 1) TO stdin":                            "COPY",
+		"COPY stdin TO '/tmp/x'":                              "",
+		"COPY t (stdout) FROM '/tmp/x'":                       "",
+		"COPY (TABLE a) TO '/tmp/stdout'":                     "",
+		"COPY (SELECT a FROM stdin) TO '/tmp/x'":              "",
+		"COPY t FROM '/tmp/x' WHERE a IS DISTINCT FROM stdin": "",
+		"-- note\n\\d t":                                      "psql",
+		"/* c */ \\i file.sql":                                "psql",
+		"SELECT 1 \\gset":                                     "",
+		"SELECT stdin FROM copy":                              "",
 	} {
 		got := refused(text)
 		if want == "" && got != "" || want != "" && !strings.HasPrefix(got, want) {
