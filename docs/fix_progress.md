@@ -53,6 +53,41 @@ any decision taken; what could not be decided is under § Needs the author.
 7. **The results grid sorted `ctid` as text** (pgms), `(0,10)` before `(0,2)`.
    By block and item now, as the server orders it.
 
+8. **The command line classed a pg_cron function call as a plain write** (pgms),
+   so `SELECT cron.schedule(…)` passed where the `job` commands need admin. Any
+   function called in schema `cron` is `admin` with `exec` now. (Found
+   uncommitted in the tree when this loop started, with three doc touch-ups;
+   tested and committed.)
+
+9. **`CREATE SCHEMA … GRANT` was classed `ddl`** (pgms command line): its
+   schema elements may be GRANTs, so `--allow ddl` granted privileges. `admin`
+   now.
+
+10. **Script To File proposed one name for two overloads** (pgms). A routine's
+    name carries its argument types now. *Decision:* for every routine with
+    arguments, not only overloaded ones: the tree does not know which are, and
+    the types are its identity, as the node's label shows.
+
+11. **The query window's settings read broke `SET TRANSACTION`** (pgms). The
+    `SELECT` sent after every run was the first query of a block that had only
+    begun: `SET TRANSACTION ISOLATION LEVEL …` in the next run was refused
+    (25001), and a `REPEATABLE READ` block took its snapshot before the user's
+    first query. Such a block is asked by `SHOW` now. The reads in a block also
+    run under a savepoint, so a short `statement_timeout` no longer fails the
+    user's transaction. *Decision:* the schemas and temporary relations, which
+    need a query, stay as last read until the block has run one.
+
+12. **A partitioned table listed as 0 B** (pgmo, pgms Details). `TableSizes`
+    has a `Tree` sum now, which the Tables folder shows for one. *Decision:*
+    the folder list only; the table's own pages and `db table-sizes` keep
+    saying its partitions hold the rows, as documented.
+
+13. **Review of items 10 and 11** (pgms). A failed `SAVEPOINT` read as empty
+    settings; a block ended by the commit prompt left the next one asked by a
+    query; the `SHOW` read ran outside the savepoint; and overloads differing
+    only past the file name's length limit still shared a name, which ends in a
+    hash of the types when cut now.
+
 ## Needs the author
 
 Nothing open.

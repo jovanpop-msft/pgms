@@ -105,7 +105,7 @@ func sizeColumns(l loaderCtx, folder *explorerNode) ([]string, *detailFill) {
 
 // relationSizesFill is a Tables or Materialized Views folder's fill: read's
 // one round trip for the whole folder, each row's pgmo.TableSize keyed by
-// schema and name.
+// schema and name — a partitioned table's its partition tree's.
 func relationSizesFill(what string, of NodeType, read func(ctx context.Context) ([]*pgmo.TableSizeRow, error)) *detailFill {
 	return &detailFill{what: what, of: of, width: len(tableSizeColumns),
 		whole: func(ctx context.Context) (func(o nodeData) []string, error) {
@@ -116,7 +116,11 @@ func relationSizesFill(what string, of NodeType, read func(ctx context.Context) 
 			type key struct{ schema, name string }
 			by := make(map[key]pgmo.TableSize, len(sizes))
 			for _, s := range sizes {
-				by[key{s.Schema, s.Name}] = s.TableSize
+				size := s.TableSize
+				if size == (pgmo.TableSize{}) {
+					size = s.Tree // a partitioned table: its partitions'
+				}
+				by[key{s.Schema, s.Name}] = size
 			}
 			return func(o nodeData) []string {
 				s, ok := by[key{o.Schema, o.Name}]

@@ -124,7 +124,8 @@ func (c *contextFake) server(t *testing.T) *pgmotest.Fake {
 	for name, rows := range c.tableSizes {
 		f.Database(name).On("pg_total_relation_size", func(pgmotest.Query) pgmotest.Result {
 			return pgmotest.Result{Types: []uint32{pgtype.OIDOID, pgtype.TextOID, pgtype.TextOID,
-				pgtype.Int8OID, pgtype.Int8OID, pgtype.Int8OID, pgtype.Int8OID}, Rows: rows}
+				pgtype.Int8OID, pgtype.Int8OID, pgtype.Int8OID, pgtype.Int8OID,
+				pgtype.Int8OID, pgtype.Int8OID, pgtype.Int8OID}, Rows: rows}
 		})
 	}
 	if c.extra != nil {

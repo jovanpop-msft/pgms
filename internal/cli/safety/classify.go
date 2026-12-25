@@ -763,6 +763,15 @@ named:
 	if rewires(verb, typ, toks, after) {
 		st.Flags |= FlagRewires
 	}
+	if verb == "CREATE" && typ == "SCHEMA" {
+		// Its elements may be GRANTs (GRANT is reserved, so never a name).
+		for _, t := range toks {
+			if t.depth == 0 && t.is("GRANT") {
+				st.raise(spec.ClassAdmin, "CREATE SCHEMA's GRANT is administration"+at(t.line))
+				break
+			}
+		}
+	}
 	for _, part := range runsNow(verb, typ, toks, after) {
 		calls(st, part)
 	}

@@ -6,7 +6,7 @@ being done, or is blocked.
 
 ## Open work
 
-- [ ] W48 [pgms] Tag tuikit `main` (`357623d` or later: `399d209` lacks the fixes `d3b9a4a`, a panic, and `4d12501`, a press reaching the widget under an open list) and gokit (with `d70abe7` and `slicex`), then bump `go.mod`. v0.1.0 needs both; v0.3.0 and v0.0.3 are too old.
+- [ ] W48 [pgms] Tag tuikit `main` (`1519720` or later) and gokit (with `slicex`), then bump `go.mod`. v0.1.0 needs both; v0.3.0 and v0.0.3 are too old.
 - [ ] P4.13.5 [pgmo] Writes for the remaining families (e.g. FDW — pgmo `OPEN-THREADS.md`).
 - [ ] P16.2 [both] Managed PostgreSQL: AWS IAM, Cloud SQL, managed-service detection, non-superuser layouts, Entra persistence (profiles/history).
 - [ ] P16.3 [both] GSSAPI auth, `LISTEN/NOTIFY` viewer, deadlock reports from the log, `pgaudit`, writes for logical replication.
@@ -75,7 +75,9 @@ Offline tests pass; Browser is live-tested on Azure PostgreSQL and MSIT Fabric.
 ## Not driven live
 
 - **As a non-superuser** (unit-tested or `SET ROLE` only): pg_cron's folder,
-  the Signal gate, the Server Log viewer, Activity Monitor, Back Up Globals.
+  the Signal gate, Back Up Globals.
+- **Privilege grids, Parameters lists and the Comment editor**: not edited on
+  every kind of object and read back.
 - **As a role without `pg_read_all_stats`**: the replication dashboard's note.
 - **New Tablespace** past the server's refusal; New dialogs on relations other
   than Index and Policy on pg15.
@@ -105,8 +107,7 @@ Offline tests pass; Browser is live-tested on Azure PostgreSQL and MSIT Fabric.
 - A relation's folders take no filter and re-read the whole part list (pgmo's
   part reads take no `ObjectFilter`). No Extension Member filter row.
 - A dropped routine inserts its name without its signature.
-- Sizes only in folder lists and a database's record; a partitioned table's is
-  0 B (pgmo must sum the tree). Row counts are estimates.
+- Sizes only in folder lists and a database's record. Row counts are estimates.
 - Multi-line values are flattened to one line.
 - Used by lists only what `pg_depend` records, not function bodies, and follows
   only pgMS's own writes.
@@ -182,15 +183,15 @@ Offline tests pass; Browser is live-tested on Azure PostgreSQL and MSIT Fabric.
 - Grid sort is code-point order; non-ISO dates and non-`postgres` intervals
   sort as text.
 - Session settings: no Reset to default; a script's `SET` is not re-applied on
-  reconnect; a short `statement_timeout` can fail the settings read inside a
-  transaction; Autocommit off is not saved.
+  reconnect; Autocommit off is not saved. In a transaction block that has run
+  no query yet, a new temporary table or `search_path` reaches completion only
+  after one.
 
 ## Scripting and maintenance
 
 - No tree nodes for casts, operators, collations, text search objects,
   languages. No ALTER script for foreign tables, sequences, types, domains.
 - DML templates on a foreign table are checked as text only.
-- Script To File proposes one name for two overloads.
 - pg_dump ignores Custom Properties (including `role`).
 - A partial Generate Scripts is not closed under dependencies.
 - Maintenance: Object Explorer only; no schema scope, database CLUSTER, foreign

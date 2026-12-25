@@ -16,8 +16,8 @@ import (
 func TestSchemaDetailsComposite(t *testing.T) {
 	f := pgmotest.New(t)
 	f.On("FROM pg_catalog.pg_namespace n", rowsOf(schemaTypes, schemaRow("app")))
-	f.On("pg_total_relation_size", rowsOf([]uint32{pgtype.OIDOID, pgtype.TextOID, pgtype.TextOID, pgtype.Int8OID, pgtype.Int8OID, pgtype.Int8OID, pgtype.Int8OID},
-		[]any{uint32(1), "app", "orders", int64(8192), int64(16384), int64(24576), int64(3)}))
+	f.On("pg_total_relation_size", rowsOf([]uint32{pgtype.OIDOID, pgtype.TextOID, pgtype.TextOID, pgtype.Int8OID, pgtype.Int8OID, pgtype.Int8OID, pgtype.Int8OID, pgtype.Int8OID, pgtype.Int8OID, pgtype.Int8OID},
+		[]any{uint32(1), "app", "orders", int64(8192), int64(16384), int64(24576), int64(3), int64(0), int64(0), int64(0)}))
 	f.On(tablesListMatch, rowsOf(tableTypes, tableRow("app", "orders", "", false), tableRow("other", "stray", "", false)))
 	a, db, sc := detailsApp(f)
 	db.SetBounds(0, 0, 100, 30)

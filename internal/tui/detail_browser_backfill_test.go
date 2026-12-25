@@ -217,8 +217,8 @@ func TestDatabasesFolderBackfillsSizes(t *testing.T) {
 // the read did not return reads N/A, as does every row when the read fails.
 func TestTablesFolderFillsFromOneRead(t *testing.T) {
 	for name, sizes := range map[string]pgmotest.Responder{
-		"answered": rowsOf([]uint32{pgtype.OIDOID, pgtype.TextOID, pgtype.TextOID, pgtype.Int8OID, pgtype.Int8OID, pgtype.Int8OID, pgtype.Int8OID},
-			[]any{uint32(1), "app", "orders", int64(8192), int64(16384), int64(24576), int64(3)}),
+		"answered": rowsOf([]uint32{pgtype.OIDOID, pgtype.TextOID, pgtype.TextOID, pgtype.Int8OID, pgtype.Int8OID, pgtype.Int8OID, pgtype.Int8OID, pgtype.Int8OID, pgtype.Int8OID, pgtype.Int8OID},
+			[]any{uint32(1), "app", "orders", int64(8192), int64(16384), int64(24576), int64(3), int64(0), int64(0), int64(0)}),
 		"refused": pgmotest.Fail(errors.New("connection reset")),
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -515,8 +515,8 @@ func TestIndexesFolderFillsFromOneRead(t *testing.T) {
 // MaterializedViewSizes read, as the Tables folder's do.
 func TestMaterializedViewsFolderHasSizeColumns(t *testing.T) {
 	f, l := fakeLoader(t)
-	f.On("pg_total_relation_size", rowsOf([]uint32{pgtype.OIDOID, pgtype.TextOID, pgtype.TextOID, pgtype.Int8OID, pgtype.Int8OID, pgtype.Int8OID, pgtype.Int8OID},
-		[]any{uint32(1), "app", "totals", int64(8192), int64(16384), int64(24576), int64(3)}))
+	f.On("pg_total_relation_size", rowsOf([]uint32{pgtype.OIDOID, pgtype.TextOID, pgtype.TextOID, pgtype.Int8OID, pgtype.Int8OID, pgtype.Int8OID, pgtype.Int8OID, pgtype.Int8OID, pgtype.Int8OID, pgtype.Int8OID},
+		[]any{uint32(1), "app", "totals", int64(8192), int64(16384), int64(24576), int64(3), int64(0), int64(0), int64(0)}))
 	cols, fill := sizeColumns(l, l.folder(NodeMaterializedViews, pgmotest.DefaultDatabase))
 	if !slices.Equal(cols, tableSizeColumns) || fill == nil || fill.of != NodeMaterializedView || fill.whole == nil {
 		t.Fatalf("cols %v, fill %+v: want the three sizes from one read", cols, fill)
