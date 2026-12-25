@@ -196,6 +196,7 @@ func (s *Session) execute(ctx context.Context, script string, sink RowSink, opts
 		} else {
 			out = s.runStatement(r, st)
 		}
+		s.noteStatement(st.Text)
 		s.flushNotified()
 		if out == stmtDone {
 			continue
@@ -218,12 +219,12 @@ func (s *Session) execute(ctx context.Context, script string, sink RowSink, opts
 	// Read back on every run but a failed transaction's: a script's own
 	// SET changes them as the toolbar does.
 	res.Settings, res.SettingsRead = s.readSettings()
-	s.nameTypes(res.Sets)
+	s.guarded(func() { s.nameTypes(res.Sets) })
 	s.flushNotified()
 	res.SessionLost = s.lost.Load()
-	// After the reads, not before: inside a transaction block one that
-	// fails (the script's own statement_timeout, a cancel landing late) fails
-	// the block, and closing the window would then offer to commit it.
+	// After the reads, not before: they are guarded by a savepoint, but should
+	// one fail the block all the same, closing the window would offer to commit
+	// it.
 	res.Tx = TxStatus(pc.TxStatus())
 	if ran == TxActive && res.Tx == TxFailed && !res.SessionLost {
 		res.addError("Reading the session's settings and column types after the run failed the open transaction: ROLLBACK to continue.")

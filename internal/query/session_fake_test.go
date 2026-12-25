@@ -88,6 +88,22 @@ func (b *fakeBackend) serve(raw net.Conn) {
 				return
 			}
 			continue
+		case *pgproto3.Query:
+			// The savepoint around a read, and the settings read by SHOW.
+			for q := range strings.SplitSeq(m.String, "; ") {
+				switch {
+				case strings.HasPrefix(q, "SHOW "):
+					be.Send(&pgproto3.RowDescription{Fields: []pgproto3.FieldDescription{{Name: []byte("v"), DataTypeOID: 25}}})
+					be.Send(&pgproto3.DataRow{Values: [][]byte{[]byte("0")}})
+				case strings.HasPrefix(q, "ROLLBACK TO "):
+					b.tx = 'T'
+				}
+				be.Send(&pgproto3.CommandComplete{CommandTag: []byte(strings.Fields(q)[0])})
+			}
+			be.Send(&pgproto3.ReadyForQuery{TxStatus: b.tx})
+			if be.Flush() != nil {
+				return
+			}
 		case *pgproto3.Parse:
 			sql = strings.TrimSuffix(m.Query, ";")
 			if strings.HasPrefix(sql, "SELECT pg_catalog.current_setting") {
@@ -141,22 +157,22 @@ func (b *fakeBackend) serve(raw net.Conn) {
 }
 
 // The settings read after a run is a statement of the user's transaction: one
-// that fails (statement_timeout, a cancel landing late) fails the transaction,
-// which the run must report failed, not as it was before the read. Closing
-// the window would otherwise offer to commit what can only be rolled back.
-func TestRunReportsATransactionItsSettingsReadFailed(t *testing.T) {
-	s := fakeSession(t, &fakeBackend{settingsErr: &pgproto3.ErrorResponse{
-		Severity: "ERROR", Code: "57014", Message: "canceling statement due to statement timeout"}})
+// that fails (statement_timeout, a cancel landing late) is rolled back to a
+// savepoint, so the transaction stays open. A block that has run no query is
+// asked by SHOW alone, which a query would have ended SET TRANSACTION for.
+func TestRunsSettingsReadSparesTheTransaction(t *testing.T) {
+	timeout := &pgproto3.ErrorResponse{Severity: "ERROR", Code: "57014", Message: "canceling statement due to statement timeout"}
+	s := fakeSession(t, &fakeBackend{settingsErr: timeout})
 	res := s.Execute(t.Context(), "BEGIN")
-	if res.Tx != TxFailed || res.SettingsRead || res.SessionLost {
-		t.Fatalf("tx %v, settings read %v, lost %v; want failed, false, false", res.Tx, res.SettingsRead, res.SessionLost)
+	if res.Tx != TxActive || !res.SettingsRead || res.HasErrors() {
+		t.Fatalf("BEGIN: tx %v, settings read %v, messages %+v", res.Tx, res.SettingsRead, res.Messages)
 	}
-	last := res.Messages[len(res.Messages)-1]
-	if !last.IsError || !strings.Contains(last.Text, "failed the open transaction") {
-		t.Errorf("messages do not say what failed the transaction: %+v", res.Messages)
+	res = s.Execute(t.Context(), "SELECT 1")
+	if res.Tx != TxActive || res.SettingsRead || res.SessionLost || res.HasErrors() {
+		t.Fatalf("tx %v, settings read %v, lost %v; want active, false, false: %+v", res.Tx, res.SettingsRead, res.SessionLost, res.Messages)
 	}
 	// Outside a transaction the same failure costs only the reading.
-	s = fakeSession(t, &fakeBackend{rows: 1, settingsErr: &pgproto3.ErrorResponse{Severity: "ERROR", Code: "57014", Message: "timeout"}})
+	s = fakeSession(t, &fakeBackend{rows: 1, settingsErr: timeout})
 	if res := s.Execute(t.Context(), "SELECT 1"); res.Tx != TxIdle || res.HasErrors() {
 		t.Errorf("idle: tx %v, messages %+v", res.Tx, res.Messages)
 	}

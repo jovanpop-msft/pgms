@@ -3,6 +3,7 @@ package query
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 )
 
@@ -63,19 +64,106 @@ var ErrTransactionOpen = errors.New("a transaction is open: commit or roll it ba
 // readSettings reads Settings on the session's connection; the caller holds
 // busy. A session in a failed transaction answers nothing but ROLLBACK, so
 // it is not asked (ok false), nor is a lost one.
+//
+// Inside a transaction block that has not run a query yet the full read would
+// be its first: SET TRANSACTION would then be refused, and a REPEATABLE READ
+// block's snapshot taken before the user asked for one. It is told by SHOW,
+// which takes none (showSettings).
 func (s *Session) readSettings() (st Settings, ok bool) {
-	if s.lost.Load() || TxStatus(s.conn.PgConn().TxStatus()) == TxFailed {
+	tx := TxStatus(s.conn.PgConn().TxStatus())
+	if s.lost.Load() || tx == TxFailed {
 		return Settings{}, false
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), settingsTimeout)
 	defer cancel()
-	if err := s.conn.QueryRow(ctx, settingsQuery).Scan(st.dests()...); err != nil {
-		if s.conn.PgConn().IsClosed() {
-			s.lost.Store(true)
-		}
+	var err error
+	if tx == TxActive && !s.queried {
+		st, err = s.showSettings(ctx)
+	} else {
+		s.guarded(func() { err = s.conn.QueryRow(ctx, settingsQuery).Scan(st.dests()...) })
+	}
+	if s.conn.PgConn().IsClosed() {
+		s.lost.Store(true)
 		return Settings{}, false
 	}
+	if err != nil {
+		return Settings{}, false
+	}
+	s.last = st
 	return st, true
+}
+
+// showSettings is Settings as SHOW gives them. The schemas and temporary
+// relations need a query, so they are the last read's, the schemas only while
+// search_path is the one they were read with.
+func (s *Session) showSettings(ctx context.Context) (Settings, error) {
+	res, err := s.conn.PgConn().Exec(ctx, "SHOW search_path; SHOW statement_timeout").ReadAll()
+	if err != nil {
+		return Settings{}, err
+	}
+	if len(res) != 2 || len(res[0].Rows) != 1 || len(res[1].Rows) != 1 {
+		return Settings{}, errors.New("SHOW answered no row")
+	}
+	st := Settings{SearchPath: string(res[0].Rows[0][0]), StatementTimeout: string(res[1].Rows[0][0]),
+		TempRelations: s.last.TempRelations}
+	if st.SearchPath == s.last.SearchPath {
+		st.Schemas = s.last.Schemas
+	}
+	return st, nil
+}
+
+// guarded runs read, a statement of pgMS's own, under a savepoint inside a
+// transaction block: its failure (the user's statement_timeout, a cancel
+// landing late) must not fail the user's transaction. Outside one it just
+// runs.
+func (s *Session) guarded(read func()) {
+	pc := s.conn.PgConn()
+	if TxStatus(pc.TxStatus()) != TxActive {
+		read()
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), settingsTimeout)
+	defer cancel()
+	exec := func(sql string) error {
+		_, err := pc.Exec(ctx, sql).ReadAll()
+		return err
+	}
+	if exec("SAVEPOINT pgms_read") != nil {
+		return
+	}
+	read()
+	if TxStatus(pc.TxStatus()) == TxFailed && exec("ROLLBACK TO SAVEPOINT pgms_read") != nil {
+		return
+	}
+	// A failure here is the transaction's status to report.
+	_ = exec("RELEASE SAVEPOINT pgms_read")
+}
+
+// noteStatement keeps queried after text, a statement the run sent: whether
+// the open transaction block has taken its first snapshot.
+func (s *Session) noteStatement(text string) {
+	if TxStatus(s.conn.PgConn().TxStatus()) == TxIdle {
+		s.queried = false
+		return
+	}
+	w := leadingWords(text, 3)
+	if len(w) == 0 {
+		s.queried = true // "(SELECT …)"
+		return
+	}
+	switch w[0] {
+	case "commit", "end", "abort":
+		s.queried = false // AND CHAIN: a new block
+	case "rollback":
+		if !slices.Contains(w, "to") {
+			s.queried = false
+		}
+	// The statements the server runs without a snapshot.
+	case "begin", "start", "set", "show", "reset", "lock", "savepoint", "release",
+		"fetch", "move", "listen", "notify", "unlisten", "checkpoint":
+	default:
+		s.queried = true
+	}
 }
 
 // Set changes the session-level setting name (SettingSearchPath or

@@ -58,6 +58,22 @@ func TestLiveSettings(t *testing.T) {
 	s.Execute(ctx, "ROLLBACK")
 }
 
+// TestLiveTransactionUntouched: reading the settings after a run takes no
+// snapshot before the block's first query.
+func TestLiveTransactionUntouched(t *testing.T) {
+	s := liveSession(t)
+	ctx := context.Background()
+	s.Execute(ctx, "BEGIN")
+	res := s.Execute(ctx, "SET search_path = public")
+	if !res.SettingsRead || res.Settings.SearchPath != "public" {
+		t.Errorf("settings in a new block: %+v (read %v)", res.Settings, res.SettingsRead)
+	}
+	if res := s.Execute(ctx, "SET TRANSACTION ISOLATION LEVEL SERIALIZABLE"); res.HasErrors() || res.Tx != TxActive {
+		t.Fatalf("SET TRANSACTION after BEGIN: %v, %q", res.Tx, texts(res))
+	}
+	s.Execute(ctx, "ROLLBACK")
+}
+
 // TestLiveAutocommitOff: a statement opens a block that stays open, a
 // statement the server refuses in one (VACUUM) is sent without, and
 // transaction control is sent as typed.

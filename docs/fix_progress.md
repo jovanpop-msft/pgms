@@ -68,6 +68,15 @@ any decision taken; what could not be decided is under § Needs the author.
     arguments, not only overloaded ones: the tree does not know which are, and
     the types are its identity, as the node's label shows.
 
+11. **The query window's settings read broke `SET TRANSACTION`** (pgms). The
+    `SELECT` sent after every run was the first query of a block that had only
+    begun: `SET TRANSACTION ISOLATION LEVEL …` in the next run was refused
+    (25001), and a `REPEATABLE READ` block took its snapshot before the user's
+    first query. Such a block is asked by `SHOW` now. The reads in a block also
+    run under a savepoint, so a short `statement_timeout` no longer fails the
+    user's transaction. *Decision:* the schemas and temporary relations, which
+    need a query, stay as last read until the block has run one.
+
 ## Needs the author
 
 Nothing open.

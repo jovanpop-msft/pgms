@@ -53,6 +53,12 @@ type Session struct {
 	// conn, and by Close, which so waits for them: a pgx.Conn is not safe
 	// for concurrent use.
 	busy sync.Mutex
+
+	// queried is set once the open transaction block has run a statement
+	// that takes a snapshot, and last is the last Settings read; both under
+	// busy.
+	queried bool
+	last    Settings
 }
 
 // SessionState is what a query window shows of its session.
@@ -93,6 +99,7 @@ func Open(ctx context.Context, srv *pgmo.Server, database string) (*Session, Ses
 		s.Close()
 		return nil, SessionState{}, err
 	}
+	s.last = set
 	st := s.state()
 	st.Settings = set
 	return s, st, nil

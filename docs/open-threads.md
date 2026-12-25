@@ -184,8 +184,9 @@ Offline tests pass; Browser is live-tested on Azure PostgreSQL and MSIT Fabric.
 - Grid sort is code-point order; non-ISO dates and non-`postgres` intervals
   sort as text.
 - Session settings: no Reset to default; a script's `SET` is not re-applied on
-  reconnect; a short `statement_timeout` can fail the settings read inside a
-  transaction; Autocommit off is not saved.
+  reconnect; Autocommit off is not saved. In a transaction block that has run
+  no query yet, a new temporary table or `search_path` reaches completion only
+  after one.
 
 ## Scripting and maintenance
 
