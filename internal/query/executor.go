@@ -219,7 +219,7 @@ func (s *Session) execute(ctx context.Context, script string, sink RowSink, opts
 	// Read back on every run but a failed transaction's: a script's own
 	// SET changes them as the toolbar does.
 	res.Settings, res.SettingsRead = s.readSettings()
-	s.guarded(func() { s.nameTypes(res.Sets) })
+	_ = s.guarded(func() error { s.nameTypes(res.Sets); return nil })
 	s.flushNotified()
 	res.SessionLost = s.lost.Load()
 	// After the reads, not before: they are guarded by a savepoint, but should

@@ -76,12 +76,13 @@ func (s *Session) readSettings() (st Settings, ok bool) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), settingsTimeout)
 	defer cancel()
-	var err error
-	if tx == TxActive && !s.queried {
-		st, err = s.showSettings(ctx)
-	} else {
-		s.guarded(func() { err = s.conn.QueryRow(ctx, settingsQuery).Scan(st.dests()...) })
-	}
+	err := s.guarded(func() (err error) {
+		if tx == TxActive && !s.queried {
+			st, err = s.showSettings(ctx)
+			return err
+		}
+		return s.conn.QueryRow(ctx, settingsQuery).Scan(st.dests()...)
+	})
 	if s.conn.PgConn().IsClosed() {
 		s.lost.Store(true)
 		return Settings{}, false
@@ -115,12 +116,13 @@ func (s *Session) showSettings(ctx context.Context) (Settings, error) {
 // guarded runs read, a statement of pgMS's own, under a savepoint inside a
 // transaction block: its failure (the user's statement_timeout, a cancel
 // landing late) must not fail the user's transaction. Outside one it just
-// runs.
-func (s *Session) guarded(read func()) {
+// runs. The error is read's, or the savepoint's, without which read is not
+// run. A released savepoint takes no snapshot and leaves SET TRANSACTION
+// allowed.
+func (s *Session) guarded(read func() error) error {
 	pc := s.conn.PgConn()
 	if TxStatus(pc.TxStatus()) != TxActive {
-		read()
-		return
+		return read()
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), settingsTimeout)
 	defer cancel()
@@ -128,15 +130,16 @@ func (s *Session) guarded(read func()) {
 		_, err := pc.Exec(ctx, sql).ReadAll()
 		return err
 	}
-	if exec("SAVEPOINT pgms_read") != nil {
-		return
+	if err := exec("SAVEPOINT pgms_read"); err != nil {
+		return err
 	}
-	read()
+	err := read()
 	if TxStatus(pc.TxStatus()) == TxFailed && exec("ROLLBACK TO SAVEPOINT pgms_read") != nil {
-		return
+		return err
 	}
 	// A failure here is the transaction's status to report.
 	_ = exec("RELEASE SAVEPOINT pgms_read")
+	return err
 }
 
 // noteStatement keeps queried after text, a statement the run sent: whether

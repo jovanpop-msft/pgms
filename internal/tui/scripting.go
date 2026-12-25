@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"hash/crc32"
 
 	"github.com/radix29/gokit/fileutil"
 	"github.com/radix29/pgms/internal/db"
@@ -230,14 +231,18 @@ func (a *App) saveScriptAs(n nodeData, text string) {
 // scriptFileName is the name the save prompt starts on: the object's, as
 // SSMS proposes one — schema-qualified where it has a schema, a relation's
 // part after its relation's name, a routine's with its argument types, which
-// alone tell overloads apart.
+// alone tell overloads apart: a list too long for the name ends in a hash of
+// it.
 func scriptFileName(n nodeData) string {
 	name := core.SafeFileName(n.Name)
 	switch {
 	case n.Type == NodeUserMapping:
 		name = core.SafeFileName(cmp.Or(n.Name, "PUBLIC"))
 	case n.Args != "":
-		name = core.SafeFileName(n.Name + "(" + n.Args + ")")
+		full := n.Name + "(" + n.Args + ")"
+		if name = core.SafeFileName(full); len(name) < len(full) { // cut short
+			name += fmt.Sprintf("~%08x", crc32.ChecksumIEEE([]byte(n.Args)))
+		}
 	}
 	if n.Table != "" && n.Type != NodeStatistic {
 		name = core.SafeFileName(n.Table) + "." + name

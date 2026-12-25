@@ -20,7 +20,9 @@ import (
 type fakeBackend struct {
 	rows        int
 	settingsErr *pgproto3.ErrorResponse
-	tx          byte
+	// savepointErr fails SAVEPOINT, and with it the transaction.
+	savepointErr *pgproto3.ErrorResponse
+	tx           byte
 }
 
 // noWatch ignores context ends, so a cancelled statement is read to its end.
@@ -91,6 +93,11 @@ func (b *fakeBackend) serve(raw net.Conn) {
 		case *pgproto3.Query:
 			// The savepoint around a read, and the settings read by SHOW.
 			for q := range strings.SplitSeq(m.String, "; ") {
+				if b.savepointErr != nil && strings.HasPrefix(q, "SAVEPOINT ") {
+					b.tx = 'E'
+					be.Send(b.savepointErr)
+					break
+				}
 				switch {
 				case strings.HasPrefix(q, "SHOW "):
 					be.Send(&pgproto3.RowDescription{Fields: []pgproto3.FieldDescription{{Name: []byte("v"), DataTypeOID: 25}}})
@@ -259,5 +266,21 @@ func TestNotificationsJoinMessages(t *testing.T) {
 	}
 	if got := messageText(s.Execute(t.Context(), "SELECT 1")); got != "SELECT\n" {
 		t.Errorf("shown again:\n%s", got)
+	}
+}
+
+// A savepoint that fails is a settings read that failed, not one that read
+// empty settings.
+func TestFailedSavepointIsNoSettingsRead(t *testing.T) {
+	b := &fakeBackend{}
+	s := fakeSession(t, b)
+	s.last = Settings{SearchPath: "public"}
+	b.savepointErr = &pgproto3.ErrorResponse{Severity: "ERROR", Code: "57014", Message: "canceling statement due to user request"}
+	res := s.Execute(t.Context(), "BEGIN")
+	if res.SettingsRead || res.Tx != TxFailed || !res.HasErrors() {
+		t.Errorf("settings read %v, tx %v, messages %+v; want false, failed, an error", res.SettingsRead, res.Tx, res.Messages)
+	}
+	if s.last.SearchPath != "public" {
+		t.Errorf("the last settings became %+v", s.last)
 	}
 }

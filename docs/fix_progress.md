@@ -82,6 +82,12 @@ any decision taken; what could not be decided is under § Needs the author.
     the folder list only; the table's own pages and `db table-sizes` keep
     saying its partitions hold the rows, as documented.
 
+13. **Review of items 10 and 11** (pgms). A failed `SAVEPOINT` read as empty
+    settings; a block ended by the commit prompt left the next one asked by a
+    query; the `SHOW` read ran outside the savepoint; and overloads differing
+    only past the file name's length limit still shared a name, which ends in a
+    hash of the types when cut now.
+
 ## Needs the author
 
 Nothing open.

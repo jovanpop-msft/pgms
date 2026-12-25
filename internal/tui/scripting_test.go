@@ -155,6 +155,17 @@ func TestScriptCascadeSitsAboveRenameInTheNodeMenu(t *testing.T) {
 	}
 }
 
+// Overloads whose argument types differ only past where the name is cut.
+func TestScriptFileNameTellsLongOverloadsApart(t *testing.T) {
+	args := strings.Repeat("timestamp without time zone, ", 5)
+	name := func(last string) string {
+		return scriptFileName(nodeData{Type: NodeFunction, Schema: "app", Name: "f", Args: args + last})
+	}
+	if a, b := name("integer"), name("text"); a == b || !strings.HasSuffix(a, ".sql") {
+		t.Errorf("proposed %q and %q", a, b)
+	}
+}
+
 func TestScriptFileNameQualifiesBySchema(t *testing.T) {
 	for _, tt := range []struct {
 		n    nodeData
