@@ -168,31 +168,13 @@ func settingSet(settings []*pgmo.Setting, detail bool) output.Set {
 			if st.SourceFile != "" {
 				line = ptr(strconv.Itoa(st.SourceLine))
 			}
-			row = append(row, ptr(st.ResetValue), orNull(allowedValues(st)), ptr(st.Description),
+			row = append(row, ptr(st.ResetValue), orNull(st.AllowedValues()), ptr(st.Description),
 				orNull(st.SourceFile), line, boolCell(st.CanAlterSystem))
 		}
 		set.Rows = append(set.Rows, row)
 	}
 	set.TotalRowCount = len(set.Rows)
 	return set
-}
-
-// allowedValues is the values st takes, as Server Settings shows them: ""
-// for a string parameter, which takes any.
-func allowedValues(st *pgmo.Setting) string {
-	switch st.Type {
-	case pgmo.SettingBool:
-		return "on, off"
-	case pgmo.SettingEnum:
-		return strings.Join(st.EnumValues, ", ")
-	case pgmo.SettingInteger, pgmo.SettingReal:
-		text := st.Min + " to " + st.Max
-		if st.Unit != "" {
-			text += " (" + st.Unit + ")"
-		}
-		return text
-	}
-	return ""
 }
 
 // --- server config get ------------------------------------------------------

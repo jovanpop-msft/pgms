@@ -108,20 +108,20 @@ func functionPropPages(k routineKey) []propPage {
 	return []propPage{
 		pageFunctionGeneral(k),
 		pageFunctionOptions(k),
-		pageFunctionParameters(k),
-		pageFunctionDefinition(k),
-		pageFunctionPrivileges(k),
-		pageFunctionComment(k),
+		pageRoutineParameters(k, readFunctionPart),
+		pageRoutineDefinition(k, readFunctionPart),
+		pageRoutinePrivileges(k, readFunctionPart),
+		pageRoutineComment(k, readFunctionPart),
 	}
 }
 
 func procedurePropPages(k routineKey) []propPage {
 	return []propPage{
 		pageProcedureGeneral(k),
-		pageProcedureParameters(k),
-		pageProcedureDefinition(k),
-		pageProcedurePrivileges(k),
-		pageProcedureComment(k),
+		pageRoutineParameters(k, readProcedurePart),
+		pageRoutineDefinition(k, readProcedurePart),
+		pageRoutinePrivileges(k, readProcedurePart),
+		pageRoutineComment(k, readProcedurePart),
 	}
 }
 
@@ -359,17 +359,113 @@ func routineParametersForm(settings []pgmo.ParameterSetting,
 	})
 }
 
-func pageFunctionParameters(k routineKey) propPage {
+// routinePart is what the pages a function and a procedure share read of one,
+// and its write handle's methods.
+type routinePart struct {
+	owner, comment string
+	settings       []pgmo.ParameterSetting
+	grants         []pgmo.PrivilegeGrant
+	aclDefault     bool
+	kind           pgmo.SecurableKind
+	sec            pgmo.Securable
+
+	body       func(ctx context.Context) (pgmo.RoutineBody, error)
+	set        func(ctx context.Context, name string, values ...string) error
+	reset      func(ctx context.Context, name string) error
+	setComment func(ctx context.Context, text string) error
+}
+
+func readFunctionPart(ctx context.Context, k routineKey) (*routinePart, error) {
+	f, err := findFunction(ctx, k)
+	if err != nil {
+		return nil, err
+	}
+	ref := functionRef(k, f)
+	return &routinePart{owner: f.Owner, comment: f.Comment, settings: f.Settings,
+		grants: f.Privileges, aclDefault: f.PrivilegesDefault, kind: pgmo.SecurableFunction, sec: ref.Securable(),
+		body: f.Body, set: ref.SetParameter, reset: ref.ResetParameter, setComment: ref.SetComment}, nil
+}
+
+func readProcedurePart(ctx context.Context, k routineKey) (*routinePart, error) {
+	p, err := findProcedure(ctx, k)
+	if err != nil {
+		return nil, err
+	}
+	ref := procedureRef(k, p)
+	return &routinePart{owner: p.Owner, comment: p.Comment, settings: p.Settings,
+		grants: p.Privileges, aclDefault: p.PrivilegesDefault, kind: pgmo.SecurableProcedure, sec: ref.Securable(),
+		body: p.Body, set: ref.SetParameter, reset: ref.ResetParameter, setComment: ref.SetComment}, nil
+}
+
+// routineReader reads the routine k names: readFunctionPart or
+// readProcedurePart.
+type routineReader func(ctx context.Context, k routineKey) (*routinePart, error)
+
+// pageRoutineParameters is a routine's Parameters page (its SET clauses).
+func pageRoutineParameters(k routineKey, read routineReader) propPage {
 	return propPage{
 		title: "Parameters",
 		load: func(ctx context.Context) (*propsheet.Form, propApply, error) {
-			f, err := findFunction(ctx, k)
+			r, err := read(ctx, k)
 			if err != nil {
 				return nil, nil, err
 			}
-			ref := functionRef(k, f)
-			form, apply := routineParametersForm(f.Settings, ref.SetParameter, ref.ResetParameter)
-			return ownerGated(k.sc, form, apply, f.Owner)
+			form, apply := routineParametersForm(r.settings, r.set, r.reset)
+			return ownerGated(k.sc, form, apply, r.owner)
+		},
+	}
+}
+
+// pageRoutineDefinition is a routine's Definition page.
+func pageRoutineDefinition(k routineKey, read routineReader) propPage {
+	return propPage{
+		title: "Definition",
+		load: func(ctx context.Context) (*propsheet.Form, propApply, error) {
+			r, err := read(ctx, k)
+			if err != nil {
+				return nil, nil, err
+			}
+			body, err := r.body(ctx)
+			if err != nil {
+				return nil, nil, err
+			}
+			return routineDefinitionForm(body), nil, nil
+		},
+	}
+}
+
+// pageRoutinePrivileges is a routine's Privileges page (EXECUTE).
+func pageRoutinePrivileges(k routineKey, read routineReader) propPage {
+	return propPage{
+		title: "Privileges",
+		load: func(ctx context.Context) (*propsheet.Form, propApply, error) {
+			r, err := read(ctx, k)
+			if err != nil {
+				return nil, nil, err
+			}
+			roles, err := k.sc.Server.Roles(ctx, pgmo.ObjectFilter{})
+			if err != nil {
+				return nil, nil, err
+			}
+			d := k.sc.Server.DatabaseRef(k.dbName)
+			f, apply := buildPrivilegesForm(roles, r.kind.Privileges(), r.grants, r.aclDefault,
+				func(ctx context.Context, c pgmo.PrivilegeChange) error { return d.ApplyPrivileges(ctx, r.sec, c) })
+			return privilegesGated(k.sc, f, apply, r.owner, r.grants)
+		},
+	}
+}
+
+// pageRoutineComment is a routine's Comment page.
+func pageRoutineComment(k routineKey, read routineReader) propPage {
+	return propPage{
+		title: "Comment",
+		load: func(ctx context.Context) (*propsheet.Form, propApply, error) {
+			r, err := read(ctx, k)
+			if err != nil {
+				return nil, nil, err
+			}
+			form, apply := commentForm(r.comment, r.setComment)
+			return ownerGated(k.sc, form, apply, r.owner)
 		},
 	}
 }
@@ -380,69 +476,6 @@ func routineDefinitionForm(body pgmo.RoutineBody) *propsheet.Form {
 		definitionRow("Definition", strings.TrimRight(body.Definition, "\n"), definitionEditorHeight+8),
 		propsheet.Note("pg_get_functiondef's CREATE OR REPLACE, read-only here: Script As is where the body is rewritten."),
 	)
-}
-
-func pageFunctionDefinition(k routineKey) propPage {
-	return propPage{
-		title: "Definition",
-		load: func(ctx context.Context) (*propsheet.Form, propApply, error) {
-			f, err := findFunction(ctx, k)
-			if err != nil {
-				return nil, nil, err
-			}
-			body, err := f.Body(ctx)
-			if err != nil {
-				return nil, nil, err
-			}
-			return routineDefinitionForm(body), nil, nil
-		},
-	}
-}
-
-// routinePrivilegesPage is a routine's Privileges page (EXECUTE).
-func routinePrivilegesPage(k routineKey, kind pgmo.SecurableKind,
-	read func(ctx context.Context) (owner string, grants []pgmo.PrivilegeGrant, aclDefault bool, sec pgmo.Securable, err error)) propPage {
-	return propPage{
-		title: "Privileges",
-		load: func(ctx context.Context) (*propsheet.Form, propApply, error) {
-			owner, grants, aclDefault, sec, err := read(ctx)
-			if err != nil {
-				return nil, nil, err
-			}
-			roles, err := k.sc.Server.Roles(ctx, pgmo.ObjectFilter{})
-			if err != nil {
-				return nil, nil, err
-			}
-			d := k.sc.Server.DatabaseRef(k.dbName)
-			f, apply := buildPrivilegesForm(roles, kind.Privileges(), grants, aclDefault,
-				func(ctx context.Context, c pgmo.PrivilegeChange) error { return d.ApplyPrivileges(ctx, sec, c) })
-			return privilegesGated(k.sc, f, apply, owner, grants)
-		},
-	}
-}
-
-func pageFunctionPrivileges(k routineKey) propPage {
-	return routinePrivilegesPage(k, pgmo.SecurableFunction, func(ctx context.Context) (string, []pgmo.PrivilegeGrant, bool, pgmo.Securable, error) {
-		f, err := findFunction(ctx, k)
-		if err != nil {
-			return "", nil, false, pgmo.Securable{}, err
-		}
-		return f.Owner, f.Privileges, f.PrivilegesDefault, functionRef(k, f).Securable(), nil
-	})
-}
-
-func pageFunctionComment(k routineKey) propPage {
-	return propPage{
-		title: "Comment",
-		load: func(ctx context.Context) (*propsheet.Form, propApply, error) {
-			f, err := findFunction(ctx, k)
-			if err != nil {
-				return nil, nil, err
-			}
-			form, apply := commentForm(f.Comment, functionRef(k, f).SetComment)
-			return ownerGated(k.sc, form, apply, f.Owner)
-		},
-	}
 }
 
 // ------------------------------------------------------------
@@ -489,62 +522,6 @@ func pageProcedureGeneral(k routineKey) propPage {
 				return nil
 			}
 			return ownerGated(k.sc, propsheet.NewForm(rows...), apply, p.Owner)
-		},
-	}
-}
-
-func pageProcedureParameters(k routineKey) propPage {
-	return propPage{
-		title: "Parameters",
-		load: func(ctx context.Context) (*propsheet.Form, propApply, error) {
-			p, err := findProcedure(ctx, k)
-			if err != nil {
-				return nil, nil, err
-			}
-			ref := procedureRef(k, p)
-			form, apply := routineParametersForm(p.Settings, ref.SetParameter, ref.ResetParameter)
-			return ownerGated(k.sc, form, apply, p.Owner)
-		},
-	}
-}
-
-func pageProcedureDefinition(k routineKey) propPage {
-	return propPage{
-		title: "Definition",
-		load: func(ctx context.Context) (*propsheet.Form, propApply, error) {
-			p, err := findProcedure(ctx, k)
-			if err != nil {
-				return nil, nil, err
-			}
-			body, err := p.Body(ctx)
-			if err != nil {
-				return nil, nil, err
-			}
-			return routineDefinitionForm(body), nil, nil
-		},
-	}
-}
-
-func pageProcedurePrivileges(k routineKey) propPage {
-	return routinePrivilegesPage(k, pgmo.SecurableProcedure, func(ctx context.Context) (string, []pgmo.PrivilegeGrant, bool, pgmo.Securable, error) {
-		p, err := findProcedure(ctx, k)
-		if err != nil {
-			return "", nil, false, pgmo.Securable{}, err
-		}
-		return p.Owner, p.Privileges, p.PrivilegesDefault, procedureRef(k, p).Securable(), nil
-	})
-}
-
-func pageProcedureComment(k routineKey) propPage {
-	return propPage{
-		title: "Comment",
-		load: func(ctx context.Context) (*propsheet.Form, propApply, error) {
-			p, err := findProcedure(ctx, k)
-			if err != nil {
-				return nil, nil, err
-			}
-			form, apply := commentForm(p.Comment, procedureRef(k, p).SetComment)
-			return ownerGated(k.sc, form, apply, p.Owner)
 		},
 	}
 }

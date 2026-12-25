@@ -266,8 +266,8 @@ func relationColumnsForm(cols []*pgmo.Column, table bool) *propsheet.Form {
 		propsheet.Static("Comment", ""),
 	}
 	values := func(c *pgmo.Column) []string {
-		return []string{c.Name, c.Type, boolStr(c.NotNull), orDash(c.Default), orDash(columnIdentityText(c)),
-			collation(c), grantsText(c.Privileges), orDash(c.Comment)}
+		return []string{c.Name, c.Type, boolStr(c.NotNull), orNone(c.Default), orNone(columnIdentityText(c)),
+			collation(c), grantsText(c.Privileges), orNone(c.Comment)}
 	}
 	if table {
 		rows = append(rows,
@@ -291,14 +291,6 @@ func relationColumnsForm(cols []*pgmo.Column, table bool) *propsheet.Form {
 		formRows = append(formRows, r)
 	}
 	return propsheet.NewForm(formRows...)
-}
-
-// orDash is s, or "(none)" when empty.
-func orDash(s string) string {
-	if s == "" {
-		return "(none)"
-	}
-	return s
 }
 
 func pageTableColumns(sc *db.ServerConn, dbName, schema, name string) propPage {
@@ -365,10 +357,10 @@ func constraintsForm(cons []*pgmo.Constraint) *propsheet.Form {
 	block.BindGrid(grid, func(row int) []string {
 		c := cons[row]
 		cols := slicex.Map(c.Columns, pgsql.QuoteIdent)
-		return []string{c.Name, c.Kind.String(), c.Definition, orDash(strings.Join(cols, ", ")), orDash(c.Index),
+		return []string{c.Name, c.Kind.String(), c.Definition, orNone(strings.Join(cols, ", ")), orNone(c.Index),
 			constraintReferencesText(c), foreignKeyActionsText(c), boolStr(c.Deferrable), boolStr(c.InitiallyDeferred),
 			boolStr(c.Validated), boolStr(c.Enforced), inheritedText(c.IsLocal, c.InheritCount), boolStr(c.NoInherit),
-			orDash(c.Comment)}
+			orNone(c.Comment)}
 	})
 	formRows := []propsheet.Row{
 		propsheet.Section("Constraints"),

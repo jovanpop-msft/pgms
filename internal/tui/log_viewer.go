@@ -5,6 +5,7 @@ import (
 
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgms/internal/db"
+	"github.com/radix29/pgms/internal/serverlog"
 	"github.com/radix29/tuikit/containers"
 	"github.com/radix29/tuikit/layout"
 	"github.com/radix29/tuikit/widgets"
@@ -29,15 +30,6 @@ import (
 
 // logReadTimeout bounds one listing or one file's read.
 const logReadTimeout = 60 * time.Second
-
-// logReadChunk is one pg_read_binary_file call's length, and logReadLimit
-// how much of one file is read: its last logReadLimit bytes, the parser
-// resynchronising on the first whole entry. log_rotation_size defaults to
-// 10 MB, so a file the collector rotates by size is read whole.
-const (
-	logReadChunk = 1 << 20
-	logReadLimit = 16 << 20
-)
 
 // logFollowInterval is how often Follow reads what the collector wrote
 // since.
@@ -80,23 +72,18 @@ type logFileError struct {
 	err  error
 }
 
-// logClip is a file read from past its start: its last logReadLimit bytes
+// logClip is a file read from past its start: its last serverlog.ReadLimit bytes
 // of size.
 type logClip struct {
 	file string
 	size int64
 }
 
-// logTail is where Follow continues a file: the parser the read left, which
-// holds a partial line or a stderr entry still taking continuation lines,
-// and whether the bytes fed so far ended at a line's end (only then may an
-// entry it holds be flushed: the collector writes an entry whole, so at a
-// line's end no continuation line is still to come).
+// logTail is where Follow continues a file.
 type logTail struct {
-	file   *pgmo.LogFile
-	parser *pgmo.LogParser
-	atEOL  bool
-	last   time.Time // the last row's at, for a following unformatted line
+	file *pgmo.LogFile
+	tail *serverlog.Tail
+	last time.Time // the last row's at, for a following unformatted line
 }
 
 // LogViewer is the Server Log panel: a grid of one or more log files'

@@ -6,6 +6,7 @@ import (
 
 	"github.com/radix29/gokit/export"
 	"github.com/radix29/gokit/slicex"
+	"github.com/radix29/gokit/textutil"
 	"github.com/radix29/pgms/internal/query"
 )
 
@@ -99,5 +100,5 @@ func clipMarker(m int) string {
 	if m == 1 {
 		unit = " char]"
 	}
-	return "…[+" + thousands(m) + unit
+	return "…[+" + textutil.Thousands(m) + unit
 }

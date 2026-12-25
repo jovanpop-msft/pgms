@@ -46,7 +46,7 @@ func schemaSummaryRows(ctx context.Context, sc *dbconn.ServerConn, node *explore
 	if s.Extension != "" {
 		rows = append(rows, []string{"Extension", s.Extension})
 	}
-	return append(rows, []string{"Comment", orDash(oneLine(s.Comment))}), nil
+	return append(rows, []string{"Comment", orNone(oneLine(s.Comment))}), nil
 }
 
 // schemaFolderDetails is the schema's tabs, one Name row each, the rows'

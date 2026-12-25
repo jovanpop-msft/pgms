@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -111,21 +112,7 @@ func settingContextText(c pgmo.SettingContext) string {
 }
 
 // settingAllowedText is the values a parameter takes.
-func settingAllowedText(st *pgmo.Setting) string {
-	switch st.Type {
-	case pgmo.SettingBool:
-		return "on, off"
-	case pgmo.SettingEnum:
-		return strings.Join(st.EnumValues, ", ")
-	case pgmo.SettingInteger, pgmo.SettingReal:
-		text := st.Min + " to " + st.Max
-		if st.Unit != "" {
-			text += " (" + st.Unit + ")"
-		}
-		return text
-	}
-	return "any text"
-}
+func settingAllowedText(st *pgmo.Setting) string { return cmp.Or(st.AllowedValues(), "any text") }
 
 // settingSourceText is Source, and the line that set the value when the role
 // may see it.
@@ -385,7 +372,7 @@ func settingsForm(srv *pgmo.Server, edits []*settingEdit, place *settingsPlace, 
 			desc += " " + st.ExtraDescription
 		}
 		block.Set(desc, st.Category, settingContextText(st.Context), string(st.Type), settingAllowedText(st),
-			orDash(st.BootValue), orDash(st.ResetValue), settingSourceText(st), e.autoText(), boolStr(st.CanAlterSystem))
+			orNone(st.BootValue), orNone(st.ResetValue), settingSourceText(st), e.autoText(), boolStr(st.CanAlterSystem))
 		value.SetValue(e.cur)
 		reset.SetChecked(e.reset)
 		value.SetReadOnly(e.fixed() || e.reset)

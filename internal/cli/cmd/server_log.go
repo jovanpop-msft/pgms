@@ -10,6 +10,7 @@ import (
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgms/internal/cli/output"
 	"github.com/radix29/pgms/internal/cli/spec"
+	"github.com/radix29/pgms/internal/serverlog"
 )
 
 // server_log.go is gossms's server log over pgmo's server log reader (P6.4):
@@ -30,14 +31,6 @@ const (
 
 // defaultLines is --lines' default.
 const defaultLines = 100
-
-// The read: a file is read in logReadChunk pieces, its last logReadLimit
-// bytes only, as the Server Log viewer reads one (log_rotation_size defaults
-// to 10 MB).
-const (
-	logReadChunk = 1 << 20
-	logReadLimit = 16 << 20
-)
 
 // sinceLayouts are the forms --since takes; a zone (Z, +01:00) may follow
 // any but the date alone. A space may stand for the T.
@@ -204,10 +197,11 @@ func (d Deps) serverLog(ctx context.Context, inv *spec.Invocation) (*output.Resu
 	if err != nil {
 		return res, err
 	}
-	entries, from, size, err := readLogFile(ctx, info, file)
+	tail, entries, err := serverlog.Read(ctx, info, file)
 	if err != nil {
 		return res, readError(err)
 	}
+	from, size := tail.From, tail.Size
 	if from > 0 {
 		res.Warnings = append(res.Warnings, fmt.Sprintf("Only the last %d of the file's %d bytes were read: "+
 			"older entries are not shown.", size-from, size))
@@ -287,35 +281,6 @@ func pickLogFile(ctx context.Context, srv *pgmo.Server, info *pgmo.ServerLog, r 
 			fmt.Sprintf("The log directory holds %s files 0 to %d.", r.Format, len(ordered)-1))
 	}
 	return ordered[r.Archive], nil
-}
-
-// readLogFile reads f's last logReadLimit bytes and parses them: the entries
-// in file order, where the read began (0 for the whole file) and the file's
-// size. A read from past the start resynchronises on the first whole entry.
-func readLogFile(ctx context.Context, info *pgmo.ServerLog, f *pgmo.LogFile) ([]*pgmo.LogEntry, int64, int64, error) {
-	p, err := info.Parser(f.Format)
-	if err != nil {
-		return nil, 0, 0, err
-	}
-	c, err := f.Read(ctx, -logReadLimit, logReadChunk)
-	if err != nil {
-		return nil, 0, 0, err
-	}
-	from := c.Offset
-	if from > 0 {
-		p.Reset(from)
-	}
-	var entries []*pgmo.LogEntry
-	for {
-		entries = append(entries, p.Feed(c.Data)...)
-		if len(c.Data) == 0 || c.End() >= c.FileSize {
-			break
-		}
-		if c, err = f.Read(ctx, c.End(), logReadChunk); err != nil {
-			return nil, 0, 0, err
-		}
-	}
-	return append(entries, p.Flush()...), from, c.FileSize, nil
 }
 
 // filterLog keeps the entries holding every search (lowered) and logged at

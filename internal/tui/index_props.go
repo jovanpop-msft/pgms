@@ -158,8 +158,8 @@ func pageIndexGeneral(r indexRelation, name string) propPage {
 				propsheet.Static("Nulls not distinct", boolStr(i.NullsNotDistinct)),
 				propsheet.Static("Primary key", boolStr(i.Primary)),
 				propsheet.Static("Exclusion", boolStr(i.Exclusion)),
-				propsheet.Static("Constraint", orDash(i.Constraint)),
-				propsheet.Static("Predicate", orDash(i.Predicate)),
+				propsheet.Static("Constraint", orNone(i.Constraint)),
+				propsheet.Static("Predicate", orNone(i.Predicate)),
 				propsheet.Static("Valid", boolStr(i.Valid)),
 				propsheet.Static("Clustered", boolStr(i.Clustered)),
 			}

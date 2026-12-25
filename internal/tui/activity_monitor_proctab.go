@@ -334,12 +334,6 @@ func (pt *amProcTab) confirmSignal(pid int, sig procSignal, s *pgmo.Session, err
 // server process (no role) says so rather than showing blanks; a query cut
 // to its first line.
 func signalPrompt(sig procSignal, s *pgmo.Session) string {
-	orNone := func(v string) string {
-		if v == "" {
-			return "(none)"
-		}
-		return v
-	}
 	q, _, cut := strings.Cut(strings.TrimSpace(s.Query), "\n")
 	if cut {
 		q += " …"

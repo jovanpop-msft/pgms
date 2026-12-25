@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/radix29/gokit/slicex"
+	"github.com/radix29/gokit/textutil"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgmo/pgsql"
 )
@@ -201,7 +202,7 @@ func CreateIndexStep(r *pgmo.CreateIndexProgress, withIndex bool) Step {
 	case r.BlocksTotal > 0:
 		st = counted(st.Text, ofBlocks(r.BlocksDone, r.BlocksTotal), r.BlocksDone, r.BlocksTotal)
 	case r.TuplesTotal > 0:
-		st = counted(st.Text, fmt.Sprintf("%s of %s rows (%s)", thousands(r.TuplesDone), thousands(r.TuplesTotal),
+		st = counted(st.Text, fmt.Sprintf("%s of %s rows (%s)", textutil.Thousands(r.TuplesDone), textutil.Thousands(r.TuplesTotal),
 			percent(r.TuplesDone, r.TuplesTotal)), r.TuplesDone, r.TuplesTotal)
 	}
 	return st
@@ -231,10 +232,10 @@ func ClusterStep(r *pgmo.ClusterProgress) Step {
 func CopyStep(r *pgmo.CopyProgress) Step {
 	rows := plural(r.TuplesProcessed, "row", "rows")
 	if r.TuplesExcluded > 0 {
-		rows += ", " + thousands(r.TuplesExcluded) + " excluded"
+		rows += ", " + textutil.Thousands(r.TuplesExcluded) + " excluded"
 	}
 	if r.TuplesSkipped > 0 {
-		rows += ", " + thousands(r.TuplesSkipped) + " skipped"
+		rows += ", " + textutil.Thousands(r.TuplesSkipped) + " skipped"
 	}
 	if r.BytesTotal > 0 {
 		return Step{Text: fmt.Sprintf("%s of %s (%s), %s", Size(r.BytesProcessed), Size(r.BytesTotal),
@@ -264,7 +265,7 @@ func BaseBackupStep(r *pgmo.BaseBackupProgress) Step {
 
 // ofUnits is "3 of 7 indexes".
 func ofUnits(done, total int64, one, many string) string {
-	return thousands(done) + " of " + plural(total, one, many)
+	return textutil.Thousands(done) + " of " + plural(total, one, many)
 }
 
 // Size is n bytes as pg_size_pretty words it, a tenth kept below 10: "512
@@ -288,7 +289,7 @@ func Size(n int64) string {
 
 // ofBlocks is "1,234 of 5,678 blocks (21%)".
 func ofBlocks(done, total int64) string {
-	return fmt.Sprintf("%s of %s (%s)", thousands(done), plural(total, "block", "blocks"), percent(done, total))
+	return fmt.Sprintf("%s of %s (%s)", textutil.Thousands(done), plural(total, "block", "blocks"), percent(done, total))
 }
 
 // percent is done of total, whole, capped at 100 (a relation grows while
@@ -305,23 +306,5 @@ func plural(n int64, one, many string) string {
 	if n == 1 {
 		return "1 " + one
 	}
-	return thousands(n) + " " + many
-}
-
-// thousands is n with comma-grouped digits.
-func thousands(n int64) string {
-	s := strconv.FormatInt(n, 10)
-	neg := strings.HasPrefix(s, "-")
-	s = strings.TrimPrefix(s, "-")
-	var b strings.Builder
-	for i, c := range s {
-		if i > 0 && (len(s)-i)%3 == 0 {
-			b.WriteByte(',')
-		}
-		b.WriteRune(c)
-	}
-	if neg {
-		return "-" + b.String()
-	}
-	return b.String()
+	return textutil.Thousands(n) + " " + many
 }

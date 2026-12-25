@@ -393,7 +393,7 @@ func (c *sqlCompletion) refItems(refs []resolvedRef, prefix string) []editor.Com
 // detail is a type name too, and "su|(x)" then led with sum_all, not sum.
 func sortItems(items []editor.CompletionItem, routines ...editor.CompletionItem) []editor.CompletionItem {
 	const routineGroup = 6
-	group := func(it editor.CompletionItem) int {
+	group := func(it *editor.CompletionItem) int {
 		switch {
 		case it.Placeholder:
 			return 9
@@ -417,34 +417,38 @@ func sortItems(items []editor.CompletionItem, routines ...editor.CompletionItem)
 		}
 		return 1 // columns
 	}
+	// The keys are sorted, not the items: an item is large to swap, and a
+	// label lowered in the comparison is lowered some 2·log n times.
 	type ranked struct {
-		editor.CompletionItem
-		group int
+		label   string // lowered
+		at      int    // in all, which breaks ties: stable without SortStableFunc's cost
+		group   int
+		partial bool
 	}
-	rows := make([]ranked, 0, len(items)+len(routines))
-	for _, it := range items {
-		rows = append(rows, ranked{it, group(it)})
+	all := slices.Concat(items, routines)
+	keys := make([]ranked, len(all))
+	for i := range all {
+		it := &all[i]
+		k := ranked{label: strings.ToLower(it.Label), at: i, group: routineGroup, partial: it.Partial}
+		if i < len(items) {
+			k.group = group(it)
+		}
+		keys[i] = k
 	}
-	for _, it := range routines {
-		rows = append(rows, ranked{it, routineGroup})
-	}
-	slices.SortStableFunc(rows, func(a, b ranked) int {
-		if a.Partial != b.Partial {
-			if a.Partial {
-				return 1
-			}
-			return -1
+	slices.SortFunc(keys, func(a, b ranked) int {
+		if a.partial != b.partial {
+			return boolRank(a.partial) - boolRank(b.partial)
 		}
 		if a.group != b.group {
 			return a.group - b.group
 		}
-		return strings.Compare(strings.ToLower(a.Label), strings.ToLower(b.Label))
+		if c := strings.Compare(a.label, b.label); c != 0 {
+			return c
+		}
+		return a.at - b.at
 	})
-	items = items[:0]
-	for _, r := range rows {
-		items = append(items, r.CompletionItem)
-	}
-	return slices.CompactFunc(items, func(a, b editor.CompletionItem) bool {
+	sorted := slicex.Map(keys, func(k ranked) editor.CompletionItem { return all[k.at] })
+	return slices.CompactFunc(sorted, func(a, b editor.CompletionItem) bool {
 		return a.Text == b.Text && a.Detail == b.Detail && a.Label == b.Label
 	})
 }
@@ -459,22 +463,23 @@ func softenExactMatches(items []editor.CompletionItem, pos *completionPosition) 
 	if typed == "" {
 		return
 	}
+	folded := pgsql.FoldIdent(typed)
 	for i := range items {
 		it := &items[i]
 		if it.Detail == detailKeyword || it.Placeholder || it.CursorOffset != 0 {
 			continue
 		}
-		if it.Text == typed || pgsql.FoldIdent(typed) == pgsql.FoldIdent(it.Text) || qualifiesTyped(typed, it.Text) {
+		if it.Text == typed || folded == pgsql.FoldIdent(it.Text) || qualifiesTyped(folded, it.Text) {
 			it.Soft = true
 		}
 	}
 }
 
-// qualifiesTyped reports whether text is typed with a qualifier added in
+// qualifiesTyped reports whether text is folded, the typed name as FoldIdent gives it, with a qualifier added in
 // front ("sales.leads" for "leads"): a relation off the search_path inserts
 // its schema-qualified name, and a name typed in full still must not swallow
 // Enter just because the commit would add the schema (gossms fa9d965).
-func qualifiesTyped(typed, text string) bool {
-	cut := len(text) - len(typed)
-	return cut > 0 && text[cut-1] == '.' && pgsql.FoldIdent(typed) == pgsql.FoldIdent(text[cut:])
+func qualifiesTyped(folded, text string) bool {
+	cut := len(text) - len(folded)
+	return cut > 0 && text[cut-1] == '.' && folded == pgsql.FoldIdent(text[cut:])
 }

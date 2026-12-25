@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/radix29/gokit/textutil"
 	"github.com/radix29/pgmo"
 )
 
@@ -155,24 +156,7 @@ func (n *Node) spills() []string {
 }
 
 // FormatCount writes a count with thousands separators: 1,234,567.
-func FormatCount(n int64) string {
-	s := strconv.FormatInt(n, 10)
-	neg := n < 0
-	if neg {
-		s = s[1:]
-	}
-	var out []byte
-	for i, c := range []byte(s) {
-		if i > 0 && (len(s)-i)%3 == 0 {
-			out = append(out, ',')
-		}
-		out = append(out, c)
-	}
-	if neg {
-		return "-" + string(out)
-	}
-	return string(out)
-}
+func FormatCount(n int64) string { return textutil.Thousands(n) }
 
 // FormatDuration writes a node's time in milliseconds, three decimals as
 // EXPLAIN writes them: "12.345 ms".

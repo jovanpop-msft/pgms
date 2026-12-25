@@ -12,6 +12,7 @@ import (
 	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgms/internal/db"
+	"github.com/radix29/pgms/internal/serverlog"
 )
 
 // log_viewer_load.go is the read: which files the panel is pointed at, the
@@ -270,51 +271,19 @@ func readLogFiles(app *App, ctx context.Context, info *pgmo.ServerLog, files []*
 	return out, failed, clipped, tails[0]
 }
 
-// readLogFile reads one file — its last logReadLimit bytes — and returns
-// the tail Follow would continue from. A file the collector no longer
-// writes is complete, so what the parser holds is flushed; the current one's
-// only at a line's end (logTail).
+// readLogFile reads one file (serverlog.Read) as rows, with the tail Follow
+// would continue from.
 func readLogFile(ctx context.Context, info *pgmo.ServerLog, f *pgmo.LogFile) (*logTail, []logRow, *logClip, error) {
-	p, err := info.Parser(f.Format)
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	c, err := f.Read(ctx, -logReadLimit, logReadChunk)
+	tail, entries, err := serverlog.Read(ctx, info, f)
 	if err != nil {
 		return nil, nil, nil, err
 	}
 	var clip *logClip
-	if c.Offset > 0 {
-		p.Reset(c.Offset) // resynchronises on the first whole entry
-		clip = &logClip{file: f.Name, size: c.FileSize}
+	if tail.From > 0 {
+		clip = &logClip{file: f.Name, size: tail.Size}
 	}
-	t := &logTail{file: f, parser: p, atEOL: true}
-	rows, err := t.readFrom(ctx, c, !info.IsCurrent(f))
-	return t, rows, clip, err
-}
-
-// readFrom feeds the parser chunk c and every chunk after it up to the end of
-// the file as it stands, and returns the rows completed. finished flushes
-// what the parser holds whatever the last byte (the file is complete).
-func (t *logTail) readFrom(ctx context.Context, c *pgmo.LogChunk, finished bool) ([]logRow, error) {
-	var entries []*pgmo.LogEntry
-	for {
-		if len(c.Data) > 0 {
-			entries = append(entries, t.parser.Feed(c.Data)...)
-			t.atEOL = c.Data[len(c.Data)-1] == '\n'
-		}
-		if len(c.Data) == 0 || c.End() >= c.FileSize {
-			break
-		}
-		var err error
-		if c, err = t.file.Read(ctx, c.End(), logReadChunk); err != nil {
-			return t.rows(entries), err
-		}
-	}
-	if finished || t.atEOL {
-		entries = append(entries, t.parser.Flush()...)
-	}
-	return t.rows(entries), nil
+	t := &logTail{file: f, tail: tail}
+	return t, t.rows(entries), clip, nil
 }
 
 // rows wraps entries of t's file as grid rows, in file order, giving a line
@@ -443,7 +412,7 @@ func followLog(ctx context.Context, sc *db.ServerConn, t *logTail) *logFollow {
 		return r
 	}
 	r.info = info
-	c, err := t.file.Read(ctx, t.parser.Next(), logReadChunk)
+	entries, truncated, err := t.tail.Follow(ctx)
 	switch {
 	case err != nil && !errors.Is(err, pgmo.ErrNotFound):
 		r.err = err
@@ -451,7 +420,8 @@ func followLog(ctx context.Context, sc *db.ServerConn, t *logTail) *logFollow {
 	case err != nil:
 		// Removed under us (log_truncate_on_rotation off, a cleanup): what was
 		// read stays; the rotation check below moves on.
-	case c.FileSize < t.parser.Next():
+		r.rows = t.rows(entries)
+	case truncated:
 		r.truncated = t.file.Name
 		nt, rows, clip, err := readLogFile(ctx, info, t.file)
 		if err != nil {
@@ -460,16 +430,13 @@ func followLog(ctx context.Context, sc *db.ServerConn, t *logTail) *logFollow {
 		}
 		r.tail, r.rows, r.clip = nt, rows, clip
 	default:
-		if r.rows, err = t.readFrom(ctx, c, false); err != nil {
-			r.err = err
-			return r
-		}
+		r.rows = t.rows(entries)
 	}
 	cur := info.Current[t.file.Format]
 	if cur == "" || cur == t.file.Path || path.Base(cur) == t.file.Name {
 		return r
 	}
-	r.rows = append(r.rows, r.tail.rows(r.tail.parser.Flush())...) // the old file is complete
+	r.rows = append(r.rows, r.tail.rows(r.tail.tail.Finish())...) // the old file is complete
 	nf := sc.Server.LogFileRef(cur)
 	nf.Current = true
 	nt, rows, clip, err := readLogFile(ctx, info, nf)

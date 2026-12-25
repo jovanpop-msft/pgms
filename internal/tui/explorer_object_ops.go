@@ -106,6 +106,26 @@ func schemaObjectOp[T schemaObject](noun, warning string, ref func(context.Conte
 	}
 }
 
+// databaseObject is a pgmo handle that drops and renames, of an object that
+// has no schema of its own to move from.
+type databaseObject interface {
+	Drop(context.Context, pgmo.DropOptions) error
+	Rename(context.Context, string) error
+}
+
+// databaseObjectOp is the op of such a family.
+func databaseObjectOp(noun, cascadeLabel string, ref func(d *pgmo.Database, n nodeData) databaseObject) objectOp {
+	return objectOp{
+		noun: noun, cascadeLabel: cascadeLabel,
+		drop: func(ctx context.Context, sc *db.ServerConn, n nodeData, cascade bool) error {
+			return ref(dbOf(sc, n), n).Drop(ctx, dropOpts(cascade))
+		},
+		rename: func(ctx context.Context, sc *db.ServerConn, n nodeData, newName string) error {
+			return ref(dbOf(sc, n), n).Rename(ctx, newName)
+		},
+	}
+}
+
 // refIn adapts a Database Ref method taking schema and name to
 // schemaObjectOp's resolver.
 func refIn[T any](ref func(*pgmo.Database, string, string) T) func(context.Context, *db.ServerConn, nodeData) (T, error) {
@@ -182,16 +202,8 @@ var objectOps = map[NodeType]objectOp{
 	},
 
 	// A schema has no schema to move to.
-	NodeSchema: {
-		noun:         "Schema",
-		cascadeLabel: "Also drop every object in it (CASCADE)",
-		drop: func(ctx context.Context, sc *db.ServerConn, n nodeData, cascade bool) error {
-			return dbOf(sc, n).SchemaRef(n.Name).Drop(ctx, dropOpts(cascade))
-		},
-		rename: func(ctx context.Context, sc *db.ServerConn, n nodeData, newName string) error {
-			return dbOf(sc, n).SchemaRef(n.Name).Rename(ctx, newName)
-		},
-	},
+	NodeSchema: databaseObjectOp("Schema", "Also drop every object in it (CASCADE)",
+		func(d *pgmo.Database, n nodeData) databaseObject { return d.SchemaRef(n.Name) }),
 	NodeTable:            schemaObjectOp("Table", "All of its data is deleted with it.", refIn((*pgmo.Database).TableRef)),
 	NodeView:             schemaObjectOp("View", "", refIn((*pgmo.Database).ViewRef)),
 	NodeMaterializedView: schemaObjectOp("Materialized View", "", refIn((*pgmo.Database).MaterializedViewRef)),
@@ -215,36 +227,12 @@ var objectOps = map[NodeType]objectOp{
 			return dbOf(sc, n).ExtensionRef(n.Name).Drop(ctx, dropOpts(cascade))
 		},
 	},
-	NodeEventTrigger: {
-		noun:         "Event Trigger",
-		cascadeLabel: cascadeDependents,
-		drop: func(ctx context.Context, sc *db.ServerConn, n nodeData, cascade bool) error {
-			return dbOf(sc, n).EventTriggerRef(n.Name).Drop(ctx, dropOpts(cascade))
-		},
-		rename: func(ctx context.Context, sc *db.ServerConn, n nodeData, newName string) error {
-			return dbOf(sc, n).EventTriggerRef(n.Name).Rename(ctx, newName)
-		},
-	},
-	NodeForeignDataWrapper: {
-		noun:         "Foreign Data Wrapper",
-		cascadeLabel: "Also drop its servers, user mappings and foreign tables (CASCADE)",
-		drop: func(ctx context.Context, sc *db.ServerConn, n nodeData, cascade bool) error {
-			return dbOf(sc, n).ForeignDataWrapperRef(n.Name).Drop(ctx, dropOpts(cascade))
-		},
-		rename: func(ctx context.Context, sc *db.ServerConn, n nodeData, newName string) error {
-			return dbOf(sc, n).ForeignDataWrapperRef(n.Name).Rename(ctx, newName)
-		},
-	},
-	NodeForeignServer: {
-		noun:         "Foreign Server",
-		cascadeLabel: "Also drop its user mappings and foreign tables (CASCADE)",
-		drop: func(ctx context.Context, sc *db.ServerConn, n nodeData, cascade bool) error {
-			return dbOf(sc, n).ForeignServerRef(n.Name).Drop(ctx, dropOpts(cascade))
-		},
-		rename: func(ctx context.Context, sc *db.ServerConn, n nodeData, newName string) error {
-			return dbOf(sc, n).ForeignServerRef(n.Name).Rename(ctx, newName)
-		},
-	},
+	NodeEventTrigger: databaseObjectOp("Event Trigger", cascadeDependents,
+		func(d *pgmo.Database, n nodeData) databaseObject { return d.EventTriggerRef(n.Name) }),
+	NodeForeignDataWrapper: databaseObjectOp("Foreign Data Wrapper", "Also drop its servers, user mappings and foreign tables (CASCADE)",
+		func(d *pgmo.Database, n nodeData) databaseObject { return d.ForeignDataWrapperRef(n.Name) }),
+	NodeForeignServer: databaseObjectOp("Foreign Server", "Also drop its user mappings and foreign tables (CASCADE)",
+		func(d *pgmo.Database, n nodeData) databaseObject { return d.ForeignServerRef(n.Name) }),
 	// A user mapping has no name to rename, and nothing depends on it.
 	NodeUserMapping: {
 		noun: "User Mapping",
@@ -290,16 +278,8 @@ var objectOps = map[NodeType]objectOp{
 			return relationOfPart(sc, n).RenameIndex(ctx, n.Name, newName)
 		},
 	},
-	NodeTrigger: {
-		noun:         "Trigger",
-		cascadeLabel: cascadeDependents,
-		drop: func(ctx context.Context, sc *db.ServerConn, n nodeData, cascade bool) error {
-			return dbOf(sc, n).TriggerRef(n.Schema, n.Table, n.Name).Drop(ctx, dropOpts(cascade))
-		},
-		rename: func(ctx context.Context, sc *db.ServerConn, n nodeData, newName string) error {
-			return dbOf(sc, n).TriggerRef(n.Schema, n.Table, n.Name).Rename(ctx, newName)
-		},
-	},
+	NodeTrigger: databaseObjectOp("Trigger", cascadeDependents,
+		func(d *pgmo.Database, n nodeData) databaseObject { return d.TriggerRef(n.Schema, n.Table, n.Name) }),
 	// Nothing depends on a policy, so its DROP has no CASCADE.
 	NodePolicy: {
 		noun: "Policy",
@@ -310,16 +290,8 @@ var objectOps = map[NodeType]objectOp{
 			return dbOf(sc, n).PolicyRef(n.Schema, n.Table, n.Name).Rename(ctx, newName)
 		},
 	},
-	NodeRule: {
-		noun:         "Rule",
-		cascadeLabel: cascadeDependents,
-		drop: func(ctx context.Context, sc *db.ServerConn, n nodeData, cascade bool) error {
-			return dbOf(sc, n).RuleRef(n.Schema, n.Table, n.Name).Drop(ctx, dropOpts(cascade))
-		},
-		rename: func(ctx context.Context, sc *db.ServerConn, n nodeData, newName string) error {
-			return dbOf(sc, n).RuleRef(n.Schema, n.Table, n.Name).Rename(ctx, newName)
-		},
-	},
+	NodeRule: databaseObjectOp("Rule", cascadeDependents,
+		func(d *pgmo.Database, n nodeData) databaseObject { return d.RuleRef(n.Schema, n.Table, n.Name) }),
 }
 
 // roleOp is a role's op, login or not. A login role's rename asks first: the

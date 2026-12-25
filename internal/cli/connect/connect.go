@@ -18,6 +18,7 @@ package connect
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -160,7 +161,7 @@ func resolveConn(inv *spec.Invocation, cfg *config.Config, profile string) (*Tar
 			return nil, base, profileNotFound(cfg, profile)
 		}
 		base = p
-		t.Profile = cmpOr(p.Profile, p.GeneratedName())
+		t.Profile = cmp.Or(p.Profile, p.GeneratedName())
 		t.Ceiling = p.Ceiling()
 	}
 	// Runtime-only: a saved connection always uses ordinary authentication,
@@ -214,13 +215,6 @@ func resolveConn(inv *spec.Invocation, cfg *config.Config, profile string) (*Tar
 	t.Timeout = time.Duration(secs) * time.Second
 	t.Conn = c
 	return t, base, nil
-}
-
-func cmpOr(a, b string) string {
-	if a != "" {
-		return a
-	}
-	return b
 }
 
 // redirected reports whether c sends the password somewhere base's sealing

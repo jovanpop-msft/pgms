@@ -162,8 +162,8 @@ type resultSortKind uint8
 
 const (
 	sortAsText resultSortKind = iota
+	// sortAsInt is any number a float64 or int64 holds, floats included.
 	sortAsInt
-	sortAsFloat
 	// sortAsDecimal compares the cell's digits exactly: numeric has up to
 	// 131072 digits before the point, far past a float64's 15-17.
 	sortAsDecimal

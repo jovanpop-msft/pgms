@@ -813,6 +813,7 @@ filters here: `xp_readerrorlog` searched on the server,
   `YYYY-MM-DD[THH:MM[:SS]]` (a space may stand for the `T`), read in
   log_timezone, or with a zone (`Z`, `+01:00`) as given. A line the server
   did not format (a child process's) goes with the entry before it.
+  An entry the server is still writing is left out, as in the viewer.
   **`--lines n`** (default 100, `0` every one) keeps the last n matching.
 - **Access**, checked before reading: without the logging collector the
   log goes to the server's stderr, which SQL cannot read — `UNSUPPORTED`,

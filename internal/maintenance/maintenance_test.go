@@ -111,14 +111,6 @@ func TestDescribe(t *testing.T) {
 	}
 }
 
-func TestThousands(t *testing.T) {
-	for n, want := range map[int64]string{0: "0", 999: "999", 1000: "1,000", 1234567: "1,234,567", -1234: "-1,234"} {
-		if got := thousands(n); got != want {
-			t.Errorf("thousands(%d) = %q, want %q", n, got, want)
-		}
-	}
-}
-
 // The Progress tab's rows: COPY and base backups, which no maintenance run
 // reports, and the counted share of each phase.
 func TestSteps(t *testing.T) {

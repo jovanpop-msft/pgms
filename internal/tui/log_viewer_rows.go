@@ -12,6 +12,7 @@ import (
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgms/internal/format"
 	"github.com/radix29/pgms/internal/maintenance"
+	"github.com/radix29/pgms/internal/serverlog"
 )
 
 // log_viewer_rows.go is what the read's rows become on screen: grid columns,
@@ -175,7 +176,7 @@ func (lv *LogViewer) clipSuffix() string {
 		return ""
 	}
 	c := lv.clips[0]
-	return fmt.Sprintf(" — %s: the last %s of %s", c.file, maintenance.Size(logReadLimit), maintenance.Size(c.size))
+	return fmt.Sprintf(" — %s: the last %s of %s", c.file, maintenance.Size(serverlog.ReadLimit), maintenance.Size(c.size))
 }
 
 // readErrSuffix says how much of the selection the grid shows, or "" when

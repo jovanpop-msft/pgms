@@ -233,25 +233,9 @@ func writeCommands(b *strings.Builder, cmds []*spec.Command) {
 func writeOptions(b *strings.Builder, opts []spec.Option) {
 	rows := make([][2]string, len(opts))
 	for i, o := range opts {
-		left := "    "
-		if o.Short != "" {
-			left = "-" + o.Short + ", "
-		}
-		left += "--" + o.Name
-		switch o.Type {
-		case spec.TypeBool:
-		case spec.TypeEnum:
-			left += " <" + strings.Join(o.Enum, "|") + ">"
-		case spec.TypeInt:
-			left += " <n>"
-		case spec.TypeList:
-			if len(o.Enum) > 0 {
-				left += " <" + strings.Join(o.Enum, "|") + ">,..."
-			} else {
-				left += " <a,b,...>"
-			}
-		default:
-			left += " <value>"
+		left := o.Spelling()
+		if o.Short == "" {
+			left = "    " + left // under the others' "-x, "
 		}
 		help := o.Help
 		if o.Default != "" && o.Type != spec.TypeBool {

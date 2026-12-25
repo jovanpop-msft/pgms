@@ -2,8 +2,6 @@
 
 - go over code and search for duplicate and possible optimizations
 
-- cleanup and compact the plan especially what is already done and not need it anymore
-
 - analyze tuikit, gosmo and gossms and check what changes are relevant from pgms/pgmo project (catchup). check for bug fixes, refactoring, functionality, architecture. create a catchup plan.
 
 - review pgms, pgmo and tuikit and check for bugs, inconsistencies, optimizations, simplifications , architecture and refractoring. you can change pgms pgmo and tuikit and break back compatibility if it helps. plan only, ask before implementing to switch models. do not commit to git. create a plan file in docs/ to fix them. add a recommended implementation order list and prefix each step with W.
