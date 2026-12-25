@@ -74,18 +74,21 @@ Offline tests pass; Browser is live-tested on Azure PostgreSQL and MSIT Fabric.
 
 ## Not driven live
 
-- **As a non-superuser** (unit-tested or `SET ROLE` only): pg_cron's folder,
-  the Signal gate, Back Up Globals.
-- **Privilege grids, Parameters lists and the Comment editor**: not edited on
-  every kind of object and read back.
+- **pg_cron jobs as a non-superuser**: change, disable and delete in the TUI;
+  `job set`, `history` and `delete`.
 - **As a role without `pg_read_all_stats`**: the replication dashboard's note.
 - **New Tablespace** past the server's refusal; New dialogs on relations other
   than Index and Policy on pg15.
+- **Round trips** of the role membership grid and the tablespace Properties pages.
+- **`data import`** of non-ASCII into a database that is not UTF-8.
 - **Query window plans** in the TUI on pg15–17.
 - **A grown Hash** ("Batches: 4 (originally 1)") in a live plan.
 - **Drag onto the editor** (tmux sends no mouse events).
 - **Latency charts**: coverage and scale contraction after an outlier leaves.
-- The TUI on Windows (its unit tests pass there).
+- The TUI on Windows (its unit tests pass there). The unit tests on Windows and
+  the race detector have not run since the Privileges grid's PUBLIC change
+  (`6b93659`).
+- **gossms**: whether it drops a list name typed and never added, as pgMS did.
 
 ## Connect dialog and status bar
 
@@ -108,6 +111,11 @@ Offline tests pass; Browser is live-tested on Azure PostgreSQL and MSIT Fabric.
   part reads take no `ObjectFilter`). No Extension Member filter row.
 - A dropped routine inserts its name without its signature.
 - Sizes only in folder lists and a database's record. Row counts are estimates.
+- Listing thousands of tables is slow: past `jit_above_cost` (from some 3,000)
+  the server compiles the Tables read (30,000 tables: 5.5 s, 2.5 s of it JIT).
+  Its extension and inheritance subqueries would have to become grouped joins,
+  as `routineArguments` did; `jit=off` on pgmo's connections would show in the
+  Settings pages.
 - Multi-line values are flattened to one line.
 - Used by lists only what `pg_depend` records, not function bodies, and follows
   only pgMS's own writes.
