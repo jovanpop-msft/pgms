@@ -18,6 +18,13 @@ any decision taken; what could not be decided is under § Needs the author.
    the first two; the third is a warning naming `ALTER SUBSCRIPTION … REFRESH
    PUBLICATION`, since that copies the table's rows again and cannot run in a
    transaction.
+2. **A name typed in a list page and never added was dropped by OK** (pgms),
+   which said "Properties saved" or created the object: a parameter on every
+   Parameters and Storage page, a column in New Table, and the like on the other
+   New dialogs' lists. OK, Apply and Script Changes refuse it now, naming it:
+   "press Add, or clear the name". *Decision:* refused, not added in its place:
+   an item added blind has no value or type yet. Done in pgms; gossms, on the
+   same tuikit editor, was not checked.
 
 ## Needs the author
 
@@ -36,4 +43,6 @@ Nothing open.
 - pgmo's whole live suite on pg15 to pg18.
 - Every Properties page of the regression database (1383 objects, 7488 pages):
   each loads, is clean, and writes nothing unedited.
+- An edit of every field on every kind of Properties page, applied, read back
+  and undone: each lands, and moves nothing else.
 - `data export` and `import` of odd names and values in CSV, TSV and JSON Lines.
