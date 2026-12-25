@@ -50,6 +50,9 @@ type sqlCompletion struct {
 	// of the database's pool's: a query tab's own session's (P9.8). nil or
 	// an empty answer falls back to the catalog's.
 	path func() []string
+	// off, when set, answers whether the host's text is not SQL now, so
+	// nothing is offered.
+	off func() bool
 	// language, when set, names the language the whole text is a routine's body
 	// in, the CREATE around it left out (New Function's editor). nil for a
 	// script.
@@ -115,7 +118,7 @@ type completionPosition struct {
 
 // provide answers one editor call.
 func (c *sqlCompletion) provide(req editor.CompletionRequest) ([]editor.CompletionItem, int) {
-	if c.app.cfg.IntelliSenseDisabled {
+	if c.app.cfg.IntelliSenseDisabled || c.off != nil && c.off() {
 		return nil, req.Col
 	}
 	sc, database := c.target()

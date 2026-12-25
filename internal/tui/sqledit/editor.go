@@ -16,7 +16,7 @@ const LineComment = "--"
 // which keystrokes may open the popup (CompletionTrigger), its line-comment
 // prefix (LineComment) and which tabs are data (TabData). The highlighter and the indent rule are
 // separate, as not every SQL editor wants both: pass Highlighter to
-// NewEditor/SetHighlighter and IndentRule to SetIndentRule.
+// NewEditor/SetHighlighter and IndentRule(e) to SetIndentRule.
 func Configure(e *editor.Editor) {
 	e.SetWordStart(sqltext.WordStart)
 	e.SetCompletionTrigger(CompletionTrigger)
@@ -47,13 +47,41 @@ func CompletionTrigger(line []rune, col int) bool {
 // half-done one indents wrongly more often than not.
 var indentKeywords = map[string]bool{"select": true, "from": true, "where": true}
 
-// IndentRule is the SQL smart indent, for editor.Editor.SetIndentRule: one
+// IndentRule returns the SQL smart indent for e, to pass to e.SetIndentRule: one
 // extra level when the text left of the cursor ends with an open parenthesis or
 // with one of indentKeywords as its last token. "Last token" keeps indentation
 // from drifting right across a query: `SELECT` alone indents the column list
 // that follows, `SELECT a, b` does not, so the next clause starts at the same
 // column as the one above.
-func IndentRule(left string) int {
+//
+// Text ending in a comment, literal or quoted identifier adds nothing: it is not
+// code, so "-- copied from" opens no block. The rule needs e because the cursor's
+// line may begin inside one left open above, which left alone cannot show.
+func IndentRule(e *editor.Editor) func(left string) int {
+	return func(left string) int {
+		row, _ := e.CursorPos()
+		if !endsInCode([]rune(left), stateAt(e.Document(), row)) {
+			return 0
+		}
+		return indentLevels(left)
+	}
+}
+
+// endsInCode reports whether the last token of line, which begins in st, is
+// something other than a comment, string literal or quoted identifier. A
+// routine's body is code, as the highlighter reads it.
+func endsInCode(line []rune, st lineState) bool {
+	last := sqltext.KindEnd
+	st.scan(line, func(t sqltext.Token, _ sqltext.BodyLang, _ uint8) { last = t.Kind })
+	switch last {
+	case sqltext.KindComment, sqltext.KindString, sqltext.KindDollarString, sqltext.KindQuotedIdent:
+		return false
+	}
+	return true
+}
+
+// indentLevels is IndentRule for a left known to end in code.
+func indentLevels(left string) int {
 	if strings.HasSuffix(left, "(") {
 		return 1
 	}

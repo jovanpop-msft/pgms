@@ -7,6 +7,7 @@ import (
 
 	"github.com/gdamore/tcell/v3"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/radix29/gokit/textenc"
 	"github.com/radix29/pgms/internal/query"
 	"github.com/radix29/tuikit/controls"
 	"github.com/radix29/tuikit/controls/editor"
@@ -198,14 +199,15 @@ func resultColumnAligns(set query.ResultSet) []controls.ColumnAlign {
 
 // setMessages installs msgs into the Messages editor, one rendered line per
 // line of each message's text, keeping messageErrorLines, messageLines,
-// messageCols and messageNotices in step.
+// messageCols and messageNotices in step. SetText ends a line at a CRLF and a
+// lone CR too, so those are folded to "\n" before the split.
 func (p *QueryPanel) setMessages(msgs []query.Message) {
 	var textLines []string
 	var errLines []bool
 	var lineNos, cols []int
 	var notices []*pgconn.Notice
 	for _, m := range msgs {
-		for l := range strings.SplitSeq(m.Text, "\n") {
+		for l := range strings.SplitSeq(textenc.NormalizeEOL(m.Text), "\n") {
 			textLines = append(textLines, l)
 			errLines = append(errLines, m.IsError)
 			lineNos = append(lineNos, m.Line)

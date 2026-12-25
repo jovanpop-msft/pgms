@@ -420,6 +420,13 @@ func queryReconnectable(qp *QueryPanel) bool {
 	return qp != nil && qp.conn != nil && !qp.conn.IsEntra() && !qp.executing && qp.connectingTo == ""
 }
 
+// activePanelIsSQL gates the entries that act on SQL text: the active panel is
+// a query panel whose language is SQL.
+func (a *App) activePanelIsSQL() bool {
+	qp := a.activeQueryPanel()
+	return qp != nil && qp.lang == format.LangSQL
+}
+
 // queryMenu is the Query menu (gossms's, less what has no PostgreSQL
 // counterpart: Live Query Statistics, Output Column Metadata).
 func (a *App) queryMenu() controls.Menu {
@@ -428,7 +435,7 @@ func (a *App) queryMenu() controls.Menu {
 		{Label: "New Query", Shortcut: "Ctrl+N", Global: true, Action: a.newQueryPanel},
 		{Divider: true},
 		{Label: "Execute", Shortcut: "F5", Action: a.executeActiveQuery, Enabled: anyPanel},
-		{Label: "Execute at Cursor", Shortcut: "Ctrl+Enter", Action: a.selectStatementAtCursor, Enabled: anyPanel},
+		{Label: "Execute at Cursor", Shortcut: "Ctrl+Enter", Action: a.selectStatementAtCursor, Enabled: a.activePanelIsSQL},
 		{Label: "Cancel Executing Query", Action: a.cancelExecutingQuery,
 			Enabled: func() bool { qp := a.activeQueryPanel(); return qp != nil && qp.cancellable() }},
 		{Label: "Reconnect", Action: a.reconnectActiveQuery,

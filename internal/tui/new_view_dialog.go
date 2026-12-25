@@ -28,7 +28,7 @@ const queryEditorHeight = 16
 // routine's body.
 func queryEditorRow(label string) *propsheet.EditorRow {
 	ed := editor.NewEditor(sqledit.Highlighter(theme.Active()))
-	ed.SetIndentRule(sqledit.IndentRule)
+	ed.SetIndentRule(sqledit.IndentRule(ed))
 	sqledit.Configure(ed)
 	ed.SetPairFinder(sqledit.PairAt)
 	ed.SetGutterVisible(false)

@@ -2,7 +2,6 @@ package tui
 
 import (
 	"github.com/gdamore/tcell/v3"
-	"github.com/radix29/pgms/internal/tui/sqledit"
 	"github.com/radix29/tuikit/core"
 )
 
@@ -36,8 +35,10 @@ func (p *QueryPanel) HandleKey(ev *tcell.EventKey) bool {
 	}
 	// Ctrl+Enter selects the statement at the cursor for F5 to run; both
 	// encodings, the modern protocol's and VTE's bare LF (core.IsCtrlEnter).
+	// Outside SQL it does nothing but is still consumed: the editor would type
+	// a line break.
 	if core.IsCtrlEnter(ev) {
-		sqledit.SelectStatementAtCursor(p.editor)
+		p.selectStatementAtCursor()
 		return true
 	}
 	// Ctrl+PgUp/PgDn cycle the result tabs, where the terminal reports Ctrl,

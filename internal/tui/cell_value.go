@@ -182,18 +182,22 @@ func prettyJSON(value string, indent int) string {
 }
 
 // setLanguage makes l the panel's language and gives the editor l's
-// highlighter (none for plain text) and, for SQL, its paired-token marks and
-// tab expansion (the other languages keep every tab, so set the language
-// before the text). A fresh highlighter each time: the built-ins carry
+// highlighter (none for plain text) and, for SQL, its paired-token marks, smart
+// indent, line comment and tab expansion (the other languages keep every tab,
+// so set the language before the text). Completion and statement selection
+// check p.lang when asked. A fresh highlighter each time: the built-ins carry
 // per-Editor state and must not be shared (controls.SetHighlighter).
 func (p *QueryPanel) setLanguage(l format.Language) {
 	p.lang = l
 	var h editor.Highlighter
 	var pairs editor.PairFinder
 	var tabs editor.DataSpans
+	var indent func(left string) int
+	var comment string
 	switch l {
 	case format.LangSQL:
 		h, pairs, tabs = sqledit.Highlighter(theme.Active()), sqledit.PairAt, sqledit.TabData
+		indent, comment = sqledit.IndentRule(p.editor), sqledit.LineComment
 	case format.LangXML:
 		h = editor.XMLHighlighter(theme.Active())
 	case format.LangJSON:
@@ -202,6 +206,9 @@ func (p *QueryPanel) setLanguage(l format.Language) {
 	p.editor.SetHighlighter(h)
 	p.editor.SetPairFinder(pairs)
 	p.editor.SetTabExpansion(tabs)
+	p.editor.SetIndentRule(indent)
+	p.editor.SetLineComment(comment)
+	p.editor.CloseCompletion()
 }
 
 // openValuePanel puts one cell's value in a new, unconnected query panel

@@ -26,6 +26,11 @@ Query Statistics, Extended Events) apply to the pgMS feature that replaces it
 
 Added as code lands.
 
+- **SQL's editing rules follow the panel's language** (`setLanguage`):
+  completion, smart indent, Ctrl+/ and statement selection (Ctrl+Enter,
+  triple-click, Execute at Cursor) are off in XML, JSON and text panels, and
+  Ctrl+Enter is still consumed there. `sqledit.IndentRule(e)` adds nothing
+  after a comment, literal or quoted identifier; a routine's body is code.
 - **Dollar-quoted bodies are one token** to the Ctrl+Enter statement finder
   and the script splitter; the highlighter and completion look inside a
   routine's body (`sqltext/body.go` tells one from a string). All go through

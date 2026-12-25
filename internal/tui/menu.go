@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	pgmoversion "github.com/radix29/pgmo/version"
-	"github.com/radix29/pgms/internal/tui/sqledit"
 	"github.com/radix29/pgms/internal/version"
 	"github.com/radix29/tuikit/controls"
 	"github.com/radix29/tuikit/controls/editor"
@@ -168,7 +167,7 @@ func (a *App) helpMenu() controls.Menu {
 // selectStatementAtCursor runs Query > Execute at Cursor on the active
 // query panel's editor: it selects the statement for F5 to run.
 func (a *App) selectStatementAtCursor() {
-	a.withQueryPanel(func(qp *QueryPanel) { sqledit.SelectStatementAtCursor(qp.editor) })
+	a.withQueryPanel(func(qp *QueryPanel) { qp.selectStatementAtCursor() })
 }
 
 // editorUndo and editorRedo act on whichever *editor.Editor Cut/Copy/Paste

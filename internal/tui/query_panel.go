@@ -247,7 +247,7 @@ func NewQueryPanel(app *App, title string) *QueryPanel {
 		OnAction: p.openDatabasePicker, RightContent: &sessionStrip{p: p}}
 	p.frame.SetHeader(p.connectionHeader)
 	p.editor.SetIndentWidth(app.cfg.IndentWidth)
-	p.editor.SetIndentRule(sqledit.IndentRule)
+	p.editor.SetIndentRule(sqledit.IndentRule(p.editor))
 	sqledit.Configure(p.editor)
 	p.editor.SetCurrentLineHighlight(true)
 	p.editor.SetWrapMode(app.wordWrap)
@@ -277,7 +277,11 @@ func NewQueryPanel(app *App, title string) *QueryPanel {
 	// A triple-click, or a double-click on a line number, selects the statement
 	// there, as Ctrl+Enter does at the cursor. A single click on a line number
 	// selects the line (the editor's own); one on the text only places the cursor.
-	p.editor.OnBlockClick = func(row, col int) bool { return sqledit.SelectStatementAt(p.editor, row, col) }
+	// Declined outside SQL rather than unset there: unset, a line number would
+	// no longer select its line.
+	p.editor.OnBlockClick = func(row, col int) bool {
+		return p.lang == format.LangSQL && sqledit.SelectStatementAt(p.editor, row, col)
+	}
 	p.tabs = controls.NewTabGroupWithPages([]controls.TabPage{{HideFooter: true}}, func(int) {
 		p.renderActiveTab()
 	})
@@ -289,6 +293,7 @@ func NewQueryPanel(app *App, title string) *QueryPanel {
 	results.OnSourceChanging = func() { p.tabs.CancelPageInput(p.tabs.ActiveIndex()) }
 	p.completion = app.installCompletion(p.editor, func() (*db.ServerConn, string) { return p.conn, p.database })
 	p.completion.path = p.sessionPath
+	p.completion.off = func() bool { return p.lang != format.LangSQL }
 	return p
 }
 
@@ -472,4 +477,12 @@ func (p *QueryPanel) FocusedClipboardTarget() core.ClipboardTarget {
 		return p.tabs.FocusedClipboardTarget()
 	}
 	return p.editor
+}
+
+// selectStatementAtCursor is Ctrl+Enter and Query > Execute at Cursor: it selects
+// the statement at the cursor. Other languages than SQL have none.
+func (p *QueryPanel) selectStatementAtCursor() {
+	if p.lang == format.LangSQL {
+		sqledit.SelectStatementAtCursor(p.editor)
+	}
 }
