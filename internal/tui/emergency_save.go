@@ -85,12 +85,13 @@ func (a *App) saveOnSignal(sig os.Signal, wait time.Duration, save func() ([]str
 
 // recoverablePanel is a panel holding text the user may not have saved, which
 // EmergencySave writes out: the query panel is one, with its editor's Text
-// and its own Dirty. An interface rather than gossms's *QueryPanel, as this
+// its own Dirty and its language's file extension. An interface rather than gossms's *QueryPanel, as this
 // file stood before the panel did.
 type recoverablePanel interface {
 	layout.Panel
 	Dirty() bool
 	Text() string
+	TextExt() string
 }
 
 // emergencySaveTo is EmergencySave writing into dir, stamped with now.
@@ -130,14 +131,17 @@ func saveRecoveredPanel(dir, stamp string, qp recoverablePanel) (path string, er
 		return "", nil
 	}
 	text := qp.Text()
-	base := stamp + "-" + recoveredFileStem(title)
+	// The language's extension, not always .sql: a recovered doc.xml reopened as
+	// SQL would have its tabs expanded (gossms 018ef73).
+	ext := qp.TextExt()
+	base := stamp + "-" + recoveredFileStem(title, ext)
 	// O_EXCL with a counter, never an overwrite: two panels can share a title
 	// (the same file opened twice, or two files named alike in different
 	// directories), and an earlier crash's files must survive a later one.
 	for n := 1; ; n++ {
-		name := base + ".sql"
+		name := base + ext
 		if n > 1 {
-			name = fmt.Sprintf("%s-%d.sql", base, n)
+			name = fmt.Sprintf("%s-%d%s", base, n, ext)
 		}
 		path = filepath.Join(dir, name)
 		f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
@@ -159,9 +163,11 @@ func saveRecoveredPanel(dir, stamp string, qp recoverablePanel) (path string, er
 
 // recoveredFileStem makes a tab title safe as a file name on every platform:
 // anything other than a letter, a digit, '.', '-' and '_' becomes '_', and a
-// trailing ".sql" is dropped since one is added back.
-func recoveredFileStem(title string) string {
-	title = strings.TrimSuffix(title, ".sql")
+// trailing ext, in any case, is dropped since one is added back.
+func recoveredFileStem(title, ext string) string {
+	if n := len(title) - len(ext); n >= 0 && strings.EqualFold(title[n:], ext) {
+		title = title[:n]
+	}
 	stem := strings.Map(func(r rune) rune {
 		switch {
 		case unicode.IsLetter(r), unicode.IsDigit(r), r == '.', r == '-', r == '_':

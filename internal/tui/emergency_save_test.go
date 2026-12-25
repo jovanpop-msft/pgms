@@ -96,17 +96,20 @@ func TestEmergencySaveOnAnUnbuiltApp(t *testing.T) {
 }
 
 func TestRecoveredFileStem(t *testing.T) {
-	for in, want := range map[string]string{
-		"Query 1":     "Query_1",
-		"orders.sql":  "orders",
-		`a/b\c:d*e`:   "a_b_c_d_e",
-		"..":          "query",
-		"":            "query",
-		"Données.sql": "Données",
-		"x.sql.sql":   "x.sql",
+	for _, tt := range []struct{ in, ext, want string }{
+		{"Query 1", ".sql", "Query_1"},
+		{"orders.sql", ".sql", "orders"},
+		{"ORDERS.SQL", ".sql", "ORDERS"},
+		{`a/b\c:d*e`, ".sql", "a_b_c_d_e"},
+		{"..", ".sql", "query"},
+		{"", ".sql", "query"},
+		{"Données.sql", ".sql", "Données"},
+		{"x.sql.sql", ".sql", "x.sql"},
+		{"doc.xml", ".xml", "doc"},
+		{"doc.sql", ".xml", "doc.sql"},
 	} {
-		if got := recoveredFileStem(in); got != want {
-			t.Errorf("recoveredFileStem(%q) = %q, want %q", in, got, want)
+		if got := recoveredFileStem(tt.in, tt.ext); got != tt.want {
+			t.Errorf("recoveredFileStem(%q, %q) = %q, want %q", tt.in, tt.ext, got, tt.want)
 		}
 	}
 }
@@ -202,6 +205,7 @@ func (p *fakeQueryPanel) HandleMouse(*tcell.EventMouse) bool { return false }
 func (p *fakeQueryPanel) Title() string                      { return p.title }
 func (p *fakeQueryPanel) Dirty() bool                        { return p.dirty }
 func (p *fakeQueryPanel) Text() string                       { return p.text }
+func (p *fakeQueryPanel) TextExt() string                    { return ".sql" }
 
 // dirtyPanel adds a query panel with unsaved editor content.
 func dirtyPanel(a *App, title, text string) *fakeQueryPanel {

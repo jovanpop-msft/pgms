@@ -14,14 +14,16 @@ const LineComment = "--"
 // Configure gives e PostgreSQL's word rules for completion: where a name
 // starts (sqltext.WordStart, so a$1 is one name and 1 or $1 starts none) and
 // which keystrokes may open the popup (CompletionTrigger), its line-comment
-// prefix (LineComment) and which tabs are data (TabData). The highlighter and the indent rule are
-// separate, as not every SQL editor wants both: pass Highlighter to
+// prefix (LineComment) and which tabs are data (TabData), and has it mark
+// invisible characters, which PostgreSQL reads as part of a name and reports as a
+// syntax error or an unknown column. The highlighter and the indent rule are separate, as not every SQL editor wants both: pass Highlighter to
 // NewEditor/SetHighlighter and IndentRule(e) to SetIndentRule.
 func Configure(e *editor.Editor) {
 	e.SetWordStart(sqltext.WordStart)
 	e.SetCompletionTrigger(CompletionTrigger)
 	e.SetLineComment(LineComment)
 	e.SetTabExpansion(TabData)
+	e.SetMarkInvisibles(true)
 }
 
 // CompletionTrigger reports whether the text left of col begins a name being

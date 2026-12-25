@@ -7,7 +7,6 @@ import (
 	pgmoversion "github.com/radix29/pgmo/version"
 	"github.com/radix29/pgms/internal/version"
 	"github.com/radix29/tuikit/controls"
-	"github.com/radix29/tuikit/controls/editor"
 	"github.com/radix29/tuikit/core"
 	"github.com/radix29/tuikit/dialogs"
 	"github.com/radix29/tuikit/layout"
@@ -52,9 +51,9 @@ func (a *App) buildMenus() []controls.Menu {
 		}},
 		{Label: "Edit", Items: []controls.MenuItem{
 			{Label: "Undo", Shortcut: "Ctrl+Z", Action: func() { a.editorUndo() },
-				Enabled: func() bool { _, ok := a.activeClipboardTarget().(*editor.Editor); return ok }},
+				Enabled: func() bool { _, ok := a.activeClipboardTarget().(undoTarget); return ok }},
 			{Label: "Redo", Shortcut: "Ctrl+Y", Action: func() { a.editorRedo() },
-				Enabled: func() bool { _, ok := a.activeClipboardTarget().(*editor.Editor); return ok }},
+				Enabled: func() bool { _, ok := a.activeClipboardTarget().(undoTarget); return ok }},
 			{Divider: true},
 			{Label: "Cut", Shortcut: "Ctrl+X", Action: func() { a.cutSelection() },
 				Enabled: func() bool { t := a.activeClipboardTarget(); return t != nil && t.HasSelection() }},
@@ -74,6 +73,8 @@ func (a *App) buildMenus() []controls.Menu {
 				Enabled: a.hasEditorSearch},
 			{Label: "Find Previous", Shortcut: "Shift+F3", Action: func() { a.findNextInEditor(-1) },
 				Enabled: a.hasEditorSearch},
+			{Label: "Go to Line...", Shortcut: "Ctrl+G", Global: true, Action: func() { a.promptGoToLine() },
+				Enabled: func() bool { return a.activeQueryPanel() != nil }},
 			{Divider: true},
 			{Label: "Format Document", Shortcut: "Alt+Shift+F", Global: true, Action: func() { a.formatActiveDocument() },
 				Enabled: a.canFormatActiveDocument},
@@ -170,17 +171,23 @@ func (a *App) selectStatementAtCursor() {
 	a.withQueryPanel(func(qp *QueryPanel) { qp.selectStatementAtCursor() })
 }
 
-// editorUndo and editorRedo act on whichever *editor.Editor Cut/Copy/Paste
-// would act on (a dialog's Connection String or Custom Properties editor).
-// InputField keeps no undo history, so a focused one has no effect here.
+// undoTarget is a clipboard target with an undo history: editor.Editor and
+// widgets.InputField.
+type undoTarget interface {
+	Undo()
+	Redo()
+}
+
+// editorUndo and editorRedo act on whichever text Cut/Copy/Paste would act on
+// (the query editor, a dialog's editor or field).
 func (a *App) editorUndo() {
-	if e, ok := a.activeClipboardTarget().(*editor.Editor); ok {
+	if e, ok := a.activeClipboardTarget().(undoTarget); ok {
 		e.Undo()
 	}
 }
 
 func (a *App) editorRedo() {
-	if e, ok := a.activeClipboardTarget().(*editor.Editor); ok {
+	if e, ok := a.activeClipboardTarget().(undoTarget); ok {
 		e.Redo()
 	}
 }

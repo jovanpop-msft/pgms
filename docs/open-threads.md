@@ -6,7 +6,7 @@ being done, or is blocked.
 
 ## Open work
 
-- [ ] W48 [pgms] Tag tuikit `main` (`1519720` or later) and gokit (with `slicex`), then bump `go.mod`. v0.1.0 needs both; v0.3.0 and v0.0.3 are too old.
+- [ ] W48 [pgms] Tag tuikit `main` (once it has `fix/editor`: pgms calls `BreakUndoRun`, `LineCount`, `SetMarkInvisibles` and `SelectionText`) and gokit (with `slicex`), then bump `go.mod`. v0.1.0 needs both; v0.3.0 and v0.0.3 are too old.
 - [ ] P4.13.5 [pgmo] Writes for the remaining families (e.g. FDW — pgmo `OPEN-THREADS.md`).
 - [ ] P16.2 [both] Managed PostgreSQL: AWS IAM, Cloud SQL, managed-service detection, non-superuser layouts, Entra persistence (profiles/history).
 - [ ] P16.3 [both] GSSAPI auth, `LISTEN/NOTIFY` viewer, deadlock reports from the log, `pgaudit`, writes for logical replication.

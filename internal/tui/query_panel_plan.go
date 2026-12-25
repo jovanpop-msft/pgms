@@ -39,7 +39,7 @@ func (a *App) toggleActualExecutionPlan() {
 // completion popup first.
 func (p *QueryPanel) ShowEstimatedPlan() {
 	p.editor.CloseCompletion()
-	if sel := p.editor.SelectedText(); sel != "" {
+	if sel := p.editor.SelectionText(); sel != "" {
 		p.runEstimatedPlan(sel, p.selectionOrigin(sel))
 		return
 	}

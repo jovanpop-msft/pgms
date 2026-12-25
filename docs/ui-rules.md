@@ -376,6 +376,14 @@ Added as code lands.
   an empty grid nothing; a password field still refuses
   (`clipboard_native_test.go`). Which widget is the target stays the
   host's: Details names its grid only while the viewer is open (as gossms).
+- **Ctrl+Insert, Shift+Delete and Shift+Insert are Ctrl+C/X/V** (gossms
+  `e7d8b25`), handled beside them in `App.handleKey`, on exactly those
+  modifiers. Shift+Delete with nothing selected stays a plain Delete.
+- **An edited `InputField` owns Ctrl+Z**, also once its history is used up, so
+  one press too many can't revert a Properties page; an unedited one still
+  leaves the key to Revert.
+- **Read the editor's selection with `SelectionText` unless it is being
+  copied**: `SelectedText` marks a column copy for Paste.
 - **A toolbar menu opens through `ToolRow.ShowMenu`**, never
   `MenuAnchor` + `contextMenu.Show` (gossms `431b8cf`). A cell whose action
   or gate changes in place (Activity Monitor Pause ↔ Retry, Server Log

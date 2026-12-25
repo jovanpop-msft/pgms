@@ -519,3 +519,54 @@ func TestQueryPanelRunKeysPassTheCompletionPopup(t *testing.T) {
 		})
 	}
 }
+
+// Running a column selection reads it without copying it: a column copied before
+// the run must still paste as a column, not as plain lines.
+func TestRunningAColumnSelectionKeepsAColumnCopy(t *testing.T) {
+	for name, run := range map[string]func(*QueryPanel){
+		"execute":           (*QueryPanel).Execute,
+		"execute selection": (*QueryPanel).ExecuteSelection,
+		"estimated plan":    (*QueryPanel).ShowEstimatedPlan,
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, qp := newQueryApp(t)
+			qp.connectingTo = "pg" // the run is refused without the Connect dialog
+			qp.editor.SetText("ab\ncd")
+			block := tcell.ModAlt | tcell.ModShift
+			selectColumn := func() {
+				qp.editor.HandleKey(tcell.NewEventKey(tcell.KeyDown, "", block))
+				qp.editor.HandleKey(tcell.NewEventKey(tcell.KeyRight, "", block))
+			}
+			selectColumn()
+			clip := qp.editor.SelectedText()
+			if clip != "a\nc" {
+				t.Fatalf("setup: column copy %q", clip)
+			}
+			qp.editor.GoToLine(0)
+			qp.editor.HandleKey(tcell.NewEventKey(tcell.KeyRight, "", tcell.ModNone))
+			selectColumn()
+			if got := qp.editor.SelectionText(); got != "b\nd" {
+				t.Fatalf("setup: second column %q", got)
+			}
+			run(qp)
+			qp.editor.GoToLine(0)
+			qp.editor.Paste(clip)
+			if got := qp.editor.Text(); got != "aab\nccd" {
+				t.Errorf("Text() = %q, want the first column pasted as a column", got)
+			}
+		})
+	}
+}
+
+// A save in the middle of a word is a stop for Undo: the word typed on after it
+// must not take the saved half back with it (gossms 628d80c).
+func TestUndoStopsAtTheSavedText(t *testing.T) {
+	_, qp := newQueryApp(t)
+	typeInto(qp.editor, "ab")
+	qp.markSaved()
+	typeInto(qp.editor, "cd")
+	qp.editor.Undo()
+	if qp.editor.Text() != "ab" || qp.Dirty() {
+		t.Errorf("undo left %q, dirty %v; want the saved %q", qp.editor.Text(), qp.Dirty(), "ab")
+	}
+}

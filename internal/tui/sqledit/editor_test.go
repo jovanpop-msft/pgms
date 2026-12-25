@@ -229,3 +229,22 @@ func TestConfigureCommentsWithDoubleDash(t *testing.T) {
 		t.Fatalf("Ctrl+/ = %q, want %q", got, "-- SELECT 1")
 	}
 }
+
+// A pasted zero-width space shows, as PostgreSQL reads it as
+// part of the name it touches.
+func TestConfigureMarksInvisibles(t *testing.T) {
+	e := editor.NewEditor(nil)
+	Configure(e)
+	e.SetText("a\u200Bb")
+	e.SetBounds(0, 0, 10, 1)
+	s := tuikittest.NewScreen(10, 1)
+	e.Draw(s)
+	row := ""
+	for x := range 10 {
+		str, _, _ := s.Get(x, 0)
+		row += str
+	}
+	if !strings.Contains(row, "a·b") {
+		t.Errorf("drew %q, want the zero-width space marked", row)
+	}
+}

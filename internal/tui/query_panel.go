@@ -121,8 +121,9 @@ type QueryPanel struct {
 	// connection bar's name for the server.
 	profile string
 
-	filePath  string // last path opened or saved; "" if never saved
-	savedText string // editor text as of the last save/load; compared by Dirty; set only by markSaved
+	filePath  string    // last path opened or saved; "" if never saved
+	fileStamp fileStamp // filePath on disk as last read or written; see saveQueryPanel
+	savedText string    // editor text as of the last save/load; compared by Dirty; set only by markSaved
 	// fileEnc and fileEOL are how the opened file was encoded on disk, so
 	// Save writes it back in the same shape rather than converting to
 	// LF-separated UTF-8. Zero values suit a panel with no file
@@ -312,14 +313,19 @@ func (p *QueryPanel) FilePath() string { return p.filePath }
 
 // markSaved records the editor's current text as the saved state. Every
 // write of savedText goes through here, so the Dirty cache never answers for
-// the old baseline.
+// the old baseline. It ends the undo step being typed, so that Undo stops at
+// the saved text (and the panel reads clean there).
 func (p *QueryPanel) markSaved() {
+	p.editor.BreakUndoRun()
 	p.savedText = p.editor.Text()
 	p.dirtyValid = false
 }
 
 // Text is the editor's text, for EmergencySave (recoverablePanel).
 func (p *QueryPanel) Text() string { return p.editor.Text() }
+
+// TextExt is the file extension of the text's language, for EmergencySave.
+func (p *QueryPanel) TextExt() string { return p.lang.Ext() }
 
 // Dirty reports whether the editor holds changes not yet saved to filePath,
 // or any content at all for a panel never saved (layout.Dirty, the tab's

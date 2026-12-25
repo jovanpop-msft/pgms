@@ -21,7 +21,7 @@ import (
 // first: running is never a completion gesture.
 func (p *QueryPanel) Execute() {
 	p.editor.CloseCompletion()
-	if sel := p.editor.SelectedText(); sel != "" {
+	if sel := p.editor.SelectionText(); sel != "" {
 		p.runQuery(sel, p.selectionOrigin(sel))
 		return
 	}
@@ -65,7 +65,7 @@ func (p *QueryPanel) selectionOrigin(sel string) query.Origin {
 // (the toolbar's Execute Selection).
 func (p *QueryPanel) ExecuteSelection() {
 	p.editor.CloseCompletion()
-	if sel := p.editor.SelectedText(); sel != "" {
+	if sel := p.editor.SelectionText(); sel != "" {
 		p.runQuery(sel, p.selectionOrigin(sel))
 		return
 	}
