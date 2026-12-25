@@ -130,6 +130,9 @@ type QueryPanel struct {
 	// (decodeTextFile).
 	fileEnc textenc.Encoding
 	fileEOL textenc.EOL
+	// fileLossy says filePath holds bytes that could not be decoded, shown as
+	// U+FFFD: saving over it destroys them, so saveQueryPanel asks.
+	fileLossy bool
 	// dirty caches Dirty's answer for document version dirtyVer; dirtyValid
 	// false forces a recompute (markSaved clears it).
 	dirty      bool

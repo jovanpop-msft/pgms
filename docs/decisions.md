@@ -926,9 +926,12 @@ protocol.
   refused as well as any change but whitespace and a keyword's ASCII case.
 - **Files are goSSMS's**: File > Open decodes by the BOM only (gokit
   `textenc`) and Save writes the same encoding and majority line ending
-  back, through `fileutil.WriteAtomic`; a picture is opened by its bytes;
-  `pgms file.sql` opens it in the TUI (gossms's `modeOpenFile`), connected
-  by the first connect. Close and quit ask to save unsaved text after the
+  back, through `fileutil.WriteAtomic`. Windows-1252 is never guessed: it is
+  the user's pick (File > Reopen as Windows-1252), and Save asks before
+  replacing undecodable bytes (`QueryPanel.fileLossy`). F5 runs such a file,
+  with a note in Messages, where the command line refuses it. A picture is
+  opened by its bytes; `pgms file.sql` opens it in the TUI (gossms's
+  `modeOpenFile`), connected by the first connect. Close and quit ask to save unsaved text after the
   transaction question, as SSMS orders them.
 - **The grid sort compares by type OID**: integers and floats by value
   (NaN last, as PostgreSQL), numeric exactly by its digits with ±Infinity

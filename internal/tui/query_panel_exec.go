@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/radix29/pgms/internal/format"
 	"github.com/radix29/pgms/internal/query"
@@ -331,6 +332,11 @@ func (p *QueryPanel) stillRunnable() bool {
 	return false
 }
 
+// lossyRunMessage closes the Messages pane of a run that sent the server the
+// U+FFFD standing for a byte the file's decoder could not read (fileLossy).
+const lossyRunMessage = "The file is not valid UTF-8: the characters that could not be read were sent as \uFFFD. " +
+	"File > Reopen as Windows-1252 may read them."
+
 // startRun executes text on the session in the background. exportPath is
 // set for a Results To File run, which streams every row there instead of
 // retaining it and captures no plan.
@@ -349,6 +355,7 @@ func (p *QueryPanel) startRun(text string, origin query.Origin, exportPath strin
 		opts = append(opts, query.WithActualPlan())
 	}
 	neutralize := !p.app.cfg.ExportKeepFormulas
+	lossy := p.fileLossy && strings.ContainsRune(text, utf8.RuneError)
 	var export exportOutcome
 	p.launch("query execution", "Executing query...", prog,
 		func(ctx context.Context, sess *query.Session) *query.Result {
@@ -360,6 +367,9 @@ func (p *QueryPanel) startRun(text string, origin query.Origin, exportPath strin
 			return sess.Execute(ctx, text, opts...)
 		},
 		func(res *query.Result, cancelled bool) {
+			if lossy {
+				res.Messages = append(res.Messages, query.Message{Text: lossyRunMessage})
+			}
 			p.setResult(res, cancelled)
 			if exportPath != "" {
 				p.reportExport(res, exportPath, export)
