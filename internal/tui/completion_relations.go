@@ -159,7 +159,28 @@ func (r resolver) cteColumns(cte sqlparse.CTE, depth int) []completionColumn {
 			cols = append(cols, completionColumn{unread: true})
 		}
 	}
-	return renameColumns(cols, cte.Columns)
+	cols = renameColumns(cols, cte.Columns)
+	for _, a := range cte.Added {
+		cols = append(cols, completionColumn{name: a.Name, typ: a.Type, noStar: true})
+	}
+	return cols
+}
+
+// starRefColumns is refColumns with noStar as it stands for ref in q's From.
+func (r resolver) starRefColumns(q *sqlparse.Query, ref sqlparse.FromRef, depth int) []completionColumn {
+	cols := r.refColumns(ref, depth)
+	if ref.Schema == "" && ref.Derived == nil && !ref.Call && q.StarAdds(ref.Name) {
+		cols = slices.Clone(cols)
+		for i := range cols {
+			cols[i].noStar = false
+		}
+	}
+	return cols
+}
+
+// inStar is the columns of cols a "*" yields.
+func inStar(cols []completionColumn) []completionColumn {
+	return slices.DeleteFunc(slices.Clone(cols), func(col completionColumn) bool { return col.noStar })
 }
 
 // queryColumns is what q yields: its select list (or RETURNING list), with a
@@ -178,7 +199,7 @@ func (r resolver) queryColumns(q *sqlparse.Query, ctes []sqlparse.CTE, depth int
 	}
 	inner := resolver{inv: r.inv, path: r.path, ctes: append(append([]sqlparse.CTE{}, q.CTEs...), ctes...)}
 	refs := slicex.Map(q.From, func(ref sqlparse.FromRef) resolvedRef {
-		return resolvedRef{name: ref.RefName(), cols: inner.refColumns(ref, depth+1)}
+		return resolvedRef{name: ref.RefName(), cols: inner.starRefColumns(q, ref, depth+1)}
 	})
 	var cols []completionColumn
 	for _, it := range q.Select {
@@ -193,7 +214,7 @@ func (r resolver) queryColumns(q *sqlparse.Query, ctes []sqlparse.CTE, depth int
 				cols = append(cols, unreadColumns()...)
 				continue
 			}
-			cols = append(cols, refs[i].cols...)
+			cols = append(cols, inStar(refs[i].cols)...)
 		default:
 			col := completionColumn{name: it.OutputName(), guess: it.Guess}
 			if it.Name != "" {

@@ -42,6 +42,14 @@ any decision taken; what could not be decided is under § Needs the author.
    says so only as a WARNING. pgmo's new `WithNotices` delivers what a write
    raises; the success message carries the first two warnings now. *Decision:*
    warnings only, as a NOTICE says what the write did.
+6. **"All columns" after a `*` offered the wrong list in two cases** (pgms).
+   In `CREATE TABLE t AS SELECT *` and `SELECT * INTO TABLE t` the table being
+   made counted as one being read: with a `t` already there the text did not
+   run, without one nothing was offered. `CREATE … AS WITH …` found none of its
+   CTEs either. And the columns a recursive CTE's `SEARCH` and `CYCLE` clauses
+   add were left out; they complete by name now too. Found by describing 3,172
+   expansions over the regression suite's SQL on pg15 and pg18 beside the
+   original: none differs now.
 
 ## Needs the author
 
@@ -66,6 +74,12 @@ Nothing open.
   and the Comment editor were not in it.
 - The whole tree and its Details over the regression database (pg15, pg18) and
   one of odd names: no error, no two nodes with one key.
+- Generate Scripts of the whole regression database (1,491 objects) and one of
+  odd names, replayed into an empty database on pg15 and pg18: no error, and
+  `pg_dump` differs only by the documented gaps (inherited column order, an
+  invalid partitioned index).
+- What the New dialogs' tests script, run on pg15 and pg18: no statement the
+  server cannot parse.
 - The statement splitter against what psql sends, over the regression suite's
   446 scripts (90,845 statements): the only differences are psql's own (its
   variables and inline meta-commands, COPY's rows).

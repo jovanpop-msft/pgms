@@ -59,7 +59,7 @@ const mergedColumn = -1
 func starColumns(q *sqlparse.Query, refs []resolvedRef) []starColumn {
 	groups := make([][]starColumn, len(refs))
 	for i, ref := range refs {
-		for _, col := range ref.cols {
+		for _, col := range inStar(ref.cols) {
 			groups[i] = append(groups[i], starColumn{col, i})
 		}
 		if len(ref.cols) == 0 {
@@ -101,7 +101,7 @@ func bareStarNames(r resolver, q *sqlparse.Query) []string {
 	refs := make([]resolvedRef, len(q.From))
 	uses := map[string]int{}
 	for i, ref := range q.From {
-		refs[i] = resolvedRef{name: ref.RefName(), cols: r.refColumns(ref, 0)}
+		refs[i] = resolvedRef{name: ref.RefName(), cols: r.starRefColumns(q, ref, 0)}
 		uses[refs[i].name]++
 	}
 	cols := starColumns(q, refs)
@@ -153,7 +153,7 @@ func qualifiedStarNames(pos *completionPosition, inv *completionInventory, path 
 			return nil
 		}
 		if len(found) == 1 {
-			cols = r.refColumns(found[0], 0)
+			cols = inStar(r.starRefColumns(s.Query, found[0], 0))
 			break
 		}
 	}
