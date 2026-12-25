@@ -416,12 +416,14 @@ func statementError(ctx context.Context, err error, st sqltext.Statement, origin
 // and TO STDOUT would start the copy sub-protocol, which needs a file to
 // stream to or from that the editor does not have; a psql meta-command
 // (\d, \i) is psql's, not SQL, and the server would only answer it with a
-// syntax error.
+// syntax error. The server takes either word in either direction, and only
+// there: a table or column may be named stdin.
 func refused(text string) string {
 	buf := []rune(text)
 	var st sqltext.State
 	first := true
-	isCopy := false
+	isCopy, target := false, false // target: the next token is what COPY reads or writes
+	depth := 0
 	for i := 0; ; {
 		var t sqltext.Token
 		t, st = sqltext.Next(buf, i, len(buf), st)
@@ -429,22 +431,29 @@ func refused(text string) string {
 			return ""
 		}
 		i = t.End
-		switch t.Kind {
-		case sqltext.KindNewline, sqltext.KindComment:
+		if t.Kind == sqltext.KindNewline || t.Kind == sqltext.KindComment {
 			continue
-		case sqltext.KindPunct:
-			if first && buf[t.Start] == '\\' {
-				return "psql meta-commands such as \\d or \\i are not SQL: pgMS sends SQL statements only."
-			}
-		case sqltext.KindWord:
-			w := string(buf[t.Start:t.End])
-			switch {
-			case first:
-				isCopy = sqltext.EqualFoldASCII(w, "copy")
-			case isCopy && (sqltext.EqualFoldASCII(w, "stdin") || sqltext.EqualFoldASCII(w, "stdout")):
+		}
+		word := func(w string) bool {
+			return t.Kind == sqltext.KindWord && sqltext.WordIs(buf[t.Start:t.End], w)
+		}
+		switch {
+		case first && t.Kind == sqltext.KindPunct && buf[t.Start] == '\\':
+			return "psql meta-commands such as \\d or \\i are not SQL: pgMS sends SQL statements only."
+		case first:
+			isCopy = word("COPY")
+		case target:
+			if word("STDIN") || word("STDOUT") {
 				return "COPY … FROM STDIN and COPY … TO STDOUT are not supported in the query editor: " +
 					"use COPY with a server-side file, or psql's \\copy."
 			}
+			return "" // a file or a program
+		case t.Kind == sqltext.KindPunct && buf[t.Start] == '(':
+			depth++
+		case t.Kind == sqltext.KindPunct && buf[t.Start] == ')':
+			depth--
+		default:
+			target = isCopy && depth == 0 && (word("FROM") || word("TO"))
 		}
 		first = false
 	}

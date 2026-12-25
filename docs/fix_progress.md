@@ -25,6 +25,11 @@ any decision taken; what could not be decided is under § Needs the author.
    "press Add, or clear the name". *Decision:* refused, not added in its place:
    an item added blind has no value or type yet. Done in pgms; gossms, on the
    same tuikit editor, was not checked.
+3. **The query window refused a COPY to or from a server file that names
+   anything `stdin` or `stdout`** (pgms), such as `COPY (SELECT a FROM stdin) TO
+   '/tmp/x'`. Only the word after COPY's own FROM or TO counts now. The server
+   takes `FROM STDOUT` as `FROM STDIN`, so the rows after one are data to the
+   editor's tab expansion and table names too.
 
 ## Needs the author
 
@@ -43,6 +48,13 @@ Nothing open.
 - pgmo's whole live suite on pg15 to pg18.
 - Every Properties page of the regression database (1383 objects, 7488 pages):
   each loads, is clean, and writes nothing unedited.
-- An edit of every field on every kind of Properties page, applied, read back
-  and undone: each lands, and moves nothing else.
+- An edit of every text, check and picker row on every kind of Properties page,
+  applied, read back and undone: each lands, and moves nothing it should not
+  (a sequence's type moves its default maximum). Grids (privileges, parameters)
+  and the Comment editor were not in it.
+- The whole tree and its Details over the regression database (pg15, pg18) and
+  one of odd names: no error, no two nodes with one key.
+- The statement splitter against what psql sends, over the regression suite's
+  446 scripts (90,845 statements): the only differences are psql's own (its
+  variables and inline meta-commands, COPY's rows).
 - `data export` and `import` of odd names and values in CSV, TSV and JSON Lines.

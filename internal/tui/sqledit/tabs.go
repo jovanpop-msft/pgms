@@ -114,7 +114,7 @@ func (s *tabState) next(kind sqltext.Kind, text []rune) {
 		s.copy = copyWord
 	case s.copy == copyStart:
 		s.copy = copyNone
-	case s.copy == copyFrom && word("STDIN"):
+	case s.copy == copyFrom && (word("STDIN") || word("STDOUT")): // the server takes either
 		s.copy = copyStdin
 	case s.copy == copyWord || s.copy == copyFrom:
 		s.copy = copyWord
