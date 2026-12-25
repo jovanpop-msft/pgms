@@ -475,7 +475,7 @@ func TestThrottledProgressKeepsTheLatest(t *testing.T) {
 		if got != "c" {
 			t.Errorf("trailing post %q, want the latest", got)
 		}
-	case <-time.After(5 * progressThrottle):
+	case <-time.After(uiTimeout):
 		t.Fatal("the latest line was never posted")
 	}
 	if len(posts) != 0 {

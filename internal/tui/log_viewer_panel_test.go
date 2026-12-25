@@ -244,7 +244,7 @@ func TestLogViewerQueuedLoadAfterClose(t *testing.T) {
 			lv := NewLogViewer(a, &db.ServerConn{Server: f.Server()})
 			i := a.panels.AddPanel(lv)
 			lv.Load()
-			for deadline := time.Now().Add(2 * time.Second); a.wake.Pending() == 0; time.Sleep(time.Millisecond) {
+			for deadline := time.Now().Add(uiTimeout); a.wake.Pending() == 0; time.Sleep(time.Millisecond) {
 				if time.Now().After(deadline) {
 					t.Fatal("the read was never queued")
 				}

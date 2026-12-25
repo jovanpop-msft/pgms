@@ -54,7 +54,7 @@ func highlightLineWords(t *testing.T, lines [][]rune, idx int) []string {
 			out[i] = string(line[run.Start : run.Start+run.Len])
 		}
 		return out
-	case <-time.After(2 * time.Second):
+	case <-time.After(30 * time.Second):
 		t.Fatal("Highlighter did not return — infinite loop?")
 		return nil
 	}

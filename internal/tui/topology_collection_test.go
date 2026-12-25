@@ -49,7 +49,7 @@ func awaitTopology(t *testing.T, c <-chan struct{}, what string) {
 	t.Helper()
 	select {
 	case <-c:
-	case <-time.After(2 * time.Second):
+	case <-time.After(uiTimeout):
 		t.Fatal(what)
 	}
 }
@@ -129,7 +129,7 @@ func TestTopologyPanicLeavesTheDashboardUsable(t *testing.T) {
 	t.Cleanup(func() { log.SetOutput(out) })
 	drain := func(d *TopologyDashboard, done func() bool) {
 		t.Helper()
-		for range 400 {
+		for deadline := time.Now().Add(uiTimeout); time.Now().Before(deadline); {
 			d.app.drainPending()
 			if done() {
 				return

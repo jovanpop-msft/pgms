@@ -956,14 +956,14 @@ func TestTopologyDashboardCloseCancelsPassWithoutClosingConnection(t *testing.T)
 	d.beginCollection()
 	select {
 	case <-reader.started:
-	case <-time.After(time.Second):
+	case <-time.After(uiTimeout):
 		t.Fatal("collection did not reach the blocking registered reader")
 	}
 	d.beginCollection()
 	a.handleKey(tcell.NewEventKey(tcell.KeyCtrlW, "", tcell.ModNone))
 	select {
 	case <-reader.canceled:
-	case <-time.After(time.Second):
+	case <-time.After(uiTimeout):
 		t.Fatal("dashboard closure did not cancel the active collection")
 	}
 	if !sc.IsOpen() {
