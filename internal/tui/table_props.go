@@ -555,15 +555,24 @@ func tablePrivilegeCatalog(sc *db.ServerConn) []pgmo.Privilege {
 	return privs
 }
 
+// relationACL is what a relation's Privileges page reads of it: columns for the
+// grants on them alone, which a REVOKE on the relation takes too.
+type relationACL struct {
+	owner     string
+	grants    []pgmo.PrivilegeGrant
+	isDefault bool
+	columns   []*pgmo.Column
+}
+
 // relationPrivilegesPage is the Privileges page of a table, view or
-// materialized view: read gives the relation's owner and ACL, sec the handle
+// materialized view: read gives the relation's owner and ACLs, sec the handle
 // GRANT goes through.
 func relationPrivilegesPage(sc *db.ServerConn, dbName string, sec pgmo.Securable,
-	read func(ctx context.Context) (owner string, grants []pgmo.PrivilegeGrant, aclDefault bool, err error)) propPage {
+	read func(ctx context.Context) (relationACL, error)) propPage {
 	return propPage{
 		title: "Privileges",
 		load: func(ctx context.Context) (*propsheet.Form, propApply, error) {
-			owner, grants, aclDefault, err := read(ctx)
+			acl, err := read(ctx)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -572,9 +581,11 @@ func relationPrivilegesPage(sc *db.ServerConn, dbName string, sec pgmo.Securable
 				return nil, nil, err
 			}
 			d := sc.Server.DatabaseRef(dbName)
-			f, apply := buildPrivilegesForm(roles, tablePrivilegeCatalog(sc), grants, aclDefault,
+			f, changes := privilegesForm(roles, tablePrivilegeCatalog(sc), acl.grants, acl.isDefault)
+			f.SetApplyConfirm(func() string { return columnRevokeWarning(changes(), acl.columns) })
+			apply := applyPrivilegeChanges(changes,
 				func(ctx context.Context, c pgmo.PrivilegeChange) error { return d.ApplyPrivileges(ctx, sec, c) })
-			return privilegesGated(sc, f, apply, owner, grants)
+			return privilegesGated(sc, f, apply, acl.owner, acl.grants)
 		},
 	}
 }
@@ -604,12 +615,13 @@ func clusterPrivilegesPage(sc *db.ServerConn, kind pgmo.SecurableKind, sec pgmo.
 
 func pageTablePrivileges(sc *db.ServerConn, dbName, schema, name string) propPage {
 	sec := sc.Server.DatabaseRef(dbName).TableRef(schema, name).Securable()
-	return relationPrivilegesPage(sc, dbName, sec, func(ctx context.Context) (string, []pgmo.PrivilegeGrant, bool, error) {
+	return relationPrivilegesPage(sc, dbName, sec, func(ctx context.Context) (relationACL, error) {
 		t, err := findTable(ctx, sc, dbName, schema, name)
 		if err != nil {
-			return "", nil, false, err
+			return relationACL{}, err
 		}
-		return t.Owner, t.Privileges, t.PrivilegesDefault, nil
+		cols, err := t.Columns(ctx)
+		return relationACL{owner: t.Owner, grants: t.Privileges, isDefault: t.PrivilegesDefault, columns: cols}, err
 	})
 }
 

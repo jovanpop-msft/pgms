@@ -30,6 +30,12 @@ any decision taken; what could not be decided is under § Needs the author.
    '/tmp/x'`. Only the word after COPY's own FROM or TO counts now. The server
    takes `FROM STDOUT` as `FROM STDIN`, so the rows after one are data to the
    editor's tab expansion and table names too.
+4. **Revoking a privilege on a table silently took it off its columns** (pgms).
+   The server's REVOKE on a table, view or materialized view also revokes the
+   same privilege granted on single columns, which the Privileges page does not
+   show. It asks first now, naming the role and the columns. *Decision:* "may
+   lose", as a column grant made by another grantor stays. The command line
+   already counted them.
 
 ## Needs the author
 
