@@ -77,6 +77,11 @@ any decision taken; what could not be decided is under § Needs the author.
     user's transaction. *Decision:* the schemas and temporary relations, which
     need a query, stay as last read until the block has run one.
 
+12. **A partitioned table listed as 0 B** (pgmo, pgms Details). `TableSizes`
+    has a `Tree` sum now, which the Tables folder shows for one. *Decision:*
+    the folder list only; the table's own pages and `db table-sizes` keep
+    saying its partitions hold the rows, as documented.
+
 ## Needs the author
 
 Nothing open.

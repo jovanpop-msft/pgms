@@ -123,9 +123,9 @@ func TestDBSpace(t *testing.T) {
 func TestDBTableSizes(t *testing.T) {
 	c := newDBFake()
 	c.tableSizes = map[string][][]any{"unlisted": {
-		{uint32(1), "app", "big", int64(1 << 20), int64(1 << 20), int64(2 << 20), int64(10)},
-		{uint32(2), "app", "many", int64(1 << 20), int64(0), int64(1 << 20), int64(1000)},
-		{uint32(3), "app", "fresh", int64(8192), int64(0), int64(8192), int64(-1)},
+		{uint32(1), "app", "big", int64(1 << 20), int64(1 << 20), int64(2 << 20), int64(10), int64(0), int64(0), int64(0)},
+		{uint32(2), "app", "many", int64(1 << 20), int64(0), int64(1 << 20), int64(1000), int64(0), int64(0), int64(0)},
+		{uint32(3), "app", "fresh", int64(8192), int64(0), int64(8192), int64(-1), int64(0), int64(0), int64(0)},
 	}}
 	exit, env := runServer(t, c, "db", "table-sizes", "unlisted", "-p", "dev")
 	if exit != 0 {

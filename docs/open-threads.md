@@ -107,8 +107,7 @@ Offline tests pass; Browser is live-tested on Azure PostgreSQL and MSIT Fabric.
 - A relation's folders take no filter and re-read the whole part list (pgmo's
   part reads take no `ObjectFilter`). No Extension Member filter row.
 - A dropped routine inserts its name without its signature.
-- Sizes only in folder lists and a database's record; a partitioned table's is
-  0 B (pgmo must sum the tree). Row counts are estimates.
+- Sizes only in folder lists and a database's record. Row counts are estimates.
 - Multi-line values are flattened to one line.
 - Used by lists only what `pg_depend` records, not function bodies, and follows
   only pgMS's own writes.
