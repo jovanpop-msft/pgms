@@ -129,7 +129,7 @@ func TestFlushSavesWritesWhatTheLoopLeftOwing(t *testing.T) {
 	a.saveConfig(nil)
 	release()
 
-	a.FlushSaves(5 * time.Second)
+	a.FlushSaves(uiTimeout)
 	disk := config.Load()
 	if len(disk.Connections) != 1 || disk.IndentWidth != 5 {
 		t.Errorf("on disk after the flush: %d connections, indent %d — want 1 and 5", len(disk.Connections), disk.IndentWidth)

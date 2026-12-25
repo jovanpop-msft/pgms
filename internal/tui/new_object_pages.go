@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgmo/pgsql"
 	"github.com/radix29/pgms/internal/db"
@@ -122,10 +123,7 @@ func newRelationPrivilegesForm(sc *db.ServerConn, roles []*pgmo.Role,
 // newPrivilegesFormOf is newPrivilegesForm offering catalog's privileges.
 func newPrivilegesFormOf(roles []*pgmo.Role, kind pgmo.SecurableKind, catalog []pgmo.Privilege,
 	apply func(ctx context.Context, c pgmo.PrivilegeChange) error) (*propsheet.Form, propApply) {
-	var grants []pgmo.PrivilegeGrant
-	for _, p := range kind.PublicDefaults() {
-		grants = append(grants, pgmo.PrivilegeGrant{Privilege: p})
-	}
+	grants := slicex.Map(kind.PublicDefaults(), func(p pgmo.Privilege) pgmo.PrivilegeGrant { return pgmo.PrivilegeGrant{Privilege: p} })
 	f, pageApply := buildPrivilegesForm(roles, catalog, grants, false, apply)
 	f.Prepend(propsheet.Note("The owner holds every privilege from the start; PUBLIC what every new object of this kind grants it. " +
 		"The changes made here are granted and revoked once the object exists."))

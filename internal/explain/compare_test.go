@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 )
 
@@ -16,11 +17,9 @@ import (
 // lines renders a comparison compactly so tests assert the whole shape,
 // including line ordering.
 func lines(diffs []NodeDiff) []string {
-	out := make([]string, 0, len(diffs))
-	for _, d := range diffs {
-		out = append(out, strings.Repeat(" ", d.Depth)+d.Node().Label()+" ["+d.Kind.String()+"]")
-	}
-	return out
+	return slicex.Map(diffs, func(d NodeDiff) string {
+		return strings.Repeat(" ", d.Depth) + d.Node().Label() + " [" + d.Kind.String() + "]"
+	})
 }
 
 func wantLines(t *testing.T, got []NodeDiff, want ...string) {

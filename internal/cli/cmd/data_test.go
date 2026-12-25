@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 
 	"github.com/radix29/pgms/internal/cli/output"
@@ -134,10 +135,7 @@ func TestProfileSet(t *testing.T) {
 	}
 	var got []string
 	for _, r := range set.Rows {
-		cells := make([]string, len(r))
-		for i, c := range r {
-			cells[i] = text(c)
-		}
+		cells := slicex.Map(r, text)
 		got = append(got, strings.Join(cells, " "))
 	}
 	want := []string{

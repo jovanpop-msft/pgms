@@ -4,6 +4,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/tuikit/charts"
 	"github.com/radix29/tuikit/theme"
@@ -330,10 +331,7 @@ func (h *tqHistory) series(st *pgmo.StatementStats, o tqOrder, back time.Duratio
 		out.note = "The statement did not run in this window"
 		return out
 	}
-	vals := make([]float64, len(buckets))
-	for i, c := range buckets {
-		vals[i] = o.value(c.stats(st))
-	}
+	vals := slicex.Map(buckets, func(c tqCounters) float64 { return o.value(c.stats(st)) })
 	out.series = []charts.Series{{Label: o.label, Short: "1", Values: vals}}
 	out.interval, out.newest = width, cur.at
 	return out

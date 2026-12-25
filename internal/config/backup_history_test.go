@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/radix29/gokit/slicex"
 )
 
 func historyPath(t *testing.T) string {
@@ -200,10 +202,7 @@ func TestBackupHistoryJoinsAServersAddresses(t *testing.T) {
 		{Cluster{"db3:5432", ""}, "/old3"},
 		{Cluster{"new:5432", ""}, ""}, // an unknown identifier matches no other
 	} {
-		var got []string
-		for _, r := range h.For(tc.c, BackupKindDatabase, "x") {
-			got = append(got, r.Path)
-		}
+		got := slicex.Map(h.For(tc.c, BackupKindDatabase, "x"), func(r BackupRecord) string { return r.Path })
 		if strings.Join(got, " ") != tc.want {
 			t.Errorf("For(%+v) = %v, want %s", tc.c, got, tc.want)
 		}

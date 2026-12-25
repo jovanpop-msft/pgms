@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgms/internal/cli/output"
 	"github.com/radix29/pgms/internal/cli/spec"
 )
@@ -119,10 +120,7 @@ func sectionBody(tree *spec.Tree, id string, brief bool) string {
 func exitCodesBody(brief bool) string {
 	var b strings.Builder
 	if brief {
-		var parts []string
-		for _, e := range output.ExitCodes {
-			parts = append(parts, fmt.Sprintf("%d %s", e.Exit, e.Code))
-		}
+		parts := slicex.Map(output.ExitCodes, func(e output.ExitCode) string { return fmt.Sprintf("%d %s", e.Exit, e.Code) })
 		b.WriteString(strings.Join(parts, " · "))
 		return b.String()
 	}
@@ -193,10 +191,7 @@ func groupBody(tree *spec.Tree, group *spec.Command, brief bool) string {
 	var b strings.Builder
 	b.WriteString(group.Summary + ".")
 	if len(conn) > 0 {
-		var names []string
-		for _, o := range conn {
-			names = append(names, "`"+optionSpelling(o)+"`")
-		}
+		names := slicex.Map(conn, func(o spec.Option) string { return "`" + optionSpelling(o) + "`" })
 		b.WriteString("\n\nA command that connects also takes the connection options: " + strings.Join(names, ", ") +
 			". `pgms <command> --help` describes them.")
 	}

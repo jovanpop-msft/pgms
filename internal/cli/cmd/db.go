@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgmo/pgsql"
 	"github.com/radix29/pgms/internal/cli/output"
@@ -121,10 +122,7 @@ func sizeDeniedWarning(names []string) string {
 	if len(names) == 0 {
 		return ""
 	}
-	quoted := make([]string, len(names))
-	for i, n := range names {
-		quoted[i] = pgsql.QuoteIdent(n)
-	}
+	quoted := slicex.Map(names, pgsql.QuoteIdent)
 	return fmt.Sprintf("Size not read for %s: pg_database_size needs CONNECT on the database or %s.",
 		strings.Join(quoted, ", "), readAllStats)
 }

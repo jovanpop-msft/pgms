@@ -399,7 +399,7 @@ func TestReloadingRolesReprobesCapabilities(t *testing.T) {
 		a.explorer.SetChildren(root, []*explorerNode{n})
 		a.explorer.Reload(n)
 		settleDetails(a)
-		for end := time.Now().Add(2 * time.Second); probes.Load() < want && time.Now().Before(end); {
+		for end := time.Now().Add(uiTimeout); probes.Load() < want && time.Now().Before(end); {
 			time.Sleep(time.Millisecond)
 		}
 		if got := probes.Load(); got != want {

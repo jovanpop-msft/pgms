@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo/pgmotest"
 	"github.com/radix29/pgms/internal/cli/cmd"
 	"github.com/radix29/pgms/internal/config"
@@ -179,11 +180,7 @@ func contextSet(t *testing.T, env map[string]any, name string) [][]any {
 	for _, s := range env["resultSets"].([]any) {
 		s := s.(map[string]any)
 		if s["name"] == name {
-			var rows [][]any
-			for _, r := range s["rows"].([]any) {
-				rows = append(rows, r.([]any))
-			}
-			return rows
+			return slicex.Map(s["rows"].([]any), func(r any) []any { return r.([]any) })
 		}
 	}
 	t.Fatalf("no set %q in %v", name, env["resultSets"])
@@ -214,10 +211,7 @@ func TestAgentContext(t *testing.T) {
 		}
 	}
 
-	var dbs []string
-	for _, r := range contextSet(t, env, "databases") {
-		dbs = append(dbs, fmt.Sprint(r))
-	}
+	dbs := slicex.Map(contextSet(t, env, "databases"), func(r []any) string { return fmt.Sprint(r) })
 	// unlisted: created after the privileges were read, so nothing is known.
 	want := "[postgres true false true false]; [secret false false true false]; " +
 		"[template0 false false false true]; [unlisted <nil> <nil> <nil> false]"
@@ -225,10 +219,7 @@ func TestAgentContext(t *testing.T) {
 		t.Errorf("databases:\n%s\nwant:\n%s", got, want)
 	}
 
-	var profiles []string
-	for _, r := range contextSet(t, env, "profiles") {
-		profiles = append(profiles, fmt.Sprint(r))
-	}
+	profiles := slicex.Map(contextSet(t, env, "profiles"), func(r []any) string { return fmt.Sprint(r) })
 	if got := strings.Join(profiles, "; "); got != "[dev db1:5433 app write]" {
 		t.Errorf("profiles: %s", got)
 	}

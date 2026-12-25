@@ -3,6 +3,7 @@ package tui
 import (
 	"strconv"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgms/internal/config"
 	"github.com/radix29/tuikit/core"
 )
@@ -128,10 +129,7 @@ func (d *ConnectDialog) reloadHistory() {
 	if d.app != nil && d.app.cfg != nil {
 		d.historyConns = d.app.cfg.MatchByHost("")
 	}
-	items := make([]string, len(d.historyConns))
-	for i, c := range d.historyConns {
-		items[i] = matchLabel(c)
-	}
+	items := slicex.Map(d.historyConns, matchLabel)
 	d.history.SetItems(items)
 }
 

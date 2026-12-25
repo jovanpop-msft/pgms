@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/tuikit/controls/editor"
 )
@@ -200,10 +201,7 @@ func TestCompletionDDLColumns(t *testing.T) {
 		{"COMMENT ON COLUMN app.x_table.|", "app_only"},
 	} {
 		items, _ := completeIn(t, ddlInventory(), tc.text)
-		var got []string
-		for _, it := range items {
-			got = append(got, it.Label)
-		}
+		got := slicex.Map(items, func(it editor.CompletionItem) string { return it.Label })
 		if want := strings.Fields(tc.want); !slices.Equal(got, want) {
 			t.Errorf("%s\n got %q\nwant %q", tc.text, got, want)
 		}

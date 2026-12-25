@@ -499,10 +499,10 @@ func TestRestoreProgressSurvivesQueuedAnalyze(t *testing.T) {
 	d.showProgress(task, "app", fx.archive, nil)
 	select {
 	case <-stopped:
-	case <-time.After(5 * time.Second):
+	case <-time.After(uiTimeout):
 		t.Fatal("the restore's start left Analyze reading")
 	}
-	for deadline := time.Now().Add(5 * time.Second); !a.hasPending(); time.Sleep(time.Millisecond) {
+	for deadline := time.Now().Add(uiTimeout); !a.hasPending(); time.Sleep(time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatal("Analyze posted no result")
 		}

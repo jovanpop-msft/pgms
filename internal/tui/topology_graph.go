@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgms/internal/topology"
 	"github.com/radix29/pgms/internal/tui/topoview"
 	"github.com/radix29/tuikit/core"
@@ -114,11 +115,7 @@ func (c *topologyCards) keep(included map[string]bool) {
 }
 
 func (c *topologyCards) viewLinks() []topoview.Link {
-	links := make([]topoview.Link, len(c.links))
-	for i, link := range c.links {
-		links[i] = link.Link
-	}
-	return links
+	return slicex.Map(c.links, func(link topologyLink) topoview.Link { return link.Link })
 }
 
 // groups is the Overview's cards: one for each physical group, and the logical

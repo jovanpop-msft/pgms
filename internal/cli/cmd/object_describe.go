@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgms/internal/cli/output"
 	"github.com/radix29/pgms/internal/cli/spec"
@@ -88,10 +89,7 @@ func rowEstimateField(n int64) output.Field {
 
 // qualifiedNames is names as a comma-separated list, each quoted.
 func qualifiedNames(names []pgmo.ObjectName) string {
-	out := make([]string, len(names))
-	for i, n := range names {
-		out[i] = n.QualifiedName()
-	}
+	out := slicex.Map(names, func(n pgmo.ObjectName) string { return n.QualifiedName() })
 	return strings.Join(out, ", ")
 }
 
@@ -200,10 +198,7 @@ func describeForeignTable(ctx context.Context, dbase *pgmo.Database, o *pgmo.Sea
 
 // settingsText is options as WITH (…) or OPTIONS (…) lists them.
 func settingsText(options []pgmo.ParameterSetting) string {
-	out := make([]string, len(options))
-	for i, s := range options {
-		out[i] = s.Name + "=" + s.Value
-	}
+	out := slicex.Map(options, func(s pgmo.ParameterSetting) string { return s.Name + "=" + s.Value })
 	return strings.Join(out, ", ")
 }
 
@@ -426,16 +421,10 @@ func constraintsSet(cons []*pgmo.Constraint) output.Set {
 		{Name: "validated", Type: "bool"}, {Name: "deferrable", Type: "bool"},
 	}}
 	for _, c := range cons {
-		cols := make([]string, len(c.Columns))
-		for i, n := range c.Columns {
-			cols[i] = quoteColumn(n)
-		}
+		cols := slicex.Map(c.Columns, quoteColumn)
 		var refs, onDelete, onUpdate *string
 		if c.Kind == pgmo.ConstraintForeignKey {
-			rc := make([]string, len(c.ReferencedColumns))
-			for i, n := range c.ReferencedColumns {
-				rc[i] = quoteColumn(n)
-			}
+			rc := slicex.Map(c.ReferencedColumns, quoteColumn)
 			refs = ptr(c.ReferencedTable.QualifiedName() + " (" + strings.Join(rc, ", ") + ")")
 			onDelete, onUpdate = ptr(c.OnDelete.String()), ptr(c.OnUpdate.String())
 		}
@@ -482,10 +471,7 @@ func triggersSet(trs []*pgmo.Trigger) output.Set {
 // triggerShape is t's events, comma-separated, and its level: ROW or
 // STATEMENT.
 func triggerShape(t *pgmo.Trigger) (events, level string) {
-	names := make([]string, len(t.Events))
-	for i, e := range t.Events {
-		names[i] = string(e)
-	}
+	names := slicex.Map(t.Events, func(e pgmo.TriggerEvent) string { return string(e) })
 	level = "STATEMENT"
 	if t.ForEachRow {
 		level = "ROW"

@@ -36,7 +36,7 @@ func TestDeviceCodeDialogCopyAndAttemptIsolation(t *testing.T) {
 	var copied string
 	select {
 	case copied = <-copies:
-	case <-time.After(2 * time.Second):
+	case <-time.After(uiTimeout):
 		t.Fatal("Copy Code did not reach the clipboard")
 	}
 	if copied != testDeviceCode.Code || cancelled || !d.Visible() || strings.Contains(a.statusText, copied) {
@@ -94,7 +94,7 @@ func TestDeviceCodePromptReturnsForPollingAndOldCallbacksCannotAffectRetry(t *te
 		select {
 		case h := <-hooks:
 			return h
-		case <-time.After(2 * time.Second):
+		case <-time.After(uiTimeout):
 			t.Fatal("prompt blocked polling before the UI processed it")
 			return providerHooks{}
 		}
@@ -135,7 +135,7 @@ func TestDeviceCodePromptReturnsForPollingAndOldCallbacksCannotAffectRetry(t *te
 	for range 2 {
 		select {
 		case <-finished:
-		case <-time.After(2 * time.Second):
+		case <-time.After(uiTimeout):
 			t.Fatal("cancel did not reach the provider")
 		}
 	}
@@ -210,7 +210,7 @@ func TestDeviceCodeDialogIsACopyOnlyClipboardHost(t *testing.T) {
 		if got != testDeviceCode.Code {
 			t.Errorf("Ctrl+C copied %q", got)
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(uiTimeout):
 		t.Fatal("Ctrl+C did not reach the clipboard")
 	}
 	if strings.Contains(a.statusText, testDeviceCode.Code) {

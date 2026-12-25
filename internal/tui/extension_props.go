@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgms/internal/db"
 	"github.com/radix29/tuikit/controls"
@@ -68,11 +69,7 @@ func extensionConfigTables(ts []pgmo.ExtensionConfigTable) string {
 // extensionSchemaItems is the Schema picker's items: the database's
 // non-system schemas, the current one kept wherever it is.
 func extensionSchemaItems(schemas []*pgmo.Schema) []string {
-	names := make([]string, len(schemas))
-	for i, s := range schemas {
-		names[i] = s.Name
-	}
-	return names
+	return slicex.Map(schemas, func(s *pgmo.Schema) string { return s.Name })
 }
 
 func pageExtensionGeneral(sc *db.ServerConn, dbName, name string) propPage {
@@ -167,10 +164,7 @@ func pageExtensionMembers(sc *db.ServerConn, dbName, name string) propPage {
 			if err != nil {
 				return nil, nil, err
 			}
-			rows := make([][]string, len(ms))
-			for i, m := range ms {
-				rows[i] = []string{m.Type, m.Identity}
-			}
+			rows := slicex.Map(ms, func(m pgmo.ExtensionMember) []string { return []string{m.Type, m.Identity} })
 			grid := controls.NewDataGrid()
 			grid.SetData(extensionMemberColumns, rows)
 			return propsheet.NewForm(

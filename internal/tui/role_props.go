@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgms/internal/db"
 	"github.com/radix29/pgms/internal/tui/gate"
@@ -253,10 +254,7 @@ func pageRoleParameters(sc *db.ServerConn, name string) propPage {
 			if err != nil {
 				return nil, nil, err
 			}
-			scopes := make([]string, 0, len(dbs))
-			for _, d := range dbs {
-				scopes = append(scopes, d.Name)
-			}
+			scopes := slicex.Map(dbs, func(d *pgmo.Database) string { return d.Name })
 			settings := map[string][]pgmo.ParameterSetting{"": role.Settings}
 			for _, ds := range role.DatabaseSettings {
 				settings[ds.Database] = ds.Settings

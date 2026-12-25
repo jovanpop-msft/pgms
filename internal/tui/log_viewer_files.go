@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/radix29/gokit/fileutil"
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgms/internal/db"
 	"github.com/radix29/pgms/internal/maintenance"
@@ -136,11 +137,7 @@ func (lv *LogViewer) showLogFileChecklist() {
 // checklistFiles are the names of the listed files of the format on screen.
 func (lv *LogViewer) checklistFiles() []string {
 	files := lv.formatFiles()
-	names := make([]string, 0, len(files))
-	for _, f := range files {
-		names = append(names, f.Name)
-	}
-	return names
+	return slicex.Map(files, func(f *pgmo.LogFile) string { return f.Name })
 }
 
 // checklistFileLabel labels a file by name, as the file selector does.

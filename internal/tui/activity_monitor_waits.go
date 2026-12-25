@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgms/internal/query"
 	"github.com/radix29/tuikit/controls"
@@ -191,10 +192,7 @@ func (s hintGridRows) CellTooltip(row, col int) string {
 // still shows its state.
 func sessionWaitHints(r procRows, all []*pgmo.Session, descs waitDescs) hintGridRows {
 	byPID := sessionsByPID(all)
-	hints := make([]string, len(r.sessions))
-	for i, s := range r.sessions {
-		hints[i] = sessionWaitHint(s, byPID, descs)
-	}
+	hints := slicex.Map(r.sessions, func(s *pgmo.Session) string { return sessionWaitHint(s, byPID, descs) })
 	return hintGridRows{ResultSet: r.set, hints: hints, col: slices.Index(r.set.Columns, colWaitEvent)}
 }
 

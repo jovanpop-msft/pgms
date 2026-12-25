@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo/pgmotest"
 
 	"github.com/radix29/pgms/internal/cli/cmd"
@@ -58,11 +59,7 @@ func (s *fakeSession) Parse(_ context.Context, script string, _ ...query.Option)
 
 // ParamTypes answers from types; a name not in it is no type.
 func (s *fakeSession) ParamTypes(_ context.Context, names []string) ([]query.ParamType, error) {
-	out := make([]query.ParamType, len(names))
-	for i, n := range names {
-		out[i] = s.types[n]
-	}
-	return out, nil
+	return slicex.Map(names, func(n string) query.ParamType { return s.types[n] }), nil
 }
 
 func (s *fakeSession) Execute(_ context.Context, script string, _ ...query.Option) *query.Result {
@@ -92,10 +89,7 @@ func (s *fakeSession) ExecuteToSink(_ context.Context, script string, sink query
 			panic(err)
 		}
 		for _, r := range rows {
-			isNull := make([]bool, len(r))
-			for i, c := range r {
-				isNull[i] = c == "NULL"
-			}
+			isNull := slicex.Map(r, func(c string) bool { return c == "NULL" })
 			if err := sink.Row(r, isNull); err != nil {
 				panic(err)
 			}

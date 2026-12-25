@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 )
 
@@ -98,10 +99,7 @@ func TestTQHistoryThinsOldReadingsAndAgesThemOut(t *testing.T) {
 func TestTQRankOrdersDropsAndLimits(t *testing.T) {
 	rows := []*pgmo.StatementStats{tqStmt(3, 5, 0), tqStmt(1, 9, 0), tqStmt(2, 9, 0), tqStmt(4, 0, 0)}
 	got := tqRank(rows, tqOrders[2], 3) // Calls
-	ids := []int64{}
-	for _, st := range got {
-		ids = append(ids, st.QueryID)
-	}
+	ids := slicex.Map(got, func(st *pgmo.StatementStats) int64 { return st.QueryID })
 	if len(ids) != 3 || ids[0] != 1 || ids[1] != 2 || ids[2] != 3 {
 		t.Fatalf("ranking = %v, want [1 2 3] (calls desc, ties by id, zero dropped)", ids)
 	}

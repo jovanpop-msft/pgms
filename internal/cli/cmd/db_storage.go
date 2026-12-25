@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strconv"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgmo/pgsql"
 	"github.com/radix29/pgms/internal/cli/output"
@@ -187,9 +188,5 @@ func storageDatabases(ctx context.Context, srv *pgmo.Server, res *output.Result)
 		return nil, readError(err)
 	}
 	privs := databasePrivileges(ctx, srv, res)
-	out := make([]storageDB, 0, len(dbs))
-	for _, d := range dbs {
-		out = append(out, storageDBOf(d, privs))
-	}
-	return out, nil
+	return slicex.Map(dbs, func(d *pgmo.Database) storageDB { return storageDBOf(d, privs) }), nil
 }

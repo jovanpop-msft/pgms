@@ -9,6 +9,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgms/internal/cli/agent"
 	"github.com/radix29/pgms/internal/cli/spec"
 	"github.com/radix29/pgms/internal/version"
@@ -84,10 +85,7 @@ func TestAgentSchemaListsEveryCommand(t *testing.T) {
 			t.Errorf("command %q missing from the schema", c.Name())
 			continue
 		}
-		var names []string
-		for _, o := range got.Options {
-			names = append(names, o.Name)
-		}
+		names := slicex.Map(got.Options, func(o agent.Option) string { return o.Name })
 		for _, o := range c.Options {
 			if !slices.Contains(names, "--"+o.Name) {
 				t.Errorf("%q: option --%s missing", c.Name(), o.Name)
@@ -153,10 +151,7 @@ func TestAgentSchemaLeavesOutHidden(t *testing.T) {
 	if err := json.Unmarshal([]byte(r.stdout), &s); err != nil {
 		t.Fatal(err)
 	}
-	var paths []string
-	for _, g := range s.Groups {
-		paths = append(paths, g.Name)
-	}
+	paths := slicex.Map(s.Groups, func(g agent.Group) string { return g.Name })
 	for _, c := range s.Commands {
 		paths = append(paths, c.Path)
 	}

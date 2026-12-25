@@ -52,7 +52,7 @@ projects**. `replace github.com/radix29/tuikit => ../tuikit` is active, but:
 ## gokit
 
 `github.com/radix29/gokit` (`~/go/gokit`, D11) holds the stdlib-only helpers
-extracted from goSSMS: `fileutil`, `textenc`, `textutil`, `export`, and
+extracted from goSSMS: `fileutil`, `textenc`, `textutil`, `slicex`, `export`, and
 `format`'s JSON/XML formatters. `replace github.com/radix29/gokit => ../gokit`
 is active, and `require` carries the zero pseudo-version until gokit is tagged.
 

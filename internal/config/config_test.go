@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 )
 
@@ -1087,10 +1088,7 @@ func TestAddOrUpdateReplacesEveryLegacyDuplicate(t *testing.T) {
 	conn := Connection{Host: "srv", User: "alice", Database: "Sales"}
 	c.AddOrUpdate(conn)
 
-	var names []string
-	for _, existing := range c.Connections {
-		names = append(names, existing.Name)
-	}
+	names := slicex.Map(c.Connections, func(existing Connection) string { return existing.Name })
 	if want := []string{"other", conn.GeneratedName()}; !slices.Equal(names, want) {
 		t.Errorf("connections after saving over two legacy duplicates = %q, want %q", names, want)
 	}
@@ -1236,11 +1234,7 @@ func writeConfig(t *testing.T, raw string) string {
 }
 
 func connectionNames(cfg *Config) []string {
-	var names []string
-	for _, c := range cfg.Connections {
-		names = append(names, c.Name)
-	}
-	return names
+	return slicex.Map(cfg.Connections, func(c Connection) string { return c.Name })
 }
 
 // One wrongly typed setting must not discard the rest of the file: it once hid

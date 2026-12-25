@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/tuikit/propsheet"
 	"github.com/radix29/tuikit/theme"
 	"github.com/radix29/tuikit/widgets"
@@ -136,10 +137,7 @@ func (d *FilterDialog) show(node *explorerNode, props []filterProp, server strin
 	d.rows = make([]filterDialogRow, 0, len(props))
 	formRows := []propsheet.Row{d.headerRow()}
 	for _, p := range props {
-		names := make([]string, 0, len(filterOps))
-		for _, op := range filterOps {
-			names = append(names, op.String())
-		}
+		names := slicex.Map(filterOps, func(op filterOp) string { return op.String() })
 		r := filterDialogRow{
 			prop:  p,
 			ops:   filterOps,

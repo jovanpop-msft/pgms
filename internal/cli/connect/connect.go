@@ -27,6 +27,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgms/internal/cli/args"
 	"github.com/radix29/pgms/internal/cli/output"
@@ -67,10 +68,7 @@ var sslModes = []pgmo.SSLMode{
 // Options is the connection options a command that connects takes, after
 // --profile (or its positional profile argument).
 func Options() []spec.Option {
-	modes := make([]string, len(sslModes))
-	for i, m := range sslModes {
-		modes[i] = string(m)
-	}
+	modes := slicex.Map(sslModes, func(m pgmo.SSLMode) string { return string(m) })
 	return []spec.Option{
 		{Name: OptServer, Short: "S", Type: spec.TypeString, Env: "PGMS_SERVER",
 			Help: "Host: a name, an IP address, a Unix-socket directory, or a comma-separated list (libpq's host)"},
@@ -310,10 +308,7 @@ func usage(msg, hint string) *output.Error {
 // profileNotFound is NOT_FOUND for name, with a did-you-mean over the saved
 // profile names.
 func profileNotFound(cfg *config.Config, name string) *output.Error {
-	var names []string
-	for _, p := range cfg.Profiles() {
-		names = append(names, p.Profile)
-	}
+	names := slicex.Map(cfg.Profiles(), func(p config.Connection) string { return p.Profile })
 	hint := "Run `pgms profile list` for the saved profiles (`--all` adds unnamed recent connections)."
 	if s := args.Suggest(name, names); s != "" {
 		hint = fmt.Sprintf("Did you mean %s? ", s) + hint

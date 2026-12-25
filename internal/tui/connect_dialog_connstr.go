@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgms/internal/db"
 	"github.com/radix29/tuikit/controls"
@@ -146,10 +147,7 @@ func (d *ConnectDialog) applyConnString(s string) error {
 	d.setSSLMode(o.SSLMode)
 	d.fRootCert.SetValue(o.SSLRootCert)
 	d.setService(o.Service)
-	var props []string
-	for _, k := range slices.Sorted(maps.Keys(o.Params)) {
-		props = append(props, k+"="+o.Params[k])
-	}
+	props := slicex.Map(slices.Sorted(maps.Keys(o.Params)), func(k string) string { return k + "=" + o.Params[k] })
 	d.fExtraProps.SetText(strings.Join(props, "\n"))
 	for _, f := range d.inputFields() {
 		f.ShowFromStart()

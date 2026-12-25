@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgms/internal/db"
 	"github.com/radix29/pgms/internal/tui/gate"
@@ -175,10 +176,7 @@ func (d *PropDialog) show(sc *db.ServerConn, database, title, headerLeft, header
 	d.pages = pages()
 	d.applyFn = make(map[int]propApply, len(d.pages))
 
-	titles := make([]string, len(d.pages))
-	for i, p := range d.pages {
-		titles[i] = p.title
-	}
+	titles := slicex.Map(d.pages, func(p propPage) string { return p.title })
 	d.SetTitle(title)
 	d.SetHeader(headerLeft, headerRight)
 	d.SetPages(titles)

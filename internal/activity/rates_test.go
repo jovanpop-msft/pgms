@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 )
 
@@ -91,10 +92,7 @@ func TestDeriveDatabaseRates(t *testing.T) {
 		t.Errorf("Interval = %v, want the client's time between the reads", s.Interval)
 	}
 
-	var names []string
-	for _, p := range s.Detail.PerDatabase {
-		names = append(names, p.Database)
-	}
+	names := slicex.Map(s.Detail.PerDatabase, func(p DatabaseActivity) string { return p.Database })
 	if len(names) != 3 || names[0] != "app" || names[1] != "postgres" || names[2] != SharedCatalogs {
 		t.Errorf("PerDatabase order = %q, want app, postgres, then the shared catalogs", names)
 	}

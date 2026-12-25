@@ -3,6 +3,7 @@ package tui
 import (
 	"strings"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgms/internal/tui/gate"
 	"github.com/radix29/tuikit/controls"
 )
@@ -27,11 +28,9 @@ type newObjectEntry struct {
 
 // typeEntries are New Type ▸'s items, one per kind.
 func typeEntries() []newObjectEntry {
-	out := make([]newObjectEntry, len(ntypeKinds))
-	for i, k := range ntypeKinds {
-		out[i] = newObjectEntry{label: k.label, show: func(a *App, n *explorerNode) { a.showNewTypeDialog(n, k) }}
-	}
-	return out
+	return slicex.Map(ntypeKinds, func(k ntypeKind) newObjectEntry {
+		return newObjectEntry{label: k.label, show: func(a *App, n *explorerNode) { a.showNewTypeDialog(n, k) }}
+	})
 }
 
 // newObjectEntries are the folders with a New item. A schema group of

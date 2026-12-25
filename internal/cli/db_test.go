@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/radix29/gokit/slicex"
 )
 
 // newDBFake is contextFake with sizes and space: postgres and unlisted
@@ -41,10 +43,7 @@ func TestDBList(t *testing.T) {
 	}
 
 	_, env = runServer(t, newDBFake(), "db", "list", "-p", "dev", "--include-templates")
-	var names []string
-	for _, r := range setRows(t, env) {
-		names = append(names, strings.Fields(strings.Trim(r, "[]"))[0])
-	}
+	names := slicex.Map(setRows(t, env), func(r string) string { return strings.Fields(strings.Trim(r, "[]"))[0] })
 	if !slices.Equal(names, []string{"postgres", "secret", "template0", "unlisted"}) {
 		t.Errorf("--include-templates: %v", names)
 	}

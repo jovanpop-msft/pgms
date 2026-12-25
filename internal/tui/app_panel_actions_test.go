@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gdamore/tcell/v3"
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgms/internal/config"
 	"github.com/radix29/pgms/internal/db"
 	"github.com/radix29/tuikit/dialogs"
@@ -153,10 +154,7 @@ func openThroughDialog(t *testing.T, a *App, dir string, names ...string) {
 	t.Helper()
 	a.openQueryFile()
 	a.handleEvent(tuikittest.Key(tcell.KeyTab)) // list -> name field
-	var list []string
-	for _, n := range names {
-		list = append(list, `"`+filepath.Join(dir, n)+`"`)
-	}
+	list := slicex.Map(names, func(n string) string { return `"` + filepath.Join(dir, n) + `"` })
 	for _, r := range strings.Join(list, " ") {
 		a.handleEvent(tuikittest.Rune(r))
 	}

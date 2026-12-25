@@ -5,6 +5,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgmo/pgsql"
 	"github.com/radix29/pgms/internal/tui/sqlparse"
@@ -318,11 +319,9 @@ type completionColumn struct {
 
 // catalogColumns converts a relation's catalog columns.
 func catalogColumns(cols []pgmo.CatalogColumn) []completionColumn {
-	out := make([]completionColumn, len(cols))
-	for i, col := range cols {
-		out[i] = completionColumn{name: col.Name, typ: col.Type, notNull: col.NotNull}
-	}
-	return out
+	return slicex.Map(cols, func(col pgmo.CatalogColumn) completionColumn {
+		return completionColumn{name: col.Name, typ: col.Type, notNull: col.NotNull}
+	})
 }
 
 // completionColumnDetail is a column's popup detail: its type, "not null" when it is,

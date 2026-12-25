@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgms/internal/query"
 	"github.com/radix29/tuikit/controls"
@@ -181,10 +182,7 @@ func clientText(s *pgmo.Session) string {
 
 // pidList is a BlockedBy list as the cell shows it: "812, 815".
 func pidList(pids []int) string {
-	parts := make([]string, len(pids))
-	for i, p := range pids {
-		parts[i] = strconv.Itoa(p)
-	}
+	parts := slicex.Map(pids, strconv.Itoa)
 	return strings.Join(parts, ", ")
 }
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgms/internal/db"
 )
@@ -45,11 +46,7 @@ func (l loaderCtx) folder(t NodeType, dbName string) *explorerNode {
 
 // folders builds one folder node per type, in order.
 func (l loaderCtx) folders(dbName string, types ...NodeType) []*explorerNode {
-	out := make([]*explorerNode, len(types))
-	for i, t := range types {
-		out[i] = l.folder(t, dbName)
-	}
-	return out
+	return slicex.Map(types, func(t NodeType) *explorerNode { return l.folder(t, dbName) })
 }
 
 // database is the handle every database-scope loader reads through: a Ref,

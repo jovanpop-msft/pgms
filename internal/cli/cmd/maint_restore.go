@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 
 	"github.com/radix29/pgms/internal/cli/output"
@@ -97,10 +98,7 @@ func (d Deps) maintRestore(ctx context.Context, inv *spec.Invocation) (*output.R
 	if err != nil {
 		return res, readError(err)
 	}
-	names := make([]string, len(dbs))
-	for i, x := range dbs {
-		names[i] = x.Name
-	}
+	names := slicex.Map(dbs, func(x *pgmo.Database) string { return x.Name })
 	exists := slices.Contains(names, name)
 	res.Database = name
 

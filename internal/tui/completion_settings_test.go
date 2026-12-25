@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgms/internal/config"
 	"github.com/radix29/pgms/internal/db"
@@ -105,10 +106,7 @@ func TestCompletionSettings(t *testing.T) {
 		{"SET work_mem = DEFAULT\nSELECT | FROM app.items", "id order_id sku items"},
 	} {
 		items, _ := completeIn(t, settingsInventory(), tc.text)
-		var got []string
-		for _, it := range items {
-			got = append(got, strings.ReplaceAll(it.Label, " ", "_"))
-		}
+		got := slicex.Map(items, func(it editor.CompletionItem) string { return strings.ReplaceAll(it.Label, " ", "_") })
 		want := strings.Fields(tc.want)
 		if strings.Contains(tc.text, " a|") { // full matches first; the set is what matters
 			slices.Sort(got)

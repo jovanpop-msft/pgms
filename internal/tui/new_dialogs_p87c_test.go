@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgmo/pgmotest"
 	dbconn "github.com/radix29/pgms/internal/db"
@@ -42,12 +43,10 @@ func pressButton(t *testing.T, f *propsheet.Form, label string) {
 
 // schemasFor are schemas named names, each granting CREATE to PUBLIC.
 func schemasFor(names ...string) []*pgmo.Schema {
-	var out []*pgmo.Schema
-	for _, n := range names {
-		out = append(out, &pgmo.Schema{Name: n, Owner: "owner_role",
-			Privileges: []pgmo.PrivilegeGrant{{Grantee: "", Privilege: pgmo.PrivilegeCreate}}})
-	}
-	return out
+	return slicex.Map(names, func(n string) *pgmo.Schema {
+		return &pgmo.Schema{Name: n, Owner: "owner_role",
+			Privileges: []pgmo.PrivilegeGrant{{Grantee: "", Privilege: pgmo.PrivilegeCreate}}}
+	})
 }
 
 // text, check and pick edit f's row labelled label.

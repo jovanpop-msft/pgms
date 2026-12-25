@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gdamore/tcell/v3"
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgms/internal/activity"
 	"github.com/radix29/pgms/internal/config"
 	"github.com/radix29/pgms/internal/db"
@@ -651,10 +652,7 @@ func TestDatabaseReadBarsAreStableOnTies(t *testing.T) {
 		shuffled := slices.Clone(dbs)
 		slices.Reverse(shuffled)
 		s := activity.Sample{Detail: &activity.SampleDetail{PerDatabase: shuffled}}
-		var names []string
-		for _, b := range databaseReadBars(s) {
-			names = append(names, b.Label)
-		}
+		names := slicex.Map(databaseReadBars(s), func(b charts.Bar) string { return b.Label })
 		if first == nil {
 			first = names
 		} else if !slices.Equal(names, first) {

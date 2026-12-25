@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgmo/pgsql"
 	"github.com/radix29/pgms/internal/db"
@@ -123,10 +124,7 @@ func (d *NewTypeDialog) build(pf *ntypePrefetch) {
 			note:    "A label is a value, typed as it is stored: case and spaces are kept, no quotes needed. Their order is the type's sort order.",
 		})
 		spec = func() (func(context.Context, *pgmo.Database, string, string) error, error) {
-			var ls []string
-			for _, l := range labels.items {
-				ls = append(ls, l.label)
-			}
+			ls := slicex.Map(labels.items, func(l *nlabelItem) string { return l.label })
 			return func(ctx context.Context, db *pgmo.Database, schema, name string) error {
 				_, err := db.CreateEnumType(ctx, pgmo.CreateEnumTypeRequest{Schema: schema, Name: name, Labels: ls})
 				return err

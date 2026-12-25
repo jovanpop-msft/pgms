@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgms/internal/cli/cmd"
 )
 
@@ -19,22 +20,14 @@ func runServer(t *testing.T, c *contextFake, argv ...string) (int, map[string]an
 }
 
 func warnings(env map[string]any) []string {
-	var out []string
-	for _, w := range env["warnings"].([]any) {
-		out = append(out, w.(string))
-	}
-	return out
+	return slicex.Map(env["warnings"].([]any), func(w any) string { return w.(string) })
 }
 
 // setRows is the first result set's rows, each as fmt prints it.
 func setRows(t *testing.T, env map[string]any) []string {
 	t.Helper()
 	sets := env["resultSets"].([]any)
-	var out []string
-	for _, r := range sets[0].(map[string]any)["rows"].([]any) {
-		out = append(out, fmt.Sprint(r))
-	}
-	return out
+	return slicex.Map(sets[0].(map[string]any)["rows"].([]any), func(r any) string { return fmt.Sprint(r) })
 }
 
 func TestServerInfo(t *testing.T) {
@@ -96,10 +89,7 @@ func TestServerConfigList(t *testing.T) {
 		if exit != 0 {
 			t.Fatalf("%v: exit %d", tc.args, exit)
 		}
-		var got []string
-		for _, r := range env["resultSets"].([]any)[0].(map[string]any)["rows"].([]any) {
-			got = append(got, r.([]any)[0].(string))
-		}
+		got := slicex.Map(env["resultSets"].([]any)[0].(map[string]any)["rows"].([]any), func(r any) string { return r.([]any)[0].(string) })
 		if !slices.Equal(got, tc.want) {
 			t.Errorf("%v: %v, want %v", tc.args, got, tc.want)
 		}

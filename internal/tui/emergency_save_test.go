@@ -130,7 +130,7 @@ func TestSaveOnSignalSavesOnTheUIGoroutineAndQuits(t *testing.T) {
 		}
 		a.drainPending()
 	}()
-	paths, errs := a.saveOnSignal(syscall.SIGHUP, 10*time.Second, save)
+	paths, errs := a.saveOnSignal(syscall.SIGHUP, uiTimeout, save)
 	<-loopDone // the callback quits after it signals the save is done
 
 	assertRecovered(t, dir, paths, errs)

@@ -6,7 +6,11 @@ being done, or is blocked.
 
 ## Open work
 
-- [ ] W48 [pgms] Tag tuikit `main` (399d209 or later) and gokit (with `722e108`), then bump `go.mod`. v0.1.0 needs both; v0.3.0 and v0.0.3 are too old.
+- [ ] W48 [pgms] Tag tuikit `main` (`357623d` or later: `399d209` lacks the fixes `d3b9a4a`, a panic, and `4d12501`, a press reaching the widget under an open list) and gokit (with `d70abe7` and `slicex`), then bump `go.mod`. v0.1.0 needs both; v0.3.0 and v0.0.3 are too old.
+- [ ] W99 [both] Try three of gossms's availability group bugs here (its `docs/availability-group-fix-plan.md`, bugs 3, 5 to 7). The lab has no standby, so each needs a scratch pair of clusters.
+  - A server's identity is read once, but the pool may reconnect elsewhere after a failover: try a multi-host connection.
+  - Lag shown for a replica that is caught up, or `0s` for one that never connected: compare the dashboard's and the topology's lag columns.
+  - A role label left stale after a failover.
 - [ ] P4.13.5 [pgmo] Writes for the remaining families (e.g. FDW — pgmo `OPEN-THREADS.md`).
 - [ ] P16.2 [both] Managed PostgreSQL: AWS IAM, Cloud SQL, managed-service detection, non-superuser layouts, Entra persistence (profiles/history).
 - [ ] P16.3 [both] GSSAPI auth, `LISTEN/NOTIFY` viewer, deadlock reports from the log, `pgaudit`, writes for logical replication.

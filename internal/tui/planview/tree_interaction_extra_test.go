@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/gdamore/tcell/v3"
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgms/internal/explain"
 	"github.com/radix29/tuikit/core"
 	"github.com/radix29/tuikit/theme"
@@ -12,11 +13,7 @@ import (
 )
 
 func treeRowIDs(v *PlanView) []int {
-	ids := make([]int, len(v.treeSt.rows))
-	for i, r := range v.treeSt.rows {
-		ids[i] = r.node.ID
-	}
-	return ids
+	return slicex.Map(v.treeSt.rows, func(r treeRow) int { return r.node.ID })
 }
 
 func rectText(s *tuikittest.Screen, r core.Rect) string {

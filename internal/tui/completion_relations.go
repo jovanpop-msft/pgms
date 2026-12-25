@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgms/internal/tui/sqlparse"
 )
@@ -176,10 +177,9 @@ func (r resolver) queryColumns(q *sqlparse.Query, ctes []sqlparse.CTE, depth int
 		return cols
 	}
 	inner := resolver{inv: r.inv, path: r.path, ctes: append(append([]sqlparse.CTE{}, q.CTEs...), ctes...)}
-	refs := make([]resolvedRef, 0, len(q.From))
-	for _, ref := range q.From {
-		refs = append(refs, resolvedRef{name: ref.RefName(), cols: inner.refColumns(ref, depth+1)})
-	}
+	refs := slicex.Map(q.From, func(ref sqlparse.FromRef) resolvedRef {
+		return resolvedRef{name: ref.RefName(), cols: inner.refColumns(ref, depth+1)}
+	})
 	var cols []completionColumn
 	for _, it := range q.Select {
 		switch {

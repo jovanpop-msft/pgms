@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/gdamore/tcell/v3"
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgmo/pgmotest"
 	dbconn "github.com/radix29/pgms/internal/db"
@@ -31,10 +32,7 @@ func newOpsPane(a *App, sc *dbconn.ServerConn, objs []nodeData) *DetailBrowser {
 	pane := a.newDetailBrowser()
 	pane.SetBounds(0, 0, 80, 20)
 	pane.currentNode = &explorerNode{label: "Tables", data: nodeData{Type: NodeTables, DBName: pgmotest.DefaultDatabase, conn: sc}}
-	rows := make([][]string, len(objs))
-	for i, n := range objs {
-		rows[i] = []string{objectDataName(n)}
-	}
+	rows := slicex.Map(objs, func(n nodeData) []string { return []string{objectDataName(n)} })
 	pane.showRows([]string{"Name"}, rows, objs)
 	return pane
 }

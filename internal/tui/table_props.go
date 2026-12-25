@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgmo/pgsql"
 	"github.com/radix29/pgms/internal/db"
@@ -64,10 +65,7 @@ func objectNames(names []pgmo.ObjectName) string {
 	if len(names) == 0 {
 		return "(none)"
 	}
-	out := make([]string, len(names))
-	for i, n := range names {
-		out[i] = n.QualifiedName()
-	}
+	out := slicex.Map(names, func(n pgmo.ObjectName) string { return n.QualifiedName() })
 	return strings.Join(out, ", ")
 }
 
@@ -222,10 +220,9 @@ func grantsText(grants []pgmo.PrivilegeGrant) string {
 		}
 		held[g.Grantee] = append(held[g.Grantee], &privEdit{privilege: g.Privilege, current: st})
 	}
-	parts := make([]string, len(order))
-	for i, grantee := range order {
-		parts[i] = privGrantee{Name: grantee}.label() + ": " + privSummary(held[grantee])
-	}
+	parts := slicex.Map(order, func(grantee string) string {
+		return privGrantee{Name: grantee}.label() + ": " + privSummary(held[grantee])
+	})
 	return strings.Join(parts, "; ")
 }
 
@@ -327,10 +324,7 @@ func constraintReferencesText(c *pgmo.Constraint) string {
 	if c.Kind != pgmo.ConstraintForeignKey {
 		return "(none)"
 	}
-	cols := make([]string, len(c.ReferencedColumns))
-	for i, n := range c.ReferencedColumns {
-		cols[i] = pgsql.QuoteIdent(n)
-	}
+	cols := slicex.Map(c.ReferencedColumns, pgsql.QuoteIdent)
 	return c.ReferencedTable.QualifiedName() + " (" + strings.Join(cols, ", ") + ")"
 }
 
@@ -346,10 +340,7 @@ func foreignKeyActionsText(c *pgmo.Constraint) string {
 // the selected one's detail below.
 func constraintsForm(cons []*pgmo.Constraint) *propsheet.Form {
 	headers := []string{"Name", "Type", "Definition"}
-	data := make([][]string, len(cons))
-	for i, c := range cons {
-		data[i] = []string{c.Name, c.Kind.String(), c.Definition}
-	}
+	data := slicex.Map(cons, func(c *pgmo.Constraint) []string { return []string{c.Name, c.Kind.String(), c.Definition} })
 	grid := controls.NewDataGrid()
 	grid.SetData(headers, data)
 	grid.SetCellCursor(true)
@@ -373,10 +364,7 @@ func constraintsForm(cons []*pgmo.Constraint) *propsheet.Form {
 	block := propsheet.NewStaticBlock(rows...)
 	block.BindGrid(grid, func(row int) []string {
 		c := cons[row]
-		cols := make([]string, len(c.Columns))
-		for j, n := range c.Columns {
-			cols[j] = pgsql.QuoteIdent(n)
-		}
+		cols := slicex.Map(c.Columns, pgsql.QuoteIdent)
 		return []string{c.Name, c.Kind.String(), c.Definition, orDash(strings.Join(cols, ", ")), orDash(c.Index),
 			constraintReferencesText(c), foreignKeyActionsText(c), boolStr(c.Deferrable), boolStr(c.InitiallyDeferred),
 			boolStr(c.Validated), boolStr(c.Enforced), inheritedText(c.IsLocal, c.InheritCount), boolStr(c.NoInherit),

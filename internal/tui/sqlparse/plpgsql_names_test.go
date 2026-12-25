@@ -3,6 +3,8 @@ package sqlparse
 import (
 	"slices"
 	"testing"
+
+	"github.com/radix29/gokit/slicex"
 )
 
 // An argument list as CREATE FUNCTION takes it: modes on either side of the
@@ -25,10 +27,7 @@ func TestPLRoutineAt(t *testing.T) {
 	} {
 		buf := []rune(tc.text)
 		r := PLRoutineAt(buf, 0, len(buf))
-		var got []string
-		for _, p := range r.Parameters {
-			got = append(got, p.Name+":"+p.Type)
-		}
+		got := slicex.Map(r.Parameters, func(p PLVariable) string { return p.Name + ":" + p.Type })
 		if !slices.Equal(got, tc.want) || r.Trigger != tc.trigger {
 			t.Errorf("%s: %q trigger %v, want %q %v", tc.text, got, r.Trigger, tc.want, tc.trigger)
 		}

@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgmo/pgsql"
 	"github.com/radix29/pgms/internal/db"
@@ -49,15 +50,8 @@ func fetchNewRoutinePrefetch(ctx context.Context, sc *db.ServerConn, at fetchSco
 
 // languageRow is the Language picker, at plpgsql when there, else sql.
 func languageRow(langs []*pgmo.Language) *propsheet.SelectRow {
-	names := make([]string, len(langs))
-	for i, l := range langs {
-		names[i] = l.Name
-	}
-	at := slices.Index(names, "plpgsql")
-	if at < 0 {
-		at = max(slices.Index(names, "sql"), 0)
-	}
-	return propsheet.Select("Language", names, at)
+	names := slicex.Map(langs, func(l *pgmo.Language) string { return l.Name })
+	return propsheet.Select("Language", names, slicex.IndexOr(names, "plpgsql", slicex.IndexOr(names, "sql", 0)))
 }
 
 // languageRefusal is why the connected role may not write a routine in
@@ -101,10 +95,7 @@ func argumentModes(function bool) []pgmo.ArgumentMode {
 func argumentsPage(function bool) (*itemList[nargItem], *propsheet.Form) {
 	var l *itemList[nargItem]
 	modes := argumentModes(function)
-	labels := make([]string, len(modes))
-	for i, m := range modes {
-		labels[i] = m.String()
-	}
+	labels := slicex.Map(modes, func(m pgmo.ArgumentMode) string { return m.String() })
 	mode := propsheet.Select("Mode", labels, 0)
 	dataType := propsheet.Text("Data type", "", 30)
 	def := propsheet.Text("Default", "", 40)
@@ -417,10 +408,7 @@ func (d *NewProcedureDialog) build(pf *nroutinePrefetch) {
 	ref := func() *pgmo.Procedure {
 		// With their modes, as an overload may take an OUT argument's type as an
 		// input (pgmo's SignatureArguments).
-		var signature []string
-		for _, a := range req.Arguments {
-			signature = append(signature, a.Mode.String()+" "+a.Type)
-		}
+		signature := slicex.Map(req.Arguments, func(a pgmo.RoutineArgumentSpec) string { return a.Mode.String() + " " + a.Type })
 		return sc.Server.DatabaseRef(dbName).ProcedureRef(req.Schema, req.Name, signature)
 	}
 	d.applyFns[0] = func(ctx context.Context) error {

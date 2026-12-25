@@ -4,15 +4,13 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/radix29/gokit/slicex"
 )
 
 func tableNameTexts(sql string) []string {
 	buf := []rune(sql)
-	var got []string
-	for _, n := range TableNames(buf) {
-		got = append(got, string(buf[n.Start:n.End]))
-	}
-	return got
+	return slicex.Map(TableNames(buf), func(n TableName) string { return string(buf[n.Start:n.End]) })
 }
 
 var tableNameCases = []struct {

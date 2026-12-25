@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/radix29/gokit/export"
+	"github.com/radix29/gokit/slicex"
 )
 
 // Cells are the server's own text output for every type (ResultSet), which
@@ -103,20 +104,12 @@ func (rs ResultSet) Kinds() []ColumnKind {
 
 // kindsOf maps type OIDs to their kinds.
 func kindsOf(oids []uint32) []ColumnKind {
-	kinds := make([]ColumnKind, len(oids))
-	for i, oid := range oids {
-		kinds[i] = KindOf(oid)
-	}
-	return kinds
+	return slicex.Map(oids, KindOf)
 }
 
 // ExportKinds is each column's export.Kind, parallel to Columns.
 func ExportKinds(oids []uint32) []export.Kind {
-	kinds := make([]export.Kind, len(oids))
-	for i, oid := range oids {
-		kinds[i] = KindOf(oid).ExportKind()
-	}
-	return kinds
+	return slicex.Map(oids, func(oid uint32) export.Kind { return KindOf(oid).ExportKind() })
 }
 
 // typeNamesQuery names types by OID, without a typmod (a column's

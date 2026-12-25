@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/gdamore/tcell/v3"
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgmo/pgmotest"
 	dbconn "github.com/radix29/pgms/internal/db"
@@ -264,11 +265,7 @@ func nroleDialog(t *testing.T, sc *dbconn.ServerConn, login bool) *NewRoleDialog
 
 // gridRoles is a toggle grid's first column.
 func gridRoles(g *propsheet.ToggleGridRow) []string {
-	var out []string
-	for _, row := range g.Text() {
-		out = append(out, row[0])
-	}
-	return out
+	return slicex.Map(g.Text(), func(row []string) string { return row[0] })
 }
 
 // New Role: one CREATE ROLE with the attributes changed from CREATE ROLE's
@@ -595,10 +592,7 @@ func TestNewExtensionBrowsingKeepsTheChoices(t *testing.T) {
 // Only what the database has not installed is offered.
 func TestNotInstalled(t *testing.T) {
 	all := []*pgmo.AvailableExtension{{Name: "a"}, {Name: "b", InstalledVersion: "1.0"}, {Name: "c"}}
-	var got []string
-	for _, e := range notInstalled(all) {
-		got = append(got, e.Name)
-	}
+	got := slicex.Map(notInstalled(all), func(e *pgmo.AvailableExtension) string { return e.Name })
 	if !slices.Equal(got, []string{"a", "c"}) {
 		t.Errorf("offered %q", got)
 	}

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgmo/pgsql"
 
@@ -298,10 +299,7 @@ func (d Deps) dbSet(ctx context.Context, inv *spec.Invocation) (*output.Result, 
 	}
 	// The values before, read now: a pgmo setter updates db's own fields as
 	// it succeeds.
-	was := make([]*string, len(changes))
-	for i, c := range changes {
-		was[i] = c.current(db)
-	}
+	was := slicex.Map(changes, func(c dbSetChange) *string { return c.current(db) })
 
 	done := 0 // changes applied
 	apply := func(ctx context.Context) error {
@@ -354,10 +352,7 @@ func (d Deps) dbSet(ctx context.Context, inv *spec.Invocation) (*output.Result, 
 	set.TotalRowCount = len(set.Rows)
 	res.Sets = []output.Set{set}
 	if werr != nil && done+1 < len(changes) {
-		var skipped []string
-		for _, c := range changes[done+1:] {
-			skipped = append(skipped, c.label())
-		}
+		skipped := slicex.Map(changes[done+1:], func(c dbSetChange) string { return c.label() })
 		res.Warnings = append(res.Warnings, fmt.Sprintf("Not attempted after %s failed: %s.",
 			changes[done].label(), strings.Join(skipped, ", ")))
 	}

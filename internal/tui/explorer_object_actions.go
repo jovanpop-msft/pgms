@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgmo/pgsql"
 	"github.com/radix29/pgms/internal/db"
@@ -417,12 +418,11 @@ func (a *App) moveObjectToSchema(node *explorerNode) {
 					pgsql.QuoteIdent(d.Schema), pgsql.QuoteIdent(d.DBName)))
 				return
 			}
-			items := make([]controls.MenuItem, 0, len(names))
-			for _, name := range names {
-				items = append(items, controls.MenuItem{Label: name, Action: func() {
+			items := slicex.Map(names, func(name string) controls.MenuItem {
+				return controls.MenuItem{Label: name, Action: func() {
 					a.confirmMoveToSchema(sc, node, op, name, valid)
-				}})
-			}
+				}}
+			})
 			a.setStatus("")
 			a.contextMenu.Show(x, y+1, items)
 			a.contextMenu.MarkContext()

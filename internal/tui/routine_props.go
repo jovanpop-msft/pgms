@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgmo/pgsql"
 	"github.com/radix29/pgms/internal/db"
@@ -220,10 +221,7 @@ func enumSelect[T interface {
 		vals = append(vals, current)
 		sel = len(vals) - 1
 	}
-	labels := make([]string, len(vals))
-	for i, v := range vals {
-		labels[i] = v.String()
-	}
+	labels := slicex.Map(vals, func(v T) string { return v.String() })
 	return propsheet.Select(label, labels, sel), vals
 }
 

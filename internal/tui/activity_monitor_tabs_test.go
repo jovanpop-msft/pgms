@@ -246,7 +246,7 @@ func TestActivityMonitorAppClipboardFollowsHostedPage(t *testing.T) {
 					if got != want {
 						t.Fatalf("Ctrl+C copied %q, want %q", got, want)
 					}
-				case <-time.After(5 * time.Second):
+				case <-time.After(uiTimeout):
 					t.Fatal("Ctrl+C did not reach the clipboard")
 				}
 			}

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgmo/pgsql"
 	"github.com/radix29/pgms/internal/db"
@@ -76,10 +77,7 @@ func NewNewSequenceDialog(app *App) *NewSequenceDialog {
 // starts at: start (the schema group it was opened from) when there, else
 // public, else the first.
 func schemaPickerItems(schemas []*pgmo.Schema, start string) ([]string, int) {
-	names := make([]string, len(schemas))
-	for i, s := range schemas {
-		names[i] = s.Name
-	}
+	names := slicex.Map(schemas, func(s *pgmo.Schema) string { return s.Name })
 	for _, want := range []string{start, "public"} {
 		if i := slices.Index(names, want); want != "" && i >= 0 {
 			return names, i

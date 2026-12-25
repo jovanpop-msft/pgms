@@ -4,6 +4,7 @@ import (
 	"context"
 	"strconv"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgms/internal/db"
 	"github.com/radix29/tuikit/controls"
@@ -34,11 +35,7 @@ func findSchema(ctx context.Context, sc *db.ServerConn, dbName, schema string) (
 
 // roleNames lists every role's name, the Owner picker's items.
 func roleNames(roles []*pgmo.Role) []string {
-	names := make([]string, len(roles))
-	for i, r := range roles {
-		names[i] = r.Name
-	}
-	return names
+	return slicex.Map(roles, func(r *pgmo.Role) string { return r.Name })
 }
 
 // ownerRow is a General page's Owner: a picker over every role, or the owner as

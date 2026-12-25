@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/radix29/gokit/export"
+	"github.com/radix29/gokit/slicex"
 )
 
 // feed streams sets into s as the executor would: BeginTypedSet, Row with a
@@ -372,10 +373,7 @@ func TestRecordsAreTheExportWriters(t *testing.T) {
 			sep = export.TSV
 		}
 		rw := export.NewRecordWriter(&want, sep)
-		names := []string{}
-		for _, c := range set.Columns {
-			names = append(names, c.Name)
-		}
+		names := slicex.Map(set.Columns, func(c Column) string { return c.Name })
 		rw.BeginSet(names)
 		for _, row := range set.Rows {
 			cells, isNull := make([]string, len(row)), make([]bool, len(row))

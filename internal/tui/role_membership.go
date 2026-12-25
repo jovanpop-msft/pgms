@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgms/internal/db"
 	"github.com/radix29/pgms/internal/tui/gate"
@@ -360,10 +361,7 @@ func pageRoleMembership(sc *db.ServerConn, name string, memberOf bool) propPage 
 			facts := gate.FactsOf(sc)
 			reason := gate.ReadOnlyReasonAny(facts, targets, gate.RoleGrantRights()...)
 			if reason == "" {
-				rowRoles := make([]*pgmo.Role, len(rows))
-				for i, r := range rows {
-					rowRoles[i] = byName[r.other]
-				}
+				rowRoles := slicex.Map(rows, func(r *membershipRow) *pgmo.Role { return byName[r.other] })
 				if note := lockUngrantable(grid, facts, rowRoles); note != nil {
 					f.Add(note)
 				}

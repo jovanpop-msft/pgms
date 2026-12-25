@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgms/internal/activity"
 	"github.com/radix29/pgms/internal/tui/dashboard"
 	"github.com/radix29/tuikit/charts"
@@ -120,11 +121,9 @@ func waitEventBars(s activity.Sample) []charts.Bar {
 	}
 	colors := waitColors()
 	events := s.Detail.WaitEvents[:min(len(s.Detail.WaitEvents), maxWaitEvents)]
-	bars := make([]charts.Bar, 0, len(events))
-	for _, e := range events {
-		bars = append(bars, charts.Bar{Label: e.Label(), Value: float64(e.Sessions), Color: colors[e.Category]})
-	}
-	return bars
+	return slicex.Map(events, func(e activity.WaitEvent) charts.Bar {
+		return charts.Bar{Label: e.Label(), Value: float64(e.Sessions), Color: colors[e.Category]}
+	})
 }
 
 // databaseReadBars names the databases reading most blocks from outside
@@ -141,9 +140,7 @@ func databaseReadBars(s activity.Sample) []charts.Bar {
 		return cmp.Or(cmp.Compare(b.BlocksReadSec, a.BlocksReadSec), strings.Compare(a.Database, b.Database))
 	})
 	busiest = busiest[:min(len(busiest), maxDatabaseBars)]
-	bars := make([]charts.Bar, 0, len(busiest))
-	for _, db := range busiest {
-		bars = append(bars, charts.Bar{Label: db.Database, Value: db.BlocksReadSec, Color: cyan})
-	}
-	return bars
+	return slicex.Map(busiest, func(db activity.DatabaseActivity) charts.Bar {
+		return charts.Bar{Label: db.Database, Value: db.BlocksReadSec, Color: cyan}
+	})
 }

@@ -9,6 +9,7 @@ import (
 
 	"github.com/gdamore/tcell/v3"
 	"github.com/gdamore/tcell/v3/vt"
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgms/internal/config"
 	"github.com/radix29/pgms/internal/query"
 )
@@ -304,11 +305,7 @@ func sortedColumn(t *testing.T, oid uint32, cells ...string) []string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out := make([]string, len(perm))
-	for i, r := range perm {
-		out[i] = cells[r]
-	}
-	return out
+	return slicex.Map(perm, func(r int) string { return cells[r] })
 }
 
 // numeric cells compare by their digits, exactly: values a float64 rounds to

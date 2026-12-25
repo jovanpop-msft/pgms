@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/gdamore/tcell/v3"
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/tuikit/controls"
 	"github.com/radix29/tuikit/core"
 	"github.com/radix29/tuikit/tuikittest"
@@ -19,11 +20,7 @@ import (
 
 // statusLabels is the current row's actions by full label, Help to Quit.
 func statusLabels(a *App) []string {
-	var labels []string
-	for _, action := range a.statusActions() {
-		labels = append(labels, action.Label)
-	}
-	return labels
+	return slicex.Map(a.statusActions(), func(action statusAction) string { return action.Label })
 }
 
 // drawStatusRow draws the button row alone, w columns wide, as App.draw

@@ -431,7 +431,7 @@ func TestFormatDocumentAsyncEditCancelsRun(t *testing.T) {
 		if err != context.Canceled {
 			t.Fatalf("formatter saw %v, want context.Canceled", err)
 		}
-	case <-time.After(5 * time.Second):
+	case <-time.After(uiTimeout):
 		close(release)
 		t.Fatal("typing did not cancel the running format")
 	}
@@ -494,7 +494,7 @@ func BenchmarkFormatJobCurrentLargeSelection(b *testing.B) {
 // this goroutine, the way Run would.
 func waitAndDrain(t *testing.T, a *App) {
 	t.Helper()
-	for range 400 {
+	for deadline := time.Now().Add(uiTimeout); time.Now().Before(deadline); {
 		if a.wake.Pending() > 0 {
 			a.drainPending()
 			return

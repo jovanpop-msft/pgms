@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgmo/pgsql"
 
@@ -152,10 +153,7 @@ func (d Deps) securityRoleRemoveMember(ctx context.Context, inv *spec.Invocation
 			if len(left) == 0 {
 				return ""
 			}
-			names := make([]string, len(left))
-			for i, g := range left {
-				names[i] = pgsql.QuoteIdent(g.Grantor)
-			}
+			names := slicex.Map(left, func(g pgmo.RoleMembership) string { return pgsql.QuoteIdent(g.Grantor) })
 			return fmt.Sprintf("Read back, %s is %s, granted by %s: --granted-by names the grant to revoke.",
 				member, what, strings.Join(names, ", "))
 		},
