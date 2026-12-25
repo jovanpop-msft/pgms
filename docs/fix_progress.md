@@ -36,6 +36,12 @@ any decision taken; what could not be decided is under § Needs the author.
    show. It asks first now, naming the role and the columns. *Decision:* "may
    lose", as a column grant made by another grantor stays. The command line
    already counted them.
+5. **Properties and the New dialogs dropped the server's warnings** (pgmo,
+   pgms). A role holding the grant option for SELECT alone that granted UPDATE
+   on the Privileges page read "Properties saved": the server grants nothing and
+   says so only as a WARNING. pgmo's new `WithNotices` delivers what a write
+   raises; the success message carries the first two warnings now. *Decision:*
+   warnings only, as a NOTICE says what the write did.
 
 ## Needs the author
 

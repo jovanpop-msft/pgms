@@ -7,6 +7,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/tuikit/propsheet"
 )
@@ -79,6 +80,35 @@ func (n *applyNotes) text() string {
 	return strings.Join(n.notes, " ")
 }
 
+// maxApplyWarnings is how many of the server's warnings a run reports: a REVOKE
+// that revoked nothing warns once more for each column.
+const maxApplyWarnings = 2
+
+// noteWarnings is ctx with the server's warnings noted for the run's success
+// report. It accepts a GRANT the role may not make with a warning alone, so
+// "saved" by itself would be wrong.
+func noteWarnings(ctx context.Context) context.Context {
+	return pgmo.WithNotices(ctx, warningNotes(func(msg string) { noteApply(ctx, msg) }))
+}
+
+// warningNotes hands note the first warnings of a run, and once that there were
+// more. A plain NOTICE is not one: it says what the write did.
+func warningNotes(note func(string)) pgmo.NoticeHandler {
+	seen := 0
+	return func(n *pgconn.Notice) {
+		if n.SeverityUnlocalized != "WARNING" {
+			return
+		}
+		seen++
+		switch {
+		case seen <= maxApplyWarnings:
+			note("Server warning: " + n.Message + ".")
+		case seen == maxApplyWarnings+1:
+			note("There were more warnings.")
+		}
+	}
+}
+
 // applyProgress is how far runApplySteps got, and which steps reached the
 // server. A step is committed once a statement executed: a later failure leaves
 // the server changed, and a page keeping its edits would re-send them.
@@ -120,6 +150,7 @@ func runApplySteps(ctx context.Context, fns []propApply) (applyProgress, error) 
 			rights.Store(true)
 		}
 	})
+	ctx = noteWarnings(ctx)
 	p := applyProgress{scripted: pgmo.Scripting(ctx)}
 	for i, fn := range fns {
 		if fn == nil {

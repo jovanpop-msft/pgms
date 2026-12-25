@@ -117,6 +117,7 @@ func ValidateEntra(draft EntraDraft) (*EntraConfig, error) {
 		return nil, errors.New("connection configuration failed; check Root Certificate and explicit connection fields")
 	}
 	pgmo.UseCancelRequests(&pool.ConnConfig.Config)
+	pgmo.UseNoticeRouting(&pool.ConnConfig.Config)
 	cfg.pool = pool
 	return cfg, nil
 }
