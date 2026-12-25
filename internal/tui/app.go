@@ -453,7 +453,15 @@ func (a *App) draw() {
 	if r := a.statusRect; r.W > 0 {
 		statusStyle := theme.StyleStatusBar()
 		core.FillRect(s, r, ' ', statusStyle)
-		core.DrawTextLine(s, 1, r.Y, r.W-2, statusStyle, a.statusText+a.runningTasksSuffix())
+		textW := r.W - 2
+		if pos := a.caretPosition(); pos != "" {
+			// On a narrow terminal the message needs the row more.
+			if posW := core.DisplayWidth(pos); posW*3 <= textW {
+				core.DrawTextRight(s, 1, r.Y, textW, statusStyle, pos)
+				textW -= posW + 2
+			}
+		}
+		core.DrawTextLine(s, 1, r.Y, textW, statusStyle, a.statusText+a.runningTasksSuffix())
 	}
 	a.drawStatusMenu(s)
 	a.panels.DrawContent(s)
@@ -495,6 +503,19 @@ func (a *App) draw() {
 	a.contextMenu.DrawOverlay(s)
 
 	s.Show()
+}
+
+// caretPosition is the active query editor's caret for the right end of the
+// status bar, "" when the active panel has no query editor. Both numbers are
+// 1-based; the column is the drawn one, as SSMS's Col is (a tab counts as its
+// width).
+func (a *App) caretPosition() string {
+	qp := a.activeQueryPanel()
+	if qp == nil {
+		return ""
+	}
+	row, _ := qp.editor.CursorPos()
+	return fmt.Sprintf("Ln %d, Col %d", row+1, qp.editor.CursorColumn()+1)
 }
 
 // quit tears the screen down unconditionally — Fini closes EventQ(), ending

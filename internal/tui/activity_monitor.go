@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"time"
@@ -267,8 +268,28 @@ func NewActivityMonitor(app *App, sc *db.ServerConn) *ActivityMonitor {
 	return am
 }
 
-// Title implements Panel.
-func (am *ActivityMonitor) Title() string { return "Activity Monitor" }
+// Title implements Panel. With several Activity Monitors open it is shortened
+// and names its server, so their tabs can be told apart.
+func (am *ActivityMonitor) Title() string {
+	first := am.app.panels.FindIndex(isActivityMonitor)
+	if first < 0 || am.app.panels.FindIndex(func(p layout.Panel) bool {
+		return isActivityMonitor(p) && p != am.app.panels.PanelAt(first)
+	}) < 0 {
+		return "Activity Monitor"
+	}
+	return "ActMon — " + shortServerName(am.app.profileOf(am.conn.Opts), am.conn, listNameMax)
+}
+
+// ListPreview implements layout.ListPreviewer: the server in full, which the
+// title may cut.
+func (am *ActivityMonitor) ListPreview() string {
+	return "Activity Monitor - " + cmp.Or(am.app.profileOf(am.conn.Opts), am.conn.Address())
+}
+
+func isActivityMonitor(p layout.Panel) bool {
+	_, ok := p.(*ActivityMonitor)
+	return ok
+}
 
 // SetActive implements Activatable.
 func (am *ActivityMonitor) SetActive(v bool) {

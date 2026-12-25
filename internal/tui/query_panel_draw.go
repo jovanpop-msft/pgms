@@ -9,6 +9,7 @@ import (
 
 	"github.com/gdamore/tcell/v3"
 	"github.com/radix29/pgms/internal/config"
+	"github.com/radix29/pgms/internal/db"
 	"github.com/radix29/pgms/internal/query"
 	"github.com/radix29/tuikit/core"
 	"github.com/radix29/tuikit/theme"
@@ -107,18 +108,23 @@ func (p *QueryPanel) connInfoParts() (text, action string) {
 const headerNameMax = 20
 
 // headerServerName is the server's name for the connection bar and the tab
-// drop-down, at most limit columns: the profile, else the host[:port] the
-// connection is on (an Azure or Fabric host cut to its first label), else the
-// service it was opened through.
+// drop-down, at most limit columns.
 func (p *QueryPanel) headerServerName(limit int) string {
+	return shortServerName(p.profile, p.conn, limit)
+}
+
+// shortServerName is sc's name in at most limit columns: the profile, else the
+// host[:port] the connection is on (an Azure or Fabric host cut to its first
+// label), else the service it was opened through.
+func shortServerName(profile string, sc *db.ServerConn, limit int) string {
 	switch {
-	case p.profile != "":
-		return headerName(p.profile, "", limit)
-	case p.conn.Opts.Host == "":
-		return headerName(connectTarget(p.conn.Opts), "", limit)
+	case profile != "":
+		return headerName(profile, "", limit)
+	case sc.Opts.Host == "":
+		return headerName(connectTarget(sc.Opts), "", limit)
 	}
-	_, port := p.conn.Endpoint()
-	return headerName(p.conn.ShortAddress(), config.HostPort("", port), limit)
+	_, port := sc.Endpoint()
+	return headerName(sc.ShortAddress(), config.HostPort("", port), limit)
 }
 
 // headerName is name, or when it is wider than limit its first columns, "..."

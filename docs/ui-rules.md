@@ -379,6 +379,11 @@ Added as code lands.
 - **Ctrl+Insert, Shift+Delete and Shift+Insert are Ctrl+C/X/V** (gossms
   `e7d8b25`), handled beside them in `App.handleKey`, on exactly those
   modifiers. Shift+Delete with nothing selected stays a plain Delete.
+- **Copy and Cut with nothing selected take the editor's current line**
+  (gossms `74eda3f`): `lineClipboardTarget`, through
+  `core.ClipboardLineTarget`. The right-click menu does not: the click leaves
+  the caret where it was. Edit's items use the target's `CanCut`, `CanPaste`,
+  `CanUndo` and `CanRedo`, so each is grey while it would do nothing.
 - **An edited `InputField` owns Ctrl+Z**, also once its history is used up, so
   one press too many can't revert a Properties page; an unedited one still
   leaves the key to Revert.
