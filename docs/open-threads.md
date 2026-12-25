@@ -145,15 +145,15 @@ Offline tests pass; Browser is live-tested on Azure PostgreSQL and MSIT Fabric.
   New Role or New Database. Owner and Member Of pickers are not narrowed to
   what the server will accept.
 - The selection does not follow a created object.
-- New Policy does not warn that `TO x, PUBLIC` stores PUBLIC alone.
+- New Policy says that `TO x, PUBLIC` stores PUBLIC alone only once it is
+  created (the server's warning).
 
 ## Editor and completion
 
 - Completion is O(script) per keystroke (lines are flattened each call).
 - In a New dialog's editor Tab leaves the editor (tuikit `propsheet.EditorRow`).
   Ctrl+R reloads in the query panel only.
-- Not resolved: `U&"…"` names, a parenthesised join's alias, recursive CTE
-  `SEARCH`/`CYCLE` columns, temporary tables.
+- Not resolved: `U&"…"` names, a parenthesised join's alias, temporary tables.
 - Routine bodies: nothing in single-quoted bodies or nested dollar quotes; no
   `sql` parameters; no `f.p_id`, record or composite fields, `RAISE … USING`,
   `GET DIAGNOSTICS` items, condition names, `%ROWTYPE`.

@@ -88,3 +88,15 @@ Nothing open.
   446 scripts (90,845 statements): the only differences are psql's own (its
   variables and inline meta-commands, COPY's rows).
 - `data export` and `import` of odd names and values in CSV, TSV and JSON Lines.
+- Fix 1 again over the regression database's functions and operators, pg15 and
+  pg18: nothing is lost now.
+- pgms's live tests on pg15 and pg18, and its unit tests on Windows.
+
+## Stopped here
+
+The author stopped the loop on 2026-12-25, before it ran out of places to look.
+
+Not checked: privilege grids, Parameters lists and the Comment editor edited on
+every kind of object and read back; the pg_cron folder, Signal and Back Up
+Globals in the TUI as a role that is not a superuser; whether gossms drops a
+typed list name as fix 2 describes.
