@@ -60,6 +60,13 @@ func TestDumpArgs(t *testing.T) {
 			err: "ignores the schema patterns"},
 		{name: "tables and excluded schemas", c: c18, o: DumpOptions{Path: "a", ExcludeSchemas: []string{"s"}, Tables: []string{"*.t"}},
 			err: "ignores the schema patterns"},
+		// pg_dump sends its patterns, UTF-8, in the encoding of the dump.
+		{name: "a pattern past ASCII, LATIN1", c: c18, o: DumpOptions{Path: "a", ExcludeTableData: []string{"tablé"}, Encoding: "LATIN1"},
+			want: []string{"--format=custom", "--file=F", "--exclude-table-data=tablé", "--encoding=UTF8", "--verbose"}},
+		{name: "an ASCII pattern, LATIN1", c: c18, o: DumpOptions{Path: "a", ExcludeTables: []string{"t"}, Encoding: "LATIN1"},
+			want: []string{"--format=custom", "--file=F", "--exclude-table=t", "--verbose"}},
+		{name: "a pattern past ASCII, SQL_ASCII", c: c18, o: DumpOptions{Path: "a", ExcludeTables: []string{"é"}, Encoding: "SQL_ASCII"},
+			want: []string{"--format=custom", "--file=F", "--exclude-table=é", "--verbose"}},
 		{name: "one job is no flag", c: c18, o: DumpOptions{Format: FormatDirectory, Path: "d", Jobs: 1},
 			want: []string{"--format=directory", "--file=F", "--verbose"}},
 		{name: "plain data-only zstd", c: c18, o: DumpOptions{Format: FormatPlain, Path: "a.sql",

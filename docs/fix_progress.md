@@ -109,6 +109,12 @@ any decision taken; what could not be decided is under § Needs the author.
     been prepared, and those drop it. Its reads are not prepared now, so
     `pg_prepared_statements` lists only the script's own.
 
+18. **A backup's include or exclude pattern past ASCII matched nothing in a
+    database of another encoding** (pgms), so an excluded table was in the dump.
+    `pg_dump` sends its patterns, which are UTF-8, in the encoding it dumps in.
+    *Decision:* such a dump alone is written in UTF-8 (`--encoding=UTF8`); any
+    other stays in the database's own, whose every byte can be dumped.
+
 ## Needs the author
 
 Nothing open.

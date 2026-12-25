@@ -79,6 +79,9 @@ type BackupDialog struct {
 	// the next generated destination goes (backupDir).
 	lastDir string
 
+	// encodings are the listed databases' own, by name (DumpOptions.Encoding).
+	encodings map[string]string
+
 	// dbListRun is the Database dropdown's fetch and toolRun the search for
 	// pg_dump; both superseded by each showing and abandoned by Hide.
 	dbListRun latest
@@ -220,6 +223,7 @@ func (d *BackupDialog) show(sc *db.ServerConn, dbName string) {
 	d.setFormButtons()
 	d.pgDump, d.toolErr = nil, nil
 	d.confirmedDest = ""
+	d.encodings = nil
 	d.SetTitle("Back Up Database")
 
 	var items []string
@@ -427,6 +431,10 @@ func (d *BackupDialog) loadDatabases() {
 			if err != nil {
 				d.setStatusMsg(fmt.Sprintf("Load databases: %v", err), true)
 				return
+			}
+			d.encodings = map[string]string{}
+			for _, x := range dbs {
+				d.encodings[x.Name] = x.Encoding
 			}
 			d.setDatabaseItems(backupDatabases(dbs))
 		})
