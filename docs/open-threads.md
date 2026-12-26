@@ -161,8 +161,9 @@ Offline tests pass; Browser is live-tested on Azure PostgreSQL and MSIT Fabric.
   languages, access methods, triggers, policies, attributes, domain
   constraints, and columns ahead of their table.
 - Not offered either: system columns (`ctid`, `tableoid`), a select list's own
-  names in `ORDER BY` and `GROUP BY`, `old.` and `new.` in `RETURNING` (18), and
-  an outer query's columns without its alias.
+  names in `ORDER BY` and `GROUP BY`, `old.` and `new.` in `RETURNING` (18), an
+  outer query's columns without its alias, a composite column's fields, and
+  `ONLY`, `CURRENT_DATE` and the grammar's other words that no catalog lists.
 - Parameters: none for a routine's `SET`, `GRANT SET ON PARAMETER`, string
   values, `SET TRANSACTION`, or extensions loaded only in the tab's session.
 - `*` expansion gives up on NATURAL joins, aliased parenthesised joins,

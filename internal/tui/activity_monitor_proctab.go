@@ -394,7 +394,7 @@ func signalStatus(pid int, sig procSignal, delivered bool, err error, cancelled 
 		// refresh shows which.
 		return fmt.Sprintf("%s of process %d cancelled", sig.title(), pid)
 	case err != nil:
-		return fmt.Sprintf("%s of process %d failed: %s", sig.title(), pid, firstErrorLine(err.Error()))
+		return fmt.Sprintf("%s of process %d failed: %s", sig.title(), pid, errorLine(err.Error()))
 	case !delivered && sig == procTerminate:
 		return fmt.Sprintf("Process %d has not exited: it had ended, is not a backend process, or is still exiting", pid)
 	case !delivered:
@@ -589,7 +589,7 @@ func (pt *amProcTab) applyResult(res procResult, err error, at time.Time) {
 	pt.busy = false
 	defer pt.am.buildTools()
 	if err != nil {
-		pt.setStatus(firstErrorLine(err.Error()))
+		pt.setStatus(errorLine(err.Error()))
 		return
 	}
 	pt.sampleAt = at

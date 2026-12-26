@@ -111,7 +111,7 @@ func (d *TopologyDashboard) refreshTopologyRows() {
 		status = "Collection in progress…"
 	}
 	if d.err != nil {
-		status = "Collection failed: " + firstErrorLine(d.err.Error())
+		status = "Collection failed: " + errorLine(d.err.Error())
 	}
 	d.grid.SetStatus(status)
 	if d.hasSnapshot {
@@ -259,7 +259,7 @@ func topologyDisplayRows(snapshot topology.Snapshot, knownLabels ...map[string]s
 		if label == "" {
 			label = failure.ConnectionID
 		}
-		rows = append(rows, topologyDisplayRow{kind: "Collection error", label: label, status: string(failure.State) + " · " + firstErrorLine(failure.Message), connectionError: &failure})
+		rows = append(rows, topologyDisplayRow{kind: "Collection error", label: label, status: string(failure.State) + " · " + errorLine(failure.Message), connectionError: &failure})
 	}
 	return rows
 }

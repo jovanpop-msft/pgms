@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -243,7 +244,7 @@ func connectTarget(opts config.Connection) string {
 // attempt is still wanted, in an alert.
 func (a *App) reportConnectError(target string, err error, wanted bool) {
 	cause := err.Error()
-	a.setStatus(fmt.Sprintf("Connection error [%s]: %s", target, firstErrorLine(cause)))
+	a.setStatus(fmt.Sprintf("Connection error [%s]: %s", target, errorLine(cause)))
 	if strings.Contains(cause, "\n") {
 		// The status bar has one line; the log and status history keep the rest.
 		a.logStatus("connect to %s: %s", target, cause)
@@ -269,15 +270,21 @@ func (a *App) rememberConnection(opts config.Connection) {
 	})
 }
 
-// firstErrorLine is an error's first non-blank line, for the one-row status
-// bar.
-func firstErrorLine(msg string) string {
+// errorLine is an error's first non-blank line, for the one-row status bar. A
+// failed connect that was tried more than once (sslmode=prefer, a host list)
+// has only a heading there and each try's reason on a line of its own: its last
+// is the answer, as a try the server refuses ends the rest.
+func errorLine(msg string) string {
+	first, last := "", ""
 	for line := range strings.Lines(msg) {
 		if line = strings.TrimSpace(line); line != "" {
-			return line
+			first, last = cmp.Or(first, line), line
 		}
 	}
-	return strings.TrimSpace(msg)
+	if strings.HasSuffix(first, "`:") {
+		return last
+	}
+	return first
 }
 
 // disconnectActive runs File > Disconnect on the selected connection.
@@ -350,7 +357,7 @@ func (a *App) connectForActivityMonitor(am *ActivityMonitor, sc *db.ServerConn) 
 			am.connecting = false
 			if err != nil {
 				// The collector will not start, so the header says why.
-				am.act.status = "Connection failed: " + firstErrorLine(err.Error())
+				am.act.status = "Connection failed: " + errorLine(err.Error())
 				if a.panelHosted(am) {
 					am.buildTools()
 				}

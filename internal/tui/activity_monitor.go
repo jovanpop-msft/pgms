@@ -483,7 +483,7 @@ func (am *ActivityMonitor) feedError(f *amFeed, err error) {
 	if !am.app.panelHosted(am) {
 		return
 	}
-	f.status = firstErrorLine(err.Error())
+	f.status = errorLine(err.Error())
 	am.syncLoading()
 }
 

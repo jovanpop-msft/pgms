@@ -179,6 +179,10 @@ Restarted 2026-12-26 on branch `fix/open_thread` of both.
     pg18. It is `unknown` now, exit 3, and the window says to check the data. An
     unwrapped script's hint said "Run the script again", what it had committed
     or not; it says to check first.
+28. **A failed connect's status line gave no reason** (pgms; Activity Monitor and
+    the topology's too). With `sslmode=prefer`, the default, pgx tries twice and
+    writes each reason on a line of its own; the line shown was the heading,
+    ``failed to connect to `user=… database=…`:``. The last try's reason is shown.
 
 ## Needs the author
 

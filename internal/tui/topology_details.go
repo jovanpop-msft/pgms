@@ -164,7 +164,7 @@ func (d *TopologyDashboard) drawTopologyDetails(s tcell.Screen, rect core.Rect) 
 			}
 		}
 		if d.stale && d.err != nil {
-			lines = append([]string{"Sample: stale · " + firstErrorLine(d.err.Error())}, lines...)
+			lines = append([]string{"Sample: stale · " + errorLine(d.err.Error())}, lines...)
 		}
 	}
 	key := topologyDisplayRowKey(d.selectedDetail())
