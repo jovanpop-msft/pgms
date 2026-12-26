@@ -25,7 +25,9 @@ type fakeBackend struct {
 	savepointErr *pgproto3.ErrorResponse
 	// typeOID is the type of a SELECT's column, 0 for text.
 	typeOID uint32
-	tx      byte
+	// cutOn is the simple query whose answer is a closed connection.
+	cutOn string
+	tx    byte
 }
 
 // noWatch ignores context ends, so a cancelled statement is read to its end.
@@ -94,6 +96,10 @@ func (b *fakeBackend) serve(raw net.Conn) {
 			}
 			continue
 		case *pgproto3.Query:
+			if b.cutOn != "" && m.String == b.cutOn {
+				_ = raw.Close()
+				return
+			}
 			// The savepoint around a read, and the settings read by SHOW.
 			for q := range strings.SplitSeq(m.String, "; ") {
 				if b.savepointErr != nil && strings.HasPrefix(q, "SAVEPOINT ") {
@@ -306,5 +312,23 @@ func TestTypeNameReadFailingTheBlockStopsTheScript(t *testing.T) {
 	}
 	if n != 1 {
 		t.Errorf("told %d times: %+v", n, res.Messages)
+	}
+}
+
+// A COMMIT whose answer never comes may have committed: only a connection
+// known to be gone before it was sent is a transaction rolled back.
+func TestEndTransactionLostAnswer(t *testing.T) {
+	for _, stmt := range []string{"COMMIT", "ROLLBACK"} {
+		s := fakeSession(t, &fakeBackend{cutOn: stmt})
+		if res := s.Execute(t.Context(), "BEGIN"); res.Tx != TxActive {
+			t.Fatalf("BEGIN: tx %v, %+v", res.Tx, res.Messages)
+		}
+		err := s.EndTransaction(t.Context(), stmt == "COMMIT")
+		if err == nil || !s.Lost() || errors.Is(err, ErrCommitUnknown) != (stmt == "COMMIT") {
+			t.Errorf("%s: lost %v, %v", stmt, s.Lost(), err)
+		}
+		if err := s.EndTransaction(t.Context(), true); !errors.Is(err, ErrSessionLost) || errors.Is(err, ErrCommitUnknown) {
+			t.Errorf("COMMIT on a lost session: %v", err)
+		}
 	}
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/radix29/tuikit/controls"
 	"github.com/radix29/tuikit/core"
 	"github.com/radix29/tuikit/layout"
+	"github.com/radix29/tuikit/widgets"
 )
 
 // amTab identifies an Activity Monitor tab: gossms's History, Sample,
@@ -83,6 +84,8 @@ type ActivityMonitor struct {
 	// indices are positions in tabs, not amTab values.
 	tabs  []amTab
 	group *controls.TabGroup
+	// collectorNote is the dashboards' failure, in the strip row above the tabs.
+	collectorNote widgets.StateRegion
 
 	// canvases are the dashboard tabs' pages, each owning its render cache,
 	// plot hits and scroll position (canvasFor binds them); a grid tab's stays
@@ -251,6 +254,7 @@ func NewActivityMonitor(app *App, sc *db.ServerConn) *ActivityMonitor {
 			status:     noSamplesStatus,
 		},
 	})
+	am.collectorNote.Style = widgets.PanelStateStyle
 	am.act.restart = am.startActivityCollector
 	am.procs = am.newProcTab(procProcesses)
 	am.blk = am.newProcTab(procBlocking)
@@ -483,7 +487,11 @@ func (am *ActivityMonitor) feedError(f *amFeed, err error) {
 	if !am.app.panelHosted(am) {
 		return
 	}
-	f.status = firstErrorLine(err.Error())
+	if f.status == "" || f.status == noSamplesStatus {
+		// The first of a row of failures: its row may cut it short.
+		am.app.logStatus("Activity Monitor [%s]: %v", am.conn.Label(), err)
+	}
+	f.status = errorLine(err.Error())
 	am.syncLoading()
 }
 

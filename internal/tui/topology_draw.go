@@ -33,7 +33,7 @@ func (d *TopologyDashboard) DrawContent(s tcell.Screen) {
 		} else if d.stale {
 			title += "  ·  STALE SAMPLE"
 		} else if d.err != nil {
-			title += "  ·  COLLECTION FAILED: " + firstErrorLine(d.err.Error())
+			title += "  ·  COLLECTION FAILED: " + errorLine(d.err.Error())
 		}
 		help = "Ctrl+W close · ↑↓ select · PgUp/Dn/Home/End · wheel/bar drag · M max · [ ] details · F5 · S subset · V view"
 		if d.view == topologyGraphView {

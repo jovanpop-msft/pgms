@@ -100,9 +100,9 @@ func (d *TopologyDashboard) receive(r topologyReading) {
 		switch {
 		case d.modeSelect: // the status line is the choice's
 		case d.hasSnapshot:
-			d.grid.SetStatus("Refresh failed; last sample is stale: " + firstErrorLine(err.Error()))
+			d.grid.SetStatus("Refresh failed; last sample is stale: " + errorLine(err.Error()))
 		default:
-			d.grid.SetStatus("Collection failed: " + firstErrorLine(err.Error()))
+			d.grid.SetStatus("Collection failed: " + errorLine(err.Error()))
 		}
 		return
 	}

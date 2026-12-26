@@ -39,7 +39,8 @@ type Query struct {
 	StarUnread bool
 
 	// Where its names mean something else than From (position.go).
-	insertColumns  span        // an INSERT's "(a, b)" column list
+	insertColumns  []span      // an INSERT's "(a, b)" column list, or each of a MERGE's
+	arms           []mergeArm  // a MERGE's WHEN clauses
 	conflictUpdate span        // from an ON CONFLICT's SET to RETURNING
 	args           []argSpan   // argument lists of the functions in From
 	joinUsing      []usingSpan // its joins' USING lists
@@ -137,6 +138,8 @@ type FromRef struct {
 	// Derived is the query behind "( ... ) [AS] alias", with Schema and Name
 	// empty.
 	Derived *Query
+	// Lateral marks a Derived under LATERAL: it reads the items before it.
+	Lateral bool
 
 	// Call is set when the name is followed by an argument list: a function
 	// in FROM, whose columns are its result's.
@@ -202,9 +205,9 @@ func ScopeAt(tokens []Token, upTo int) Scope {
 	before := tokensBefore(tokens, q, upTo)
 	s := Scope{Query: q, CTEs: f.ctes, Clause: CurrentClause(before), Outer: f.outer, Refs: q.refsAt(upTo), Using: q.joinAt(upTo),
 		On: q.onAt(before)}
-	s.InsertColumns = q.insertColumns.contains(upTo)
+	s.InsertColumns = slices.ContainsFunc(q.insertColumns, func(c span) bool { return c.contains(upTo) })
 	s.TargetColumns = s.InsertColumns || q.Target >= 0 && assignsTo(before)
-	if s.TargetColumns || s.Using != nil || q.inArgs(upTo) {
+	if s.TargetColumns || s.Using != nil || q.inArgs(upTo) || InRow(before) || inWindow(before) {
 		s.Clause = ClauseColumn
 	}
 	if IsCall(before) && openParen(before) >= 0 {
@@ -251,13 +254,18 @@ func (f *scopeFinder) visit(q *Query, enclosing []CTE, outer []Scope, depth int)
 	}
 	for i := range q.CTEs {
 		if q.CTEs[i].Body != nil {
-			f.visit(q.CTEs[i].Body, visible, nil, depth+1)
+			f.visit(q.CTEs[i].Body, visible, outer, depth+1)
 		}
 	}
-	for _, r := range q.From {
-		if r.Derived != nil {
-			f.visit(r.Derived, visible, nil, depth+1)
+	for i, r := range q.From {
+		if r.Derived == nil {
+			continue
 		}
+		correlated := outer
+		if r.Lateral {
+			correlated = append([]Scope{{Query: q, CTEs: visible, Refs: q.refsBefore(i)}}, outer...)
+		}
+		f.visit(r.Derived, visible, correlated, depth+1)
 	}
 	for _, s := range q.Subqueries {
 		correlated := outer
@@ -423,6 +431,7 @@ func (p *queryParser) parseBranch(source bool) *Query {
 			if q.conflictUpdate.end == openEnd {
 				q.conflictUpdate.end = t.Start
 			}
+			q.endArm(t.Start)
 			q.Select = p.parseSelectList(q, true)
 		case "VALUES":
 			p.i++
@@ -468,7 +477,7 @@ func (p *queryParser) parseBranch(source bool) *Query {
 				p.parseTarget(q, false)
 				q.insert = q.Target >= 0
 				if p.at(TokenParenOpen) && !p.atSource() {
-					q.insertColumns = p.skipParenGroup()
+					q.insertColumns = append(q.insertColumns, p.skipParenGroup())
 				}
 			case p.i >= 2 && p.toks[p.i-2].Kind == TokenKeyword && p.toks[p.i-2].Text == "MERGE":
 				p.parseTarget(q, true)
@@ -490,6 +499,17 @@ func (p *queryParser) parseBranch(source bool) *Query {
 			calls := len(q.args)
 			p.parseFromRefs(q)
 			q.args = q.args[:calls] // "CREATE TABLE t (" calls nothing
+		case "WHEN":
+			if arm, ok := mergeArmAt(p.toks, p.i); ok && q.Merge {
+				q.endArm(t.Start)
+				q.arms = append(q.arms, arm)
+			}
+			p.i++
+		case "INSERT":
+			p.i++
+			if q.Merge && p.at(TokenParenOpen) {
+				q.insertColumns = append(q.insertColumns, p.skipParenGroup())
+			}
 		case "SET":
 			p.i++
 			// INSERT ... ON CONFLICT ... DO UPDATE SET reads the row proposed
@@ -1027,7 +1047,8 @@ func (p *queryParser) atSource() bool {
 //	[LATERAL] [schema.]func(args) [WITH ORDINALITY] [[AS] alias [(cols)]]
 //	[LATERAL] ROWS FROM (...) [WITH ORDINALITY] [[AS] alias [(cols)]]
 func (p *queryParser) parseRef(q *Query) bool {
-	if p.atKeyword("LATERAL") {
+	lateral := p.atKeyword("LATERAL")
+	if lateral {
 		p.i++
 	}
 	if p.atKeyword("ONLY") {
@@ -1039,7 +1060,7 @@ func (p *queryParser) parseRef(q *Query) bool {
 	}
 	if t.Kind == TokenParenOpen {
 		p.i++
-		if n, ok := p.cur(); ok && n.Kind == TokenKeyword && queryStarters[n.Text] || p.at(TokenParenOpen) && p.parenStartsQuery() {
+		if opensQuery(p.toks, p.i-1) {
 			sub := p.parseChain(false)
 			for p.at(TokenParenClose) && p.i+1 < len(p.toks) && p.toks[p.i+1].Kind == TokenParenClose && sub != nil && sub.Start > t.Start+1 {
 				p.i++ // "((SELECT ...))": the extra closing parentheses
@@ -1050,7 +1071,7 @@ func (p *queryParser) parseRef(q *Query) bool {
 			if sub == nil {
 				return false
 			}
-			ref := FromRef{Derived: sub}
+			ref := FromRef{Derived: sub, Lateral: lateral}
 			p.parseRefTail(&ref)
 			q.From = append(q.From, ref)
 			return true
@@ -1074,7 +1095,7 @@ func (p *queryParser) parseRef(q *Query) bool {
 				continue
 			}
 			if p.at(TokenParenOpen) {
-				p.skipParenGroup()
+				p.parseParenGroup(q)
 				continue
 			}
 			p.i++
@@ -1147,14 +1168,50 @@ func (p *queryParser) parseArgs(q *Query) {
 	q.args[at].span = p.parseParenGroup(q)
 }
 
-// parenStartsQuery reports whether the parentheses opening at p.i (nested
-// ones included) lead to a query: "((SELECT 1))".
-func (p *queryParser) parenStartsQuery() bool {
-	j := p.i
-	for j < len(p.toks) && p.toks[j].Kind == TokenParenOpen {
+// opensQuery reports whether the '(' at toks[i], a FROM item's, holds a query,
+// extra parentheses included ("((SELECT 1))"), rather than a join, whose first
+// item may be a query itself: "((SELECT 1) a JOIN b ON true)".
+func opensQuery(toks []Token, i int) bool {
+	j := i
+	for j < len(toks) && toks[j].Kind == TokenParenOpen {
 		j++
 	}
-	return j < len(p.toks) && p.toks[j].Kind == TokenKeyword && queryStarters[p.toks[j].Text]
+	if j == len(toks) || toks[j].Kind != TokenKeyword || !queryStarters[toks[j].Text] {
+		return false
+	}
+	// open counts the leading parentheses not closed yet, depth all of them.
+	for open, depth := j-i, j-i; j < len(toks); j++ {
+		switch toks[j].Kind {
+		case TokenParenOpen:
+			depth++
+		case TokenParenClose:
+			depth--
+			if depth >= open {
+				continue
+			}
+			open = depth
+			if open == 0 {
+				return true
+			}
+			if j+1 < len(toks) && !continuesQuery(toks[j+1]) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// continuesQuery reports whether t can follow a parenthesised query as part of
+// a larger one.
+func continuesQuery(t Token) bool {
+	if t.Kind != TokenKeyword {
+		return t.Kind == TokenParenClose
+	}
+	switch t.Text {
+	case "ORDER", "LIMIT", "OFFSET", "FETCH", "FOR":
+		return true
+	}
+	return setOperators[t.Text]
 }
 
 func (p *queryParser) skipOrdinality() bool {

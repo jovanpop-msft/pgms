@@ -104,7 +104,7 @@ const (
 // CurrentClause is the clause tokens (one query's, from its own start, up to
 // the cursor) leave the cursor in. Tokens inside parentheses are skipped: a
 // cursor inside "count(|" or "WHERE (a = |" is in the clause the group sits
-// in.
+// in. A parenthesised join's are not: "FROM (a JOIN b ON |" is in its ON.
 func CurrentClause(tokens []Token) Clause {
 	clause := ClauseUnknown
 	depth := 0
@@ -114,12 +114,23 @@ func CurrentClause(tokens []Token) Clause {
 	// the FROM clause: a comma there, outside an array's or subscript's
 	// brackets, starts the next FROM item, as in parseBranch.
 	joined, inJoin, brackets := false, false, 0
+	var joins []func() // restore the state around each open parenthesised join
 	for i, t := range tokens {
 		switch t.Kind {
 		case TokenParenOpen:
+			if depth == 0 && clause == ClauseTable && opensJoin(tokens, i) {
+				j, in, b := joined, inJoin, brackets
+				joins = append(joins, func() { clause, joined, inJoin, brackets = ClauseTable, j, in, b })
+				joined, inJoin, brackets = false, false, 0
+				continue
+			}
 			depth++
 			continue
 		case TokenParenClose:
+			if n := len(joins); depth == 0 && n > 0 {
+				joins[n-1]()
+				joins = joins[:n-1]
+			}
 			depth = max(depth-1, 0)
 			continue
 		}
@@ -187,6 +198,21 @@ func CurrentClause(tokens []Token) Clause {
 		}
 	}
 	return clause
+}
+
+// opensJoin reports whether the '(' at tokens[i], in a FROM clause, opens a
+// parenthesised join: one where an item starts that holds no query.
+func opensJoin(tokens []Token, i int) bool {
+	if i == 0 || opensQuery(tokens, i) {
+		return false
+	}
+	switch p := tokens[i-1]; p.Kind {
+	case TokenParenOpen, TokenComma:
+		return true
+	case TokenKeyword:
+		return p.Text == "JOIN" || p.Text == "USING" || p.Text == "FROM" && (i < 2 || !identFold(tokens[i-2], "rows"))
+	}
+	return false
 }
 
 // lockingOrAction reports an UPDATE, DELETE or MERGE keyword at tokens[i]

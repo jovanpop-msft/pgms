@@ -3,6 +3,7 @@ package query
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -193,10 +194,16 @@ const endTimeout = 30 * time.Second
 // there ("ROLLBACK" for a tag), so nothing the user asked to keep was kept.
 var ErrCommitRolledBack = errors.New("the transaction had failed, so COMMIT rolled it back")
 
+// ErrCommitUnknown is EndTransaction's answer to a COMMIT that was sent and
+// whose reply never came: the server may have committed before the connection
+// broke, or rolled back.
+var ErrCommitUnknown = errors.New("the connection was lost before the server answered COMMIT")
+
 // EndTransaction commits (commit true) or rolls back the open transaction
 // block, as closing a query window does after its "commit the transaction?"
 // prompt. A session with none open does nothing. A COMMIT of a failed
-// transaction rolls it back and returns ErrCommitRolledBack.
+// transaction rolls it back and returns ErrCommitRolledBack; one whose answer
+// was lost returns an ErrCommitUnknown.
 func (s *Session) EndTransaction(ctx context.Context, commit bool) error {
 	s.busy.Lock()
 	defer s.busy.Unlock()
@@ -223,6 +230,9 @@ func (s *Session) EndTransaction(ctx context.Context, commit bool) error {
 		s.queried = false
 	}
 	if err != nil {
+		if commit && s.Lost() && !pgconn.SafeToRetry(err) {
+			return fmt.Errorf("%w: %w", ErrCommitUnknown, err)
+		}
 		return err
 	}
 	if commit && len(tag) == 1 && tag[0].CommandTag.String() == "ROLLBACK" {

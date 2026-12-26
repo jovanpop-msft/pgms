@@ -34,6 +34,9 @@ var followRefKeywords = []string{
 var expressionKeywords = append(append([]string{}, valueKeywords...),
 	"FROM", "WHERE", "GROUP BY", "HAVING", "ORDER BY", "LIMIT", "OFFSET", "RETURNING")
 
+// rowKeywords are offered in a row of a VALUES list.
+var rowKeywords = append(append([]string{}, valueKeywords...), "DEFAULT")
+
 // valueKeywords are the words of an expression itself.
 var valueKeywords = []string{
 	"AND", "OR", "NOT", "IS NULL", "IS NOT NULL", "IS DISTINCT FROM", "IN", "LIKE", "ILIKE",

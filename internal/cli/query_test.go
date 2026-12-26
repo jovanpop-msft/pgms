@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -357,6 +358,34 @@ func TestQueryRunTransaction(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// A lost connection says what is known of the script's changes: a wrapped run's
+// were rolled back, unless it was the COMMIT that got no answer.
+func TestQueryRunConnectionLost(t *testing.T) {
+	lost := query.Result{SessionLost: true, Messages: []query.Message{{Text: "unexpected EOF", IsError: true}}}
+	for _, tc := range []struct {
+		name, mode string
+		result     query.Result
+		endErr     error
+		outcome    any
+		hint       string
+	}{
+		{"plain", "auto", lost, nil, nil, "check the data before running it again"},
+		{"wrapped", "commit", lost, nil, "rolled-back", "nothing the script changed was kept"},
+		{"in the COMMIT", "commit", query.Result{Tx: query.TxActive}, fmt.Errorf("%w: EOF", query.ErrCommitUnknown), "unknown", "check the data"},
+	} {
+		h := newQueryHarness(t)
+		h.sess.result, h.sess.endErr = tc.result, tc.endErr
+		r := h.run(t, "", "query", "run", "-p", "dev", "--sql", "INSERT INTO t VALUES (1)", "--allow", "write",
+			"--transaction", tc.mode, "-o", "json")
+		env := envelope(t, r.stdout)
+		e := firstError(t, env)
+		data, _ := env["data"].(map[string]any)
+		if hint, _ := e["hint"].(string); r.exit != 3 || e["code"] != "CONNECTION_FAILED" || data["transaction"] != tc.outcome || !strings.Contains(hint, tc.hint) {
+			t.Errorf("%s: exit %d, transaction %v, error %v", tc.name, r.exit, data["transaction"], e)
+		}
 	}
 }
 

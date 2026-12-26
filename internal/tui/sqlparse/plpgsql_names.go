@@ -372,8 +372,13 @@ func TakesValue(tokens []Token) bool {
 	if t := tokens[n-1]; t.Kind == TokenKeyword && (t.Text == "LIMIT" || t.Text == "OFFSET") {
 		return true
 	}
+	return IsCall(tokens) && openParen(tokens) >= 0 || InRow(tokens)
+}
+
+// InRow reports whether tokens end inside a row of a VALUES list, at any depth.
+func InRow(tokens []Token) bool {
 	for open := openParen(tokens); open >= 0; open = openParen(tokens[:open]) {
-		if IsCall(tokens) || inValues(tokens[:open]) {
+		if inValues(tokens[:open]) {
 			return true
 		}
 	}

@@ -69,12 +69,19 @@ func (am *ActivityMonitor) tabBar() *controls.TabGroup {
 	// one system.
 	b.BarStyle = theme.StyleChartSectionText()
 	b.Tools, b.ToolsPrefix, b.Menu = &am.tools, am.toolPrefix, am.app.contextMenu
-	// Collector messages and failures beside the controls, whole or not at
-	// all; a grid tab's status is its grid's status bar. The heading carries
-	// the refresh time.
-	b.ToolsText, b.ReserveToolsText = "", false
+	// Collector messages beside the controls, whole or not at all; a failure has
+	// the strip row too (gossms), whatever its length: charts that stopped must
+	// not look live. A grid tab's status is its grid's status bar. The heading
+	// carries the refresh time.
+	b.ToolsText, b.ReserveToolsText, b.HeaderNote = "", false, nil
 	if am.tab.canvasTab() {
-		b.ToolsText = am.feed().status
+		text := am.feed().status
+		b.ToolsText = text
+		if text == noSamplesStatus {
+			text = ""
+		}
+		am.collectorNote.State = widgets.StateFrame{Text: text, Severity: widgets.StateError}
+		b.HeaderNote = &am.collectorNote
 	}
 	h := am.header()
 	refresh := h.SampleTime != "" || !h.SampleAt.IsZero()

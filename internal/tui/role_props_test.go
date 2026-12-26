@@ -159,8 +159,11 @@ func TestMembershipWrites(t *testing.T) {
 		{"revoke", g(true, true, true), none, true, "remove"},
 		{"grant with defaults", none, g(false, true, true), true, "add{}"},
 		{"grant admin, no inherit, no set", none, g(true, false, false), true, "add{admin=true inherit=false set=false}"},
-		{"16: admin off", g(true, true, true), g(false, true, true), true, "add{admin=false}"},
-		{"16: set off", g(false, true, true), g(false, true, false), true, "add{set=false}"},
+		{"16: admin off", g(true, true, true), g(false, true, true), true, "remove ADMIN"},
+		{"16: set off", g(false, true, true), g(false, true, false), true, "remove SET"},
+		{"16: admin on, the rest shown off", g(false, false, false), g(true, false, false), true, "add{admin=true inherit=false set=false}"},
+		{"16: admin on", g(false, true, true), g(true, true, true), true, "add{admin=true}"},
+		{"16: set on for inherit", g(false, true, false), g(false, false, true), true, "remove INHERIT, add{inherit=false set=true}"},
 		{"15: admin on", g(false, true, true), g(true, false, false), false, "add{admin=true}"},
 		{"15: admin off", g(true, true, true), g(false, false, false), false, "remove ADMIN"},
 		{"15: unshown options", g(false, true, true), g(false, false, false), false, ""},
@@ -168,14 +171,14 @@ func TestMembershipWrites(t *testing.T) {
 	} {
 		ws := membershipWrites("staff", "alice", tc.was, tc.now, true, tc.v16)
 		got := ""
-		if len(ws) > 1 {
-			t.Fatalf("%s: %d writes", tc.name, len(ws))
-		}
 		for _, w := range ws {
 			if w.granted != "staff" || w.member != "alice" {
 				t.Errorf("%s: write on %s for %s", tc.name, w.granted, w.member)
 			}
-			got = describeMembershipWrite(w)
+			if got != "" {
+				got += ", "
+			}
+			got += describeMembershipWrite(w)
 		}
 		if got != tc.want {
 			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)

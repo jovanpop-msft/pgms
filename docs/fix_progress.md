@@ -24,7 +24,7 @@ any decision taken; what could not be decided is under § Needs the author.
    New dialogs' lists. OK, Apply and Script Changes refuse it now, naming it:
    "press Add, or clear the name". *Decision:* refused, not added in its place:
    an item added blind has no value or type yet. Done in pgms; gossms, on the
-   same tuikit editor, was not checked.
+   same tuikit editor, has it since `08958ab`.
 3. **The query window refused a COPY to or from a server file that names
    anything `stdin` or `stdout`** (pgms), such as `COPY (SELECT a FROM stdin) TO
    '/tmp/x'`. Only the word after COPY's own FROM or TO counts now. The server
@@ -130,6 +130,64 @@ any decision taken; what could not be decided is under § Needs the author.
     `job list` on the scratch pg18 went from 1.2 s to 0.05 s, with the same
     output as a superuser and as a plain role.
 
+Restarted 2026-12-26 on branch `fix/open_thread` of both.
+
+21. **Enter after a quoted name typed in full added the schema instead of
+    breaking the line** (pgms), as after `FROM "Orders"` with `sales."Orders"`
+    off the `search_path`. The check compared the name's length without its
+    quotes; it compares the candidate's last part now. A regression of
+    2026-12-26, found in review.
+
+22. **Listing thousands of tables was slow** (pgmo), the first of § Not checked
+    yet: the extension, comment and parents were read in subqueries per table,
+    which took the planner's estimate past `jit_above_cost`. They are joins now,
+    in the views' listings too: 30,000 tables on pg15 and pg18 went from 5.1 s to
+    0.8 s, every row the same. By name the parents stay a subquery.
+
+23. **Ticking one option of a membership another role granted turned on others**
+    (pgms, Member Of and Members, PostgreSQL 16+). With `INHERIT FALSE, SET FALSE`
+    from another grantor, ticking Admin sent `GRANT … WITH ADMIN TRUE`: a second
+    grant, whose options left out take the defaults, so the member could inherit
+    and `SET ROLE` too. Those shown off are written `FALSE` now, and turning one
+    off is `REVOKE … OPTION FOR`, which adds no grant. *Decision:* turning off an
+    option only another grantor gave changes nothing, and the server's warning
+    says so. The CLI's `add-member` keeps `GRANT`'s own meaning; its warning says a
+    grant may be added now. Every change is round-tripped live by
+    `TestLiveRoleMembershipRoundTrip` (pg15, pg16, pg18).
+
+24. **A function's `COST 0.1` read as `0.10000000149011612`** (pgmo; Function
+    Properties and Details in pgms). `procost` and `prorows` are `real`, widened
+    by the read; they are the numbers they were written as now.
+25. **IntelliSense offered nothing inside a `LATERAL` query or a parenthesised
+    join's `ON`** (pgms). A `LATERAL` query reads the items before it, and a
+    derived table or CTE of a correlated subquery the queries around it; both
+    read nothing. `FROM (a JOIN b ON a.|)` was taken for a place for a table,
+    and `((SELECT …) s JOIN b …)` for one query, `s` lost. An outer query's
+    alias is offered too, not only its columns after `alias.`. Found by asking
+    for every name of the regression suite's `select` and `join` queries by its
+    first letter, 993 of them.
+26. **IntelliSense offered no names in a `VALUES` row, a `WINDOW` clause or what a
+    `MERGE` inserts** (pgms): `VALUES (no|)` not even `now()`. They take an
+    expression like any other place now, `DEFAULT` too in a row; a MERGE's
+    insert list completes as an INSERT's, and each `WHEN` offers only the side
+    the server lets it read. Decision: what the same search showed missing as a
+    feature (system columns, output names in `ORDER BY`, `old.`/`new.`) is in
+    `open-threads.md`, not added.
+27. **A commit cut off by a lost connection was called rolled back** (pgms).
+    `query run --transaction commit` answered `rolled-back`, and closing a query
+    window "the server rolled the transaction back", with the row committed on
+    pg18. It is `unknown` now, exit 3, and the window says to check the data. An
+    unwrapped script's hint said "Run the script again", what it had committed
+    or not; it says to check first.
+28. **A failed connect's status line gave no reason** (pgms; Activity Monitor,
+    the Replication Dashboard and the topology's too). With `sslmode=prefer`, the default, pgx tries twice and
+    writes each reason on a line of its own; the line shown was the heading,
+    ``failed to connect to `user=… database=…`:``. The last try's reason is shown.
+29. **Activity Monitor's charts froze without a word when the server went away**
+    (pgms). The message beside the controls was drawn whole or not at all, and a
+    connection's error never fits. It has the row under the heading to itself,
+    gossms's mechanism ported, and the status history has it whole.
+
 ## Needs the author
 
 Nothing open.
@@ -184,19 +242,48 @@ Nothing open.
 - `query run` of odd values and column names in text, JSON, CSV, Markdown and
   JSON Lines.
 - Seven fuzz targets of pgms, 150 s each: nothing found.
+- The race detector over both repos, and pgms's unit tests on Windows, at
+  `45a7683` (2026-12-26).
+- `data import` and `export` of non-ASCII in a LATIN1 database, CSV and JSON
+  Lines, one character it lacks among them.
+- The `job` commands (pg15, pg18) and the job's menu, Properties and Delete in
+  the TUI (pg18) as a role with only USAGE on `cron`. One granted EXECUTE on
+  `cron.alter_job` was not tried: that is a grant on the lab's own extension.
+- The tablespace Properties pages: options edited, applied and read back (pg15,
+  pg18).
+- The other CLI reads against 30,000 tables: nothing else is compiled; sizes cost
+  the server its file reads.
+- What a query is classed as (read, write, …) against some 80 statements meant to
+  slip through, and leaving a read-only session (`RESET ALL`, `DISCARD ALL`,
+  `set_config`), pg18.
+- The formatter over 50,270 statements of the regression, contrib and PL/pgSQL
+  suites, parsed by pg18 before and after: nothing changes meaning, and
+  formatting twice changes nothing.
+- The plan's Text tab against the server's own text over the regression suite on
+  pg15 and pg18 (39,390 plans on pg18): run-to-run noise, the trigger relation
+  open-threads.md records, and `Rows Removed by Filter: 0`, which the server
+  writes for an average that rounds to 0 and the JSON does not tell from none.
+- `maint backup` and `restore` in every format, with and without `--clean` and
+  `--create`, of databases named to break a connection string or a shell (pg15,
+  pg18): `pg_dump` of the copy is that of the original.
+- Every name of 70 regression suites' queries typed by its first letter, pg18
+  (some 14,000, after items 25 and 26): what completion does not offer is a new name
+  being declared or a gap `open-threads.md` lists.
+- The link cut, refused or hung through a proxy, pg18: `query run`, a query tab
+  (Reconnect works), Object Explorer (gives up at 30 s, F5 recovers), Activity
+  Monitor; items 27 to 29 came of it.
+- gossms has fix 2 since `08958ab`. The two cases it adds (a value typed with
+  nothing selected, a new name typed over the selected item's) cannot arise in
+  pgms: the value is locked without a selection, and a new name has its own field.
+- gosmo's three commits after the baseline (`b2a9dbd`, `6e7fbb5`, `c36ada7`):
+  their fixes are of go-mssqldb's message stream and SQL Server's modules.
+- Everything again after item 29: lint, both repos under `-race`, pgms's unit
+  tests on Windows, both live suites on pg15 and pg18. Two of pgmo's live tests
+  failed by their own fault and are fixed: a LATIN1 fixture written without
+  `client_encoding`, and a log read from its start within 5 s.
+- gossms for items 21, 23 and 29: none applies. Enter after `[Order Lines]`, bare,
+  bracketed or qualified, breaks the line; a SQL Server membership has no options.
 
 ## Not checked yet
 
-Stopped by the author after the last fix above. Left:
-
-- **Listing thousands of tables**: the Tables read is compiled by the server
-  (JIT) once its estimate passes `jit_above_cost`, from some 3,000 tables: at
-  30,000, 5.5 s of which 2.5 s is that. Its extension and inheritance subqueries
-  would have to become grouped joins, as `routineArguments` did. Turning `jit`
-  off on pgmo's connections is no way out: the Settings pages would show it off.
-- Changing, disabling and deleting a pg_cron job in the TUI as a role that is
-  not a superuser; `job set`, `history` and `delete` as one.
-- `data import` of non-ASCII into a database that is not UTF-8.
-- The role membership grid's and the tablespace pages' round trips.
-- Items 14 to the last: the race detector, and the tests on Windows.
-- Whether gossms drops a typed list name as fix 2 describes.
+Nothing left of what was listed.

@@ -74,20 +74,16 @@ Offline tests pass; Browser is live-tested on Azure PostgreSQL and MSIT Fabric.
 
 ## Not driven live
 
-- **pg_cron jobs as a non-superuser**: change, disable and delete in the TUI;
-  `job set`, `history` and `delete`.
+- **pg_cron jobs as a non-superuser with EXECUTE on `cron.alter_job`**: change
+  and disable.
 - **As a role without `pg_read_all_stats`**: the replication dashboard's note.
 - **New Tablespace** past the server's refusal; New dialogs on relations other
   than Index and Policy on pg15.
-- **Round trips** of the role membership grid and the tablespace Properties pages.
-- **`data import`** of non-ASCII into a database that is not UTF-8.
 - **Query window plans** in the TUI on pg15–17.
 - **A grown Hash** ("Batches: 4 (originally 1)") in a live plan.
 - **Drag onto the editor** (tmux sends no mouse events).
 - **Latency charts**: coverage and scale contraction after an outlier leaves.
-- The TUI on Windows (its unit tests pass there). The unit tests on Windows and
-  the race detector have not run since the Privileges grid's PUBLIC change
-  (`6b93659`).
+- The TUI on Windows (its unit tests pass there).
 
 ## Connect dialog and status bar
 
@@ -109,12 +105,8 @@ Offline tests pass; Browser is live-tested on Azure PostgreSQL and MSIT Fabric.
 - A relation's folders take no filter and re-read the whole part list (pgmo's
   part reads take no `ObjectFilter`). No Extension Member filter row.
 - A dropped routine inserts its name without its signature.
-- Sizes only in folder lists and a database's record. Row counts are estimates.
-- Listing thousands of tables is slow: past `jit_above_cost` (from some 3,000)
-  the server compiles the Tables read (30,000 tables: 5.5 s, 2.5 s of it JIT).
-  Its extension and inheritance subqueries would have to become grouped joins,
-  as `routineArguments` did; `jit=off` on pgmo's connections would show in the
-  Settings pages.
+- Sizes are in folder lists, a database's record, the table pane and a table's
+  or materialized view's Properties only. Row counts are estimates.
 - Multi-line values are flattened to one line.
 - Used by lists only what `pg_depend` records, not function bodies, and follows
   only pgMS's own writes.
@@ -169,6 +161,10 @@ Offline tests pass; Browser is live-tested on Azure PostgreSQL and MSIT Fabric.
   modes; in DDL, names of indexes, sequences, roles, databases, extensions,
   languages, access methods, triggers, policies, attributes, domain
   constraints, and columns ahead of their table.
+- Not offered either: system columns (`ctid`, `tableoid`), a select list's own
+  names in `ORDER BY` and `GROUP BY`, `old.` and `new.` in `RETURNING` (18), an
+  outer query's columns without its alias, a composite column's fields, and
+  `ONLY`, `CURRENT_DATE` and the grammar's other words that no catalog lists.
 - Parameters: none for a routine's `SET`, `GRANT SET ON PARAMETER`, string
   values, `SET TRANSACTION`, or extensions loaded only in the tab's session.
 - `*` expansion gives up on NATURAL joins, aliased parenthesised joins,
@@ -191,8 +187,8 @@ Offline tests pass; Browser is live-tested on Azure PostgreSQL and MSIT Fabric.
   sort as text.
 - Session settings: no Reset to default; a script's `SET` is not re-applied on
   reconnect; Autocommit off is not saved. In a transaction block that has run
-  no query yet, a new temporary table or `search_path` reaches completion only
-  after one.
+  no query yet, a new `search_path` reaches completion, and a new temporary
+  table the unknown-name marks, only after one.
 
 ## Scripting and maintenance
 

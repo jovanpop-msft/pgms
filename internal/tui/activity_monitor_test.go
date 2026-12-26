@@ -469,6 +469,43 @@ func TestActivityMonitorCollectorStoppedKeepsAReportedError(t *testing.T) {
 	}
 }
 
+// A failure has a row of its own whatever its length: dropped where it did not
+// fit beside the controls, it left frozen charts looking live (gossms's
+// TestActivityMonitorCollectorErrorHasFixedNote).
+func TestActivityMonitorCollectorErrorHasFixedNote(t *testing.T) {
+	for _, width := range []int{32, 80, 200} {
+		for _, tab := range []amTab{amTabHistory, amTabSample} {
+			am := hostedActivityMonitor(t, width, 24)
+			am.setTab(tab)
+			before := amRender(am, width, 24)
+			if strings.TrimSpace(before[am.rect.Y+1]) != "" {
+				t.Fatalf("a note before any failure: %q", before[am.rect.Y+1])
+			}
+			am.feedError(am.feed(), errors.New("db1:5432 (10.0.0.1): "+strings.Repeat("collector details ", 30)))
+			rows := amRender(am, width, 24)
+			if !strings.Contains(rows[am.rect.Y+1], "db1:5432 (10.0.0.1)") {
+				t.Errorf("%s, %d columns: no failure in %q", amTabLabels[tab], width, rows[am.rect.Y+1])
+			}
+			controls := func(rows []string) string {
+				row, _, _ := strings.Cut(rows[am.toolRect.Y], noSamplesStatus)
+				return strings.TrimSpace(row)
+			}
+			if controls(rows) != controls(before) {
+				t.Errorf("%s, %d columns: the failure moved the controls: %q", amTabLabels[tab], width, rows[am.toolRect.Y])
+			}
+			am.setTab(amTabProcesses)
+			if row := amRender(am, width, 24)[am.rect.Y+1]; strings.Contains(row, "db1") {
+				t.Errorf("the dashboards' failure is on a grid tab: %q", row)
+			}
+			am.setTab(tab)
+			am.feed().status = ""
+			if row := amRender(am, width, 24)[am.rect.Y+1]; strings.TrimSpace(row) != "" {
+				t.Errorf("recovery kept the old failure: %q", row)
+			}
+		}
+	}
+}
+
 // After Retry, the old goroutine's stopped-callback must not mark the new
 // collector stopped.
 func TestActivityMonitorStaleStoppedCallbackIgnored(t *testing.T) {

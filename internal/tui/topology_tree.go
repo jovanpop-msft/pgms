@@ -250,7 +250,7 @@ func buildTopologyTree(snapshot topology.Snapshot, known map[string]string, filt
 			owner.children = append(owner.children, &topologyTreeItem{
 				key:   "error:" + failure.ConnectionID,
 				label: "Collection error · " + string(failure.State),
-				row:   topologyDisplayRow{kind: "Collection error", label: label(failure.ConnectionID), status: string(failure.State) + " · " + firstErrorLine(failure.Message), connectionError: &failure},
+				row:   topologyDisplayRow{kind: "Collection error", label: label(failure.ConnectionID), status: string(failure.State) + " · " + errorLine(failure.Message), connectionError: &failure},
 			})
 		}
 	}

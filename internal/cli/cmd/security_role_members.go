@@ -118,7 +118,7 @@ func (d Deps) securityRoleAddMember(ctx context.Context, inv *spec.Invocation) (
 			if !was {
 				return ""
 			}
-			return fmt.Sprintf("%s is already a member of %s: at most the grant's options change.", member, role)
+			return fmt.Sprintf("%s is already a member of %s: the options given change on the connected role's own grant (--granted-by names another), or a grant is added beside those of others.", member, role)
 		},
 		after: func(role, member string, grants []pgmo.RoleMembership) string {
 			if len(grants) > 0 {

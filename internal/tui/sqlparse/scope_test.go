@@ -372,6 +372,67 @@ func TestClauseAfterJoinComma(t *testing.T) {
 	}
 }
 
+// A parenthesised join is read as the FROM clause around it is, its first item
+// a query or not.
+func TestParenthesisedJoin(t *testing.T) {
+	for _, c := range []struct {
+		text   string
+		refs   []string
+		clause Clause
+	}{
+		{"SELECT * FROM (a JOIN b ON |)", []string{"a", "b"}, ClauseColumn},
+		{"SELECT * FROM (a JOIN b ON (a.x = |))", []string{"a", "b"}, ClauseColumn},
+		{"SELECT * FROM (a JOIN |)", []string{"a"}, ClauseTable},
+		{"SELECT * FROM (a JOIN b ON true) JOIN |", []string{"a", "b"}, ClauseTable},
+		{"SELECT * FROM (a JOIN b ON true), |", []string{"a", "b"}, ClauseTable},
+		{"SELECT * FROM c JOIN (a JOIN b ON true) ON |", []string{"c", "a", "b"}, ClauseColumn},
+		{"SELECT * FROM ((a JOIN b ON true) JOIN c ON |)", []string{"a", "b", "c"}, ClauseColumn},
+		{"SELECT * FROM ((SELECT 1) s JOIN b ON |)", []string{"(derived) s", "b"}, ClauseColumn},
+		{"SELECT | FROM ((SELECT 1) AS s JOIN b ON true)", []string{"(derived) s", "b"}, ClauseColumn},
+		{"SELECT | FROM (((SELECT 1)) s JOIN b ON true) JOIN c ON true", []string{"(derived) s", "b", "c"}, ClauseColumn},
+		{"SELECT | FROM ((VALUES (1)) v CROSS JOIN b)", []string{"(derived) v", "b"}, ClauseColumn},
+		{"SELECT | FROM ((SELECT 1)) x", []string{"(derived) x"}, ClauseColumn},
+		{"SELECT | FROM ((SELECT 1) UNION (SELECT 2)) x", []string{"(derived) x"}, ClauseColumn},
+		{"SELECT | FROM ((SELECT 1) ORDER BY 1) x", []string{"(derived) x"}, ClauseColumn},
+	} {
+		_, s := at(t, c.text)
+		if got := refNames(s.Refs); !reflect.DeepEqual(got, c.refs) || s.Clause != c.clause {
+			t.Errorf("%s: refs %q, clause %d; want %q, %d", c.text, got, s.Clause, c.refs, c.clause)
+		}
+	}
+}
+
+// Every expression takes columns, of the relations the server reads there: a
+// VALUES row, a WINDOW's definition, a MERGE's WHEN clauses.
+func TestExpressionPlaces(t *testing.T) {
+	const merge = "MERGE INTO t USING s ON t.a = s.c "
+	for _, c := range []struct {
+		text   string
+		refs   []string
+		clause Clause
+		target bool
+	}{
+		{"INSERT INTO t VALUES (|)", nil, ClauseColumn, false},
+		{"INSERT INTO t VALUES (1, 2), (f(1, |))", nil, ClauseColumn, false},
+		{"INSERT INTO t VALUES (1) |", nil, ClauseUnknown, false},
+		{"SELECT count(*) OVER w FROM t WINDOW w AS (ORDER BY |)", []string{"t"}, ClauseColumn, false},
+		{"SELECT 1 FROM t WINDOW w AS (ORDER BY a), w2 AS (PARTITION BY |", []string{"t"}, ClauseColumn, false},
+		{"SELECT 1 FROM t WINDOW w AS (ORDER BY a) |", []string{"t"}, ClauseUnknown, false},
+		{merge + "WHEN NOT MATCHED THEN INSERT (|) VALUES (1)", []string{"s"}, ClauseColumn, true},
+		{merge + "WHEN NOT MATCHED THEN INSERT (a) VALUES (|)", []string{"s"}, ClauseColumn, false},
+		{merge + "WHEN NOT MATCHED BY TARGET AND | THEN DO NOTHING", []string{"s"}, ClauseColumn, false},
+		{merge + "WHEN NOT MATCHED BY SOURCE AND | THEN DELETE", []string{"t"}, ClauseColumn, false},
+		{merge + "WHEN NOT MATCHED THEN DO NOTHING WHEN MATCHED AND | THEN DELETE", []string{"t", "s"}, ClauseColumn, false},
+		{merge + "WHEN NOT MATCHED THEN DO NOTHING RETURNING |", []string{"t", "s"}, ClauseColumn, false},
+	} {
+		_, s := at(t, c.text)
+		got := refNames(s.Refs)
+		if len(got)+len(c.refs) > 0 && !reflect.DeepEqual(got, c.refs) || s.Clause != c.clause || s.TargetColumns != c.target {
+			t.Errorf("%s: refs %q, clause %d, target %v; want %q, %d, %v", c.text, got, s.Clause, s.TargetColumns, c.refs, c.clause, c.target)
+		}
+	}
+}
+
 func TestOuterRefs(t *testing.T) {
 	const upsert = "INSERT INTO t VALUES (1) ON CONFLICT (a) DO UPDATE SET a = "
 	for _, c := range []struct {
@@ -381,14 +442,31 @@ func TestOuterRefs(t *testing.T) {
 		{upsert + "(SELECT |)", []string{"t", "t excluded"}},
 		{upsert + "1 RETURNING (SELECT |)", []string{"t"}},
 		{"SELECT * FROM a, f((SELECT |)), b", []string{"a"}},
+		{"SELECT * FROM a, LATERAL (SELECT |) s, b", []string{"a"}},
+		{"MERGE INTO t USING s ON true WHEN NOT MATCHED THEN INSERT VALUES ((SELECT |))", []string{"s"}},
+		{"SELECT * FROM (a JOIN b ON EXISTS (SELECT |))", []string{"a", "b"}},
+		{"SELECT * FROM a, (b JOIN LATERAL (SELECT |) s ON true)", []string{"a", "b"}},
+		{"SELECT * FROM a, LATERAL (SELECT 1 UNION ALL SELECT |) s", []string{"a"}},
+		{"SELECT * FROM a, LATERAL (VALUES (|)) s", []string{"a"}},
+		{"SELECT * FROM a, LATERAL (SELECT * FROM (SELECT |) i) s", []string{"a"}},
+		{"SELECT * FROM a, LATERAL (WITH c AS (SELECT |) SELECT * FROM c) s", []string{"a"}},
+		{"UPDATE t SET q = 1 FROM a, LATERAL (SELECT |) s", []string{"a"}},
+		{"SELECT (SELECT z FROM (SELECT |) s) FROM a", []string{"a"}},
+		{"SELECT (WITH c AS (SELECT |) SELECT z FROM c) FROM a", []string{"a"}},
 	} {
 		_, s := at(t, c.text)
 		if len(s.Outer) != 1 || !reflect.DeepEqual(refNames(s.Outer[0].Refs), c.want) {
 			t.Errorf("%s: outer %+v, want %q", c.text, s.Outer, c.want)
 		}
 	}
-	if _, s := at(t, "INSERT INTO t SELECT |"); len(s.Outer) != 0 {
-		t.Errorf("an INSERT's source reads its target: %+v", s.Outer)
+	for _, text := range []string{
+		"INSERT INTO t SELECT |",
+		"SELECT * FROM a, (SELECT |) s",
+		"WITH c AS (SELECT |) SELECT * FROM c, a",
+	} {
+		if _, s := at(t, text); len(s.Outer) != 0 {
+			t.Errorf("%s: outer %+v, want none", text, s.Outer)
+		}
 	}
 }
 

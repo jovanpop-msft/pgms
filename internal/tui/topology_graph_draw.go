@@ -27,7 +27,7 @@ func (d *TopologyDashboard) drawTopologyGraph(s tcell.Screen) {
 		if d.collecting {
 			message = "Collecting topology observations…"
 		} else if d.err != nil {
-			message = "Topology collection failed: " + firstErrorLine(d.err.Error())
+			message = "Topology collection failed: " + errorLine(d.err.Error())
 		}
 		core.DrawTextClipped(s, r.X+1, r.Y, r.W-2, theme.StylePanel(), message)
 		return

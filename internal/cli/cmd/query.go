@@ -54,6 +54,7 @@ const (
 	outcomeCommitted     = "committed"
 	outcomeRolledBack    = "rolled-back"
 	outcomeEndedByScript = "ended-by-script"
+	outcomeUnknown       = "unknown"
 )
 
 // QueryCommands is the query group: its node and its commands.
@@ -575,6 +576,11 @@ func endTransaction(ctx context.Context, sess Session, qr *query.Result, run run
 	}
 	if qr.SessionLost {
 		// The server rolls back a transaction whose connection is gone.
+		for _, e := range res.Errors {
+			if e.Code == output.CodeConnectionFailed {
+				e.Hint = "The transaction was not committed, so nothing the script changed was kept: run it again."
+			}
+		}
 		outcome(outcomeRolledBack)
 		return
 	}
@@ -593,7 +599,14 @@ func endTransaction(ctx context.Context, sess Session, qr *query.Result, run run
 			fmt.Sprintf("%d rows affected, over --max-rows-affected %d; the transaction was rolled back", *res.RowsAffected, run.maxRowsAffected),
 			"Check the WHERE clause with --transaction rollback, or raise --max-rows-affected if the change is intended."))
 	}
-	if err := sess.EndTransaction(ctx, commit); err != nil {
+	err := sess.EndTransaction(ctx, commit)
+	if errors.Is(err, query.ErrCommitUnknown) {
+		res.Errors = append(res.Errors, output.NewError(output.CodeConnectionFailed, "could not confirm the commit: "+err.Error(),
+			"The transaction was committed whole or rolled back whole: check the data before running the script again."))
+		outcome(outcomeUnknown)
+		return
+	}
+	if err != nil {
 		code := output.CodeGeneralError
 		if _, ok := pgmo.AsPgError(err); ok {
 			code = output.CodeSQLError
@@ -650,7 +663,8 @@ func collect(res *output.Result, qr *query.Result, cancelled bool) {
 	if qr.SessionLost && !cancelled {
 		// The connection broke mid-run: CONNECTION_FAILED, exit 3.
 		lost := output.NewError(output.CodeConnectionFailed, query.ErrSessionLost.Error(),
-			"Run the script again; nothing after the failure ran.")
+			"Nothing after the failure ran. The statement that was running may have finished, and what the script "+
+				"committed before it is kept: if it writes, check the data before running it again.")
 		for i, e := range res.Errors {
 			if e.Code == output.CodeGeneralError {
 				lost.Message += ": " + e.Message

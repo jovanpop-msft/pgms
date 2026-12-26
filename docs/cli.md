@@ -1116,7 +1116,8 @@ The record's `transaction` field says what happened: `committed`,
 `rolled-back`, or `ended-by-script` — the block found closed after the run,
 reported as `SQL_ERROR` because the changes may have been committed (the
 script cannot end it: see below; a procedure called inside a block cannot
-`COMMIT`).
+`COMMIT`), or `unknown` — the connection was lost before the server answered
+`COMMIT`, reported as `CONNECTION_FAILED`: all of it was kept or none.
 
 Under `rollback` or `commit` the script is refused (`BLOCKED`) when it
 controls transactions itself (`BEGIN`, `START TRANSACTION`, `COMMIT`, `END`,

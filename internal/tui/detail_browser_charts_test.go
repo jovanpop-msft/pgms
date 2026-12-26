@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -441,6 +442,7 @@ func TestDetailChartsGoWithTheirNode(t *testing.T) {
 	gate := make(chan struct{})
 	defer close(gate)
 	f.On(tablesListMatch, pgmotest.Hold(gate, rowsOf(tableTypes)))
+	f.On("pg_total_relation_size", pgmotest.Fail(errors.New("no sizes in this test"))) // read beside the listing
 	tables := &explorerNode{label: "Tables", data: nodeData{Type: NodeTables, DBName: pgmotest.DefaultDatabase,
 		conn: &dbconn.ServerConn{Server: f.Server()}}}
 	db.ShowNodeDetails(a, tables)
