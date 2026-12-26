@@ -475,11 +475,23 @@ func softenExactMatches(items []editor.CompletionItem, pos *completionPosition) 
 	}
 }
 
-// qualifiesTyped reports whether text is folded, the typed name as FoldIdent gives it, with a qualifier added in
-// front ("sales.leads" for "leads"): a relation off the search_path inserts
-// its schema-qualified name, and a name typed in full still must not swallow
-// Enter just because the commit would add the schema (gossms fa9d965).
+// qualifiesTyped reports whether text is the typed name with a qualifier added
+// in front ("sales.leads" for "leads"), folded being that name as FoldIdent
+// gives it: a relation off the search_path inserts its schema-qualified name,
+// and a name typed in full still must not swallow Enter just because the commit
+// would add the schema (gossms fa9d965). text's own last part is compared, as a
+// quoted name is longer than its folded form.
 func qualifiesTyped(folded, text string) bool {
-	cut := len(text) - len(folded)
-	return cut > 0 && text[cut-1] == '.' && folded == pgsql.FoldIdent(text[cut:])
+	dot, quoted := -1, false
+	for i := range len(text) {
+		switch text[i] {
+		case '"':
+			quoted = !quoted
+		case '.':
+			if !quoted {
+				dot = i
+			}
+		}
+	}
+	return dot > 0 && folded == pgsql.FoldIdent(text[dot+1:])
 }

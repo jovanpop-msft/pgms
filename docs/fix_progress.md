@@ -130,6 +130,14 @@ any decision taken; what could not be decided is under § Needs the author.
     `job list` on the scratch pg18 went from 1.2 s to 0.05 s, with the same
     output as a superuser and as a plain role.
 
+Restarted 2026-12-26 on branch `fix/open_thread` of both.
+
+21. **Enter after a quoted name typed in full added the schema instead of
+    breaking the line** (pgms), as after `FROM "Orders"` with `sales."Orders"`
+    off the `search_path`. The check compared the name's length without its
+    quotes; it compares the candidate's last part now. A regression of
+    2026-12-26, found in review.
+
 ## Needs the author
 
 Nothing open.
