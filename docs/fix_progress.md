@@ -278,6 +278,10 @@ Nothing open.
   pgms: the value is locked without a selection, and a new name has its own field.
 - gosmo's three commits after the baseline (`b2a9dbd`, `6e7fbb5`, `c36ada7`):
   their fixes are of go-mssqldb's message stream and SQL Server's modules.
+- Everything again after item 29: lint, both repos under `-race`, pgms's unit
+  tests on Windows, both live suites on pg15 and pg18. Two of pgmo's live tests
+  failed by their own fault and are fixed: a LATIN1 fixture written without
+  `client_encoding`, and a log read from its start within 5 s.
 
 ## Not checked yet
 
