@@ -7,7 +7,6 @@ import (
 	"github.com/gdamore/tcell/v3"
 	"github.com/radix29/pgms/internal/tui/dashboard"
 	"github.com/radix29/tuikit/controls"
-	"github.com/radix29/tuikit/core"
 	"github.com/radix29/tuikit/theme"
 	"github.com/radix29/tuikit/widgets"
 )
@@ -70,14 +69,20 @@ func (am *ActivityMonitor) tabBar() *controls.TabGroup {
 	// one system.
 	b.BarStyle = theme.StyleChartSectionText()
 	b.Tools, b.ToolsPrefix, b.Menu = &am.tools, am.toolPrefix, am.app.contextMenu
-	// Collector messages and failures beside the controls, cut to half the row:
-	// charts that stopped must not look live. A grid tab's status is its grid's
-	// status bar. The heading carries the refresh time.
-	b.ToolsText = ""
+	// Collector messages beside the controls, whole or not at all; a failure has
+	// the strip row too (gossms), whatever its length: charts that stopped must
+	// not look live. A grid tab's status is its grid's status bar. The heading
+	// carries the refresh time.
+	b.ToolsText, b.ReserveToolsText, b.HeaderNote = "", false, nil
 	if am.tab.canvasTab() {
-		b.ToolsText = core.Truncate(am.collectionStatus(), am.rect.W/2)
+		text := am.feed().status
+		b.ToolsText = text
+		if text == noSamplesStatus {
+			text = ""
+		}
+		am.collectorNote.State = widgets.StateFrame{Text: text, Severity: widgets.StateError}
+		b.HeaderNote = &am.collectorNote
 	}
-	b.ReserveToolsText = b.ToolsText != ""
 	h := am.header()
 	refresh := h.SampleTime != "" || !h.SampleAt.IsZero()
 	if am.initialLoading() {

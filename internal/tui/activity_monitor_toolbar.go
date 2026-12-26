@@ -141,16 +141,6 @@ func (am *ActivityMonitor) syncLoading() {
 	am.app.animateUntil("loading activity monitor", widgets.SpinnerDots3.Interval(), am.loadingDone)
 }
 
-// collectionStatus is the shown feed's message, "Stale" ahead of a failure that
-// leaves an earlier sample on the screen.
-func (am *ActivityMonitor) collectionStatus() string {
-	f := am.feed()
-	if f.status == "" || f.sampleAt.IsZero() {
-		return f.status
-	}
-	return "Stale: " + f.status
-}
-
 // header is both dashboards' identification strip, from the connection and
 // collector state.
 func (am *ActivityMonitor) header() dashboard.Header {
