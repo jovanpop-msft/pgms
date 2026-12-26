@@ -25,6 +25,9 @@ func TestErrorLine(t *testing.T) {
 		if got := errorLine("pgmo: connect: " + err.Error()); !strings.Contains(got, "refused") || strings.Contains(got, "\n") {
 			t.Errorf("%s: %q of %q", hosts, got, err)
 		}
+		if got := (&ReplicationDashboard{err: err}).note(); !strings.Contains(got, "refused") || strings.Contains(got, "\n") {
+			t.Errorf("%s: the dashboard's note is %q", hosts, got)
+		}
 	}
 	for msg, want := range map[string]string{"\n a: b\n c": "a: b", "x": "x", "": ""} {
 		if got := errorLine(msg); got != want {

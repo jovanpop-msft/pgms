@@ -191,9 +191,9 @@ func (d *ReplicationDashboard) refreshState() string {
 func (d *ReplicationDashboard) note() string {
 	switch {
 	case d.err != nil && d.snap.ok():
-		return "Last refresh failed, showing the previous reading: " + displayError(d.err).Error()
+		return "Last refresh failed, showing the previous reading: " + errorLine(displayError(d.err).Error())
 	case d.err != nil:
-		return displayError(d.err).Error()
+		return errorLine(displayError(d.err).Error())
 	case !d.snap.ok():
 		return ""
 	case rdDetailsHidden(d.snap):

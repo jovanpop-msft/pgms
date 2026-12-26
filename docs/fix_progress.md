@@ -179,8 +179,8 @@ Restarted 2026-12-26 on branch `fix/open_thread` of both.
     pg18. It is `unknown` now, exit 3, and the window says to check the data. An
     unwrapped script's hint said "Run the script again", what it had committed
     or not; it says to check first.
-28. **A failed connect's status line gave no reason** (pgms; Activity Monitor and
-    the topology's too). With `sslmode=prefer`, the default, pgx tries twice and
+28. **A failed connect's status line gave no reason** (pgms; Activity Monitor,
+    the Replication Dashboard and the topology's too). With `sslmode=prefer`, the default, pgx tries twice and
     writes each reason on a line of its own; the line shown was the heading,
     ``failed to connect to `user=… database=…`:``. The last try's reason is shown.
 29. **Activity Monitor's charts froze without a word when the server went away**
@@ -267,6 +267,12 @@ Nothing open.
 - `maint backup` and `restore` in every format, with and without `--clean` and
   `--create`, of databases named to break a connection string or a shell (pg15,
   pg18): `pg_dump` of the copy is that of the original.
+- Every name of 70 regression suites' queries typed by its first letter, pg18
+  (some 14,000, after items 25 and 26): what completion does not offer is a new name
+  being declared or a gap `open-threads.md` lists.
+- The link cut, refused or hung through a proxy, pg18: `query run`, a query tab
+  (Reconnect works), Object Explorer (gives up at 30 s, F5 recovers), Activity
+  Monitor; items 27 to 29 came of it.
 
 ## Not checked yet
 
