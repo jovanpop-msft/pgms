@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -308,5 +309,108 @@ func TestCopyAndCutTakeTheLineWithNothingSelected(t *testing.T) {
 				t.Errorf("%s: text %q, want %q", tc.name, got, tc.left)
 			}
 		}
+	}
+}
+
+// The clipboard keys and the Edit menu act on the query only while the panels
+// have the focus: Ctrl+X in Object Explorer cut the line at the caret of the
+// query behind it.
+func TestClipboardActsOnlyOnTheFocusedSide(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		key      tcell.Key
+		mod      tcell.ModMask
+		menu     string // the Edit item, for a case with no key
+		selected bool
+		text     string // the query's text with the panels focused
+		copied   []string
+	}{
+		{"Ctrl+X", tcell.KeyCtrlX, tcell.ModCtrl, "", false, "", []string{"SELECT 1\n"}},
+		{"Ctrl+X, selected", tcell.KeyCtrlX, tcell.ModCtrl, "", true, "", []string{"SELECT 1"}},
+		{"Ctrl+C", tcell.KeyCtrlC, tcell.ModCtrl, "", false, "SELECT 1", []string{"SELECT 1\n"}},
+		{"Ctrl+V", tcell.KeyCtrlV, tcell.ModCtrl, "", false, "PASTEDSELECT 1", nil},
+		{"Shift+Delete", tcell.KeyDelete, tcell.ModShift, "", true, "", []string{"SELECT 1"}},
+		{"Ctrl+Insert", tcell.KeyInsert, tcell.ModCtrl, "", true, "SELECT 1", []string{"SELECT 1"}},
+		{"Shift+Insert", tcell.KeyInsert, tcell.ModShift, "", false, "PASTEDSELECT 1", nil},
+		{"Edit > Cut", 0, 0, "Cut", true, "", []string{"SELECT 1"}},
+		{"Edit > Copy", 0, 0, "Copy", true, "SELECT 1", []string{"SELECT 1"}},
+		{"Edit > Paste", 0, 0, "Paste", false, "PASTEDSELECT 1", nil},
+		{"Edit > Select All", 0, 0, "Select All", false, "SELECT 1", nil},
+	} {
+		for _, panels := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%s/panels focused %v", tc.name, panels), func(t *testing.T) {
+				a, qp := newQueryApp(t)
+				qp.editor.SetText("SELECT 1")
+				if tc.selected {
+					qp.editor.SelectAll()
+				}
+				want, wantCopied := tc.text, tc.copied
+				if !panels {
+					a.focusExplorer()
+					want, wantCopied = "SELECT 1", nil
+				}
+				var copied []string
+				a.clip().Go = func(_ string, fn func()) { fn() }
+				a.clip().NativeWrite = func(s string) bool { copied = append(copied, s); return true }
+				a.clip().NativeRead = func() (string, bool) { return "PASTED", true }
+				a.clip().Post = a.wake.Queue
+
+				if tc.menu == "" {
+					a.handleKey(tuikittest.Key(tc.key, tc.mod))
+				} else {
+					found := false
+					for _, m := range a.buildMenus() {
+						for _, it := range m.Items {
+							if m.Label != "Edit" || it.Label != tc.menu {
+								continue
+							}
+							found = true
+							if it.Enabled() != panels {
+								t.Errorf("enabled = %v, want %v", it.Enabled(), panels)
+							}
+							it.Action()
+						}
+					}
+					if !found {
+						t.Fatalf("no Edit > %s", tc.menu)
+					}
+				}
+				a.wake.Drain()
+
+				if got := qp.editor.Text(); got != want {
+					t.Errorf("text = %q, want %q", got, want)
+				}
+				if !slices.Equal(copied, wantCopied) {
+					t.Errorf("copied %q, want %q", copied, wantCopied)
+				}
+				if tc.menu == "Select All" && qp.editor.HasSelection() != panels {
+					t.Errorf("selected = %v, want %v", qp.editor.HasSelection(), panels)
+				}
+			})
+		}
+	}
+}
+
+// A panel's open popup owns the keyboard while Object Explorer keeps the
+// focus, so Copy still takes the text of the viewer on screen.
+func TestCopyReachesAPanelsViewerWithExplorerFocused(t *testing.T) {
+	a, qp := newQueryApp(t)
+	qp.setResult(&query.Result{Sets: []query.ResultSet{{
+		Columns: []string{"c"}, ColumnOIDs: []uint32{25}, Rows: [][]string{{"cell"}},
+	}}}, false)
+	a.layoutAll()
+	qp.setResultsFocused(true)
+	qp.results.ShowText("Preview", "viewer")
+	qp.results.SelectAll()
+	a.focusExplorer()
+	if a.panels.Focused() || !a.panels.OverlayActive() {
+		t.Fatalf("setup: panels focused %v, overlay %v", a.panels.Focused(), a.panels.OverlayActive())
+	}
+	var copied string
+	a.clip().Go = func(_ string, fn func()) { fn() }
+	a.clip().NativeWrite = func(s string) bool { copied = s; return true }
+	a.handleKey(tuikittest.Key(tcell.KeyCtrlC, tcell.ModCtrl))
+	if copied != "viewer" {
+		t.Errorf("copied %q, want the viewer's text", copied)
 	}
 }

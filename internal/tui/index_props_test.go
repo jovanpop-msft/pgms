@@ -116,3 +116,22 @@ func TestIndexFragmentationActions(t *testing.T) {
 		}
 	}
 }
+
+// TestDefinitionRowReadsAsSQL: the read-only definition of an index, a view or
+// a routine takes a$1 whole and marks a zero-width space, and keeps the stored
+// text's tabs, which sqledit.Configure would expand.
+func TestDefinitionRowReadsAsSQL(t *testing.T) {
+	const text = "\u200b a$1\tb"
+	ed := definitionRow("Statement", text, 6).Editor()
+	if got := ed.Text(); got != text {
+		t.Errorf("text = %q, want %q", got, text)
+	}
+	ed.SelectRange(0, 3, 0, 3)
+	if got := ed.WordAtCursor(); got != "a$1" {
+		t.Errorf("WordAtCursor = %q, want a$1", got)
+	}
+	ed.SelectRange(0, 1, 0, 1)
+	if got := ed.CursorColumn(); got != 1 {
+		t.Errorf("a zero-width space takes %d columns, want 1", got)
+	}
+}

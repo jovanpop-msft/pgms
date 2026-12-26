@@ -48,9 +48,9 @@ func (a *App) clip() *clipboard.Dispatcher {
 }
 
 // activeClipboardTarget resolves which widget Copy/Cut/Paste acts on now: the
-// focused field in the frontmost open dialog, or what the active panel names
-// as a core.ClipboardHost (a query panel: its editor, grid or Messages). nil
-// when nothing focused can participate.
+// focused field in the frontmost open dialog, or, while the panels have the
+// keyboard, what the active one names as a core.ClipboardHost (a query panel:
+// its editor, grid or Messages). nil when nothing focused can participate.
 func (a *App) activeClipboardTarget() clipboardTarget {
 	if a.screenTooSmall() {
 		return nil
@@ -62,11 +62,13 @@ func (a *App) activeClipboardTarget() clipboardTarget {
 	if target, owned := a.modals.ClipboardTarget(); owned {
 		return target
 	}
-	if p, ok := a.panels.ActivePanel().(core.ClipboardHost); ok {
-		// A panel names its focused copyable widget, or an explicit nil.
-		return p.FocusedClipboardTarget()
+	// With Object Explorer focused the panel behind it is not a target, or
+	// Ctrl+X there would cut the query's current line. A panel's open popup owns
+	// the keyboard whichever side has the focus (handleKey).
+	if !a.panels.Focused() && !a.panels.OverlayActive() {
+		return nil
 	}
-	return nil
+	return a.panels.FocusedClipboardTarget()
 }
 
 // copySelection runs Copy (Ctrl+C / Edit > Copy) using the target's native

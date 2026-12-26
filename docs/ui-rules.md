@@ -376,6 +376,10 @@ Added as code lands.
   an empty grid nothing; a password field still refuses
   (`clipboard_native_test.go`). Which widget is the target stays the
   host's: Details names its grid only while the viewer is open (as gossms).
+- **The clipboard has no target in a panel while Object Explorer has the
+  focus**, unless the panel's popup is open and owns the keyboard:
+  `activeClipboardTarget` asks before naming one, or Ctrl+X in the tree cuts
+  the query's line (W100, `TestClipboardActsOnlyOnTheFocusedSide`).
 - **Ctrl+Insert, Shift+Delete and Shift+Insert are Ctrl+C/X/V** (gossms
   `e7d8b25`), handled beside them in `App.handleKey`, on exactly those
   modifiers. Shift+Delete with nothing selected stays a plain Delete.

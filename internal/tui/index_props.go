@@ -12,6 +12,7 @@ import (
 	"github.com/radix29/pgmo/pgsql"
 	"github.com/radix29/pgms/internal/db"
 	"github.com/radix29/pgms/internal/maintenance"
+	"github.com/radix29/pgms/internal/sqltext"
 	"github.com/radix29/pgms/internal/tui/gate"
 	"github.com/radix29/pgms/internal/tui/sqledit"
 	"github.com/radix29/tuikit/controls/editor"
@@ -129,9 +130,13 @@ func indexKeyText(i *pgmo.Index) string {
 const definitionEditorHeight = 12
 
 // definitionRow is a read-only editor showing a definition (a CREATE INDEX,
-// a view's query, a routine's CREATE): copyable, never written back.
+// a view's query, a routine's CREATE): copyable, never written back. Not
+// sqledit.Configure: its tab rule would turn the text's tabs into spaces, and
+// what is copied from here should be the stored text.
 func definitionRow(label, text string, height int) *propsheet.EditorRow {
 	ed := editor.NewEditor(sqledit.Highlighter(theme.Active()))
+	ed.SetWordRune(sqltext.IsWordContinue)
+	ed.SetMarkInvisibles(true)
 	ed.SetGutterVisible(false)
 	ed.SetWrapMode(true)
 	row := propsheet.NewEditorRow(label, ed, height)
