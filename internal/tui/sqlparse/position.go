@@ -10,7 +10,9 @@ import "math"
 //   - "excluded" is in scope from DO UPDATE SET up to RETURNING, not in the
 //     conflict target nor in RETURNING;
 //   - a function's arguments in FROM see the items before it, never itself or
-//     an UPDATE's, DELETE's or MERGE's target;
+//     an UPDATE's, DELETE's or MERGE's target; a LATERAL query sees the same;
+//   - any other query in FROM, and one in WITH, sees only what the queries
+//     around this one offer it;
 //   - the left of a SET's '=' and an INSERT's column list take the target's
 //     columns alone;
 //   - a join's USING list takes the names both its sides have;
@@ -58,13 +60,7 @@ func (q *Query) refsAt(off int) []FromRef {
 		if !a.contains(off) {
 			continue
 		}
-		var refs []FromRef
-		for i, r := range q.From[:a.refs] {
-			if i != q.Target {
-				refs = append(refs, r)
-			}
-		}
-		return refs
+		return q.refsBefore(a.refs)
 	}
 	if q.conflictUpdate.contains(off) && q.Target >= 0 {
 		ex := q.From[q.Target]
@@ -72,6 +68,18 @@ func (q *Query) refsAt(off int) []FromRef {
 		return append(append([]FromRef{}, q.From...), ex)
 	}
 	return q.From
+}
+
+// refsBefore is the relations the FROM item at n can read: those before it,
+// less the target.
+func (q *Query) refsBefore(n int) []FromRef {
+	var refs []FromRef
+	for i, r := range q.From[:n] {
+		if i != q.Target {
+			refs = append(refs, r)
+		}
+	}
+	return refs
 }
 
 func (q *Query) inArgs(off int) bool {

@@ -158,6 +158,14 @@ Restarted 2026-12-26 on branch `fix/open_thread` of both.
 24. **A function's `COST 0.1` read as `0.10000000149011612`** (pgmo; Function
     Properties and Details in pgms). `procost` and `prorows` are `real`, widened
     by the read; they are the numbers they were written as now.
+25. **IntelliSense offered nothing inside a `LATERAL` query or a parenthesised
+    join's `ON`** (pgms). A `LATERAL` query reads the items before it, and a
+    derived table or CTE of a correlated subquery the queries around it; both
+    read nothing. `FROM (a JOIN b ON a.|)` was taken for a place for a table,
+    and `((SELECT …) s JOIN b …)` for one query, `s` lost. An outer query's
+    alias is offered too, not only its columns after `alias.`. Found by asking
+    for every name of the regression suite's `select` and `join` queries by its
+    first letter, 993 of them.
 
 ## Needs the author
 
@@ -224,6 +232,19 @@ Nothing open.
   pg18).
 - The other CLI reads against 30,000 tables: nothing else is compiled; sizes cost
   the server its file reads.
+- What a query is classed as (read, write, …) against some 80 statements meant to
+  slip through, and leaving a read-only session (`RESET ALL`, `DISCARD ALL`,
+  `set_config`), pg18.
+- The formatter over 50,270 statements of the regression, contrib and PL/pgSQL
+  suites, parsed by pg18 before and after: nothing changes meaning, and
+  formatting twice changes nothing.
+- The plan's Text tab against the server's own text over the regression suite on
+  pg15 and pg18 (39,390 plans on pg18): run-to-run noise, the trigger relation
+  open-threads.md records, and `Rows Removed by Filter: 0`, which the server
+  writes for an average that rounds to 0 and the JSON does not tell from none.
+- `maint backup` and `restore` in every format, with and without `--clean` and
+  `--create`, of databases named to break a connection string or a shell (pg15,
+  pg18): `pg_dump` of the copy is that of the original.
 
 ## Not checked yet
 

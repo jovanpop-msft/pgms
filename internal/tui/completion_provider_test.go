@@ -224,6 +224,26 @@ func TestCompletionColumns(t *testing.T) {
 	if got := itemRows(items); !slices.Contains(got, "customer|text") {
 		t.Errorf("correlated o. = %q", got)
 	}
+	// So does a LATERAL query to the items before it, and a derived table in
+	// a correlated subquery to the query around that; the alias is offered too.
+	for _, q := range []string{
+		"SELECT * FROM orders outr, LATERAL (SELECT % FROM app.items i) s",
+		"SELECT (SELECT z FROM (SELECT % AS z) s) FROM orders outr",
+		"SELECT * FROM orders outr WHERE EXISTS (SELECT 1 FROM app.items i WHERE %)",
+	} {
+		items, _ = complete(t, strings.Replace(q, "%", "outr.|", 1))
+		if got := itemRows(items); !slices.Contains(got, "customer|text") {
+			t.Errorf("%s: outr. = %q", q, got)
+		}
+		items, _ = complete(t, strings.Replace(q, "%", "ou|", 1))
+		if _, ok := hasLabel(items, "outr"); !ok {
+			t.Errorf("%s: ou = %q", q, itemRows(items))
+		}
+	}
+	items, _ = complete(t, "SELECT * FROM orders outr, (SELECT ou|) s")
+	if _, ok := hasLabel(items, "outr"); ok {
+		t.Error("a derived table without LATERAL was offered its sibling")
+	}
 	// An INSERT's column list: the target's columns only, all of them first.
 	items, _ = complete(t, "INSERT INTO app.items (|) SELECT * FROM orders")
 	if got := itemRows(items); !slices.Equal(got, []string{"all columns|3 columns", "id|integer, not null", "order_id|integer", "sku|text"}) {

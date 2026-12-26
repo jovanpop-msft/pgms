@@ -418,7 +418,7 @@ func (c *sqlCompletion) nameItems(pos *completionPosition, inv *completionInvent
 		refs := r.scopeRefs(pos.scope.Refs)
 		var items, routines []editor.CompletionItem
 		items = append(items, c.columnItems(refs, cur.Prefix, len(refs) > 1)...)
-		items = append(items, c.refItems(refs, cur.Prefix)...)
+		items = append(items, c.refItems(append(refs, outerRefs(pos.scope)...), cur.Prefix)...)
 		if cur.Prefix != "" {
 			routines = c.routineItems(inv, path, "", cur.Prefix, pos.next, pos.inQuote)
 			items = append(items, c.schemaItems(inv, cur.Prefix)...)
@@ -441,6 +441,25 @@ func (c *sqlCompletion) nameItems(pos *completionPosition, inv *completionInvent
 		}
 		return append(c.keywordItems(clauseKeywords, cur.Prefix, false), vars...)
 	}
+}
+
+// outerRefs is the references of the queries around s's that no nearer one
+// hides, by name alone: "alias." reads their columns (memberItems).
+func outerRefs(s sqlparse.Scope) []resolvedRef {
+	seen := map[string]bool{}
+	for _, ref := range s.Refs {
+		seen[ref.RefName()] = true
+	}
+	var refs []resolvedRef
+	for _, o := range s.Outer {
+		for _, ref := range o.Refs {
+			if name := ref.RefName(); !seen[name] {
+				seen[name] = true
+				refs = append(refs, resolvedRef{name: name})
+			}
+		}
+	}
+	return refs
 }
 
 // memberItems answers after "q." or "s.t.": a reference's or relation's
