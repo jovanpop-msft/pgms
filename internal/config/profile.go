@@ -136,7 +136,8 @@ func (op *profileOp) applyTo(list []Connection) []Connection {
 // SetProfile names the saved connection whose dedup key is key (its
 // GeneratedName) and sets its ceiling. An empty name makes it a plain recent
 // connection again, clearing the ceiling. The name must pass ValidateProfileName
-// and be unique, ignoring case.
+// and be unique, ignoring case (checkAlias). An SSH profile is the one
+// ProfileByName picks by key (SetSSHProfile).
 func (c *Config) SetProfile(key, name string, maxAllow AllowClass) error {
 	if err := ValidateProfileName(name); err != nil {
 		return err
@@ -144,19 +145,18 @@ func (c *Config) SetProfile(key, name string, maxAllow AllowClass) error {
 	if name != "" && !slices.Contains(AllAllowClasses(), maxAllow) {
 		return fmt.Errorf("unknown operation class %q", maxAllow)
 	}
-	i := slices.IndexFunc(c.Connections, func(e Connection) bool { return keyMatches(e, key) })
-	if i < 0 {
-		return fmt.Errorf("%s: %w", key, ErrProfileNotFound)
+	i, err := c.pick(key)
+	if err != nil {
+		return err
 	}
-	if name != "" {
-		for j, e := range c.Connections {
-			if j != i && strings.EqualFold(e.Profile, name) {
-				return fmt.Errorf("the profile name %q is already used by %s", e.Profile, e.GeneratedName())
-			}
-		}
+	if e := c.Connections[i]; e.SSH != nil {
+		return c.SetSSHProfile(e.RecordID, name, maxAllow)
+	}
+	if err := c.checkAlias(name, maxAllow, i, false); err != nil {
+		return err
 	}
 	op := &profileOp{key: key, name: name, maxAllow: maxAllow}
-	c.Connections = op.applyTo(c.Connections)
+	c.relist(op.applyTo(c.direct()))
 	c.ops = append(c.ops, connOp{profile: op})
 	return nil
 }
@@ -176,23 +176,65 @@ func (c *Config) Profiles() []Connection {
 }
 
 // ProfileByName finds the connection a command-line name means: the profile of
-// that name, ignoring case, else the connection with that generated name
-// (`host,5432,db,user`). No match wraps ErrProfileNotFound.
+// that name, ignoring case, else the connection with that name or generated
+// name (`host,5432,db,user`). No match wraps ErrProfileNotFound.
 //
 // If a hand-edited config.json holds a profile name twice, the most recently
-// saved entry wins.
+// saved entry wins; of SSH profiles sharing a name, the most recently used.
+// Within a file an alias wins over a name. A name both files match, as an
+// alias or a name (a race an older build, a stalled save or a hand edit can
+// leave), or an SSH alias held twice, is ErrProfileAmbiguous: refused, never
+// resolved, so editing one file cannot silently move a name to another
+// transport.
 func (c *Config) ProfileByName(name string) (Connection, error) {
-	for _, e := range slices.Backward(c.Connections) {
-		if e.Profile != "" && strings.EqualFold(e.Profile, name) {
-			return e, nil
+	i, err := c.lookup(name)
+	if err != nil {
+		return Connection{}, err
+	}
+	return c.Connections[i], nil
+}
+
+// lookup is the index of the entry ProfileByName returns.
+func (c *Config) lookup(name string) (int, error) {
+	var dAlias, sAlias, dName, sName []int
+	for i, e := range slices.Backward(c.Connections) {
+		alias := e.Profile != "" && strings.EqualFold(e.Profile, name)
+		switch {
+		case alias && e.SSH != nil:
+			sAlias = append(sAlias, i)
+		case alias:
+			dAlias = append(dAlias, i)
+		case keyMatches(e, name) && e.SSH != nil:
+			sName = append(sName, i)
+		case keyMatches(e, name):
+			dName = append(dName, i)
 		}
 	}
-	for _, e := range slices.Backward(c.Connections) {
-		if keyMatches(e, name) {
-			return e, nil
+	switch {
+	case len(sAlias) > 1, len(dAlias)+len(dName) > 0 && len(sAlias)+len(sName) > 0:
+		return -1, fmt.Errorf("%s: %w", name, ErrProfileAmbiguous)
+	}
+	for _, m := range [][]int{dAlias, sAlias, dName, sName} {
+		if len(m) > 0 {
+			return m[0], nil
 		}
 	}
-	return Connection{}, fmt.Errorf("%s: %w", name, ErrProfileNotFound)
+	return -1, fmt.Errorf("%s: %w", name, ErrProfileNotFound)
+}
+
+// pick is the index of the entry key names, as SetProfile and
+// RemoveConnection address it: the SSH profile ProfileByName picks, else
+// config.json's first entry by key, as before SSH profiles. A key both
+// files match is ErrProfileAmbiguous.
+func (c *Config) pick(key string) (int, error) {
+	i, err := c.lookup(key)
+	if err != nil || c.Connections[i].SSH != nil {
+		return i, err
+	}
+	if d := slices.IndexFunc(c.Connections, func(e Connection) bool { return e.SSH == nil && keyMatches(e, key) }); d >= 0 {
+		return d, nil
+	}
+	return -1, fmt.Errorf("%s: %w", key, ErrProfileNotFound)
 }
 
 // LoadReadOnly reads the config for the command line, which may run beside a

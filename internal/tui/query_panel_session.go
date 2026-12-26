@@ -229,7 +229,7 @@ func (p *QueryPanel) setSetting(name, value string) {
 			}
 			if err != nil {
 				if errors.Is(err, query.ErrSessionLost) || sess.Lost() {
-					p.closeConnection()
+					p.closeLostSession()
 				}
 				p.app.setStatus(fmt.Sprintf("Could not set %s", name))
 				p.app.alertDialog().ShowAlert("Set "+name, settingErrorText(err))

@@ -221,7 +221,7 @@ func (a *App) Run() error {
 	}
 	a.setScreen(s)
 	defer s.Fini()
-	defer a.closeConnections()
+	defer a.shutdown()
 
 	applyColorTheme(s, a.cfg.Theme)
 	a.buildUI()
@@ -243,6 +243,15 @@ func (a *App) Run() error {
 	// more already queued is not drawn, and the last of a burst always is.
 	a.eventLoop().Run()
 	return nil
+}
+
+// shutdown closes the connections as the event loop ends, then waits, within
+// the SSH cleanup budget, for the owners' pending releases (FR-056), then
+// removes the service stubs left to the process, as the CLI does (D156).
+func (a *App) shutdown() {
+	a.closeConnections()
+	db.AwaitSSHCleanups()
+	db.CloseServiceStubs()
 }
 
 // eventLoop returns a's event loop, wiring its handlers on first use, so a

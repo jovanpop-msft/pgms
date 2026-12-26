@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/radix29/gokit/fileutil"
+	"github.com/radix29/gokit/secret"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgms/internal/version"
 )
@@ -193,6 +194,16 @@ type Connection struct {
 	// key=value pairs (pgmo.ConnectionOptions.Params).
 	ExtraProperties string `json:"extra_properties,omitempty"`
 
+	// SSH, RecordID (the record's id) and SSHState are an SSH profile's,
+	// filled from ssh_connections.json; never in config.json. No SSH secret
+	// lives here.
+	SSH      *SSHSettings `json:"-"`
+	RecordID string       `json:"-"`
+	SSHState SSHState     `json:"-"`
+	// sshRow addresses an SSH record its id cannot (an invalid one) for
+	// DeleteSSHEntry (rowHandle).
+	sshRow rowHandle
+
 	// RememberPassword is the Connect dialog's "Remember Password" box: the
 	// password is written to config.json only when set (see AddOrUpdate). Absent
 	// from connectionAAD so toggling it doesn't invalidate a sealed password
@@ -253,11 +264,15 @@ func ConnectionName(host string, port int, database, user string) string {
 // service it reads ("db1,5432,app,alice (service prod)"). It is the Connect
 // autocomplete label and the dedup key, so it must distinguish any two
 // connections: the service is part of it because its entry may supply the
-// host, port, database and user the fields leave empty.
+// host, port, database and user the fields leave empty. An SSH profile's adds
+// " via user@bastion[:port]", the route that reaches it.
 func (c Connection) GeneratedName() string {
 	name := ConnectionName(c.Host, c.Port, c.Database, c.User)
 	if c.Service != "" {
 		name += " (service " + c.Service + ")"
+	}
+	if c.SSH != nil {
+		name += " via " + c.sshEndpoint()
 	}
 	return name
 }
@@ -339,6 +354,16 @@ type Config struct {
 
 	// readOnly is set by LoadReadOnly: Save refuses.
 	readOnly bool
+
+	// sshRecs is ssh_connections.json's records as loaded or saved, with
+	// sshOps (this process's changes since, replayed by record id) applied;
+	// sshErr why the file could not be loaded, which refuses SSH saves.
+	sshRecs []sshRecord
+	sshOps  []sshOp
+	sshErr  error
+	// saving is the SaveJob in flight (BeginSave to EndSave): Reauthorize
+	// waits it out, so EndSave cannot adopt a list older than its write.
+	saving *SaveJob
 }
 
 // connOp is one recorded change to Connections: an AddOrUpdate of add, a
@@ -451,6 +476,10 @@ func Load() *Config {
 	// on a later save, which a read-only session never makes.
 	fileutil.RemoveStaleTemps(path)
 	fileutil.RemoveStaleTemps(filepath.Join(filepath.Dir(path), keyFileName))
+	ssh := loadSSH(true)
+	if ssh.err != nil {
+		log.Printf("config: SSH profiles unavailable: %v", ssh.err)
+	}
 	data, err := fileutil.ReadFile(path)
 	if err != nil {
 		cfg := defaultConfig()
@@ -460,6 +489,7 @@ func Load() *Config {
 			cfg.unreadable = err
 		}
 		cfg.base = cfg.settingsSnapshot()
+		cfg.setSSH(ssh)
 		return cfg
 	}
 	cfg, err := parseConfig(path, data)
@@ -469,8 +499,17 @@ func Load() *Config {
 		log.Printf("config: %v; starting with no saved settings and not saving over it", err)
 	}
 	cfg.base = cfg.settingsSnapshot()
+	defer cfg.setSSH(ssh)
 
-	key, err := loadOrCreateKey(filepath.Dir(path))
+	// Beside an SSH file the key is only read: creating one would orphan
+	// its seals. Read as before SSH profiles: the SSH file's policy on it
+	// (ssh.keyErr) bears only on SSH profiles.
+	var key []byte
+	if ssh.present {
+		key, err = secret.ReadKey(filepath.Join(filepath.Dir(path), keyFileName))
+	} else {
+		key, err = loadOrCreateKey(filepath.Dir(path))
+	}
 	if err != nil {
 		log.Printf("config: saved passwords unavailable: %v", err)
 		cfg.keepSealed()
@@ -478,6 +517,12 @@ func Load() *Config {
 	}
 	cfg.openPasswords(key, path)
 	return cfg
+}
+
+// setSSH adopts what loadSSH read and lists its profiles after config.json's.
+func (c *Config) setSSH(s sshLoaded) {
+	c.sshRecs, c.sshErr = s.recs, s.err
+	c.relist(c.Connections)
 }
 
 // keepSealed is openPasswords with no key: every ciphertext moves to sealed,
@@ -586,6 +631,7 @@ func (c *Config) openPasswords(key []byte, path string) {
 func (c *Config) settingsSnapshot() *Config {
 	snap := *c
 	snap.Connections, snap.ops, snap.base, snap.unreadable = nil, nil, nil, nil
+	snap.sshRecs, snap.sshOps, snap.sshErr, snap.saving = nil, nil, nil, nil
 	snap.readOnly = false
 	sv := reflect.ValueOf(&snap).Elem()
 	for i := range sv.NumField() {
@@ -703,8 +749,14 @@ const MaxSavedConnections = 30
 // MaxAllow carry over. The entry moves to the end (most recent) and the oldest
 // unnamed entries are trimmed to MaxSavedConnections. Runtime-only authentication
 // methods are ignored without touching history or the original saved profile.
+// An SSH profile only records the reconnect (TouchSSH): config.json is never
+// touched for it.
 func (c *Config) AddOrUpdate(conn Connection) {
 	if conn.AuthMethod != AuthPassword {
+		return
+	}
+	if conn.SSH != nil {
+		c.TouchSSH(conn.RecordID)
 		return
 	}
 	conn.Name = conn.GeneratedName()
@@ -713,7 +765,7 @@ func (c *Config) AddOrUpdate(conn Connection) {
 	if !conn.RememberPassword {
 		conn.Password = ""
 	}
-	c.Connections = addOrUpdate(c.Connections, conn)
+	c.relist(addOrUpdate(c.direct(), conn))
 	c.ops = append(c.ops, connOp{add: &conn})
 }
 
@@ -756,14 +808,21 @@ func trimUnnamed(list []Connection) []Connection {
 
 // RemoveConnection deletes the saved connection named name (and its sealed
 // password), reporting whether one was found. The generated name is matched
-// too, so a hand-edited Name does not hide an entry.
+// too, so a hand-edited Name does not hide an entry. Only the SSH profile
+// ProfileByName would pick by that name is deleted, from its own file; a name
+// both files hold deletes nothing (ErrProfileAmbiguous).
 func (c *Config) RemoveConnection(name string) bool {
-	var found bool
-	c.Connections, found = removeConnection(c.Connections, name)
-	if found {
-		c.ops = append(c.ops, connOp{remove: name})
+	i, err := c.pick(name)
+	if err != nil {
+		return false
 	}
-	return found
+	if c.Connections[i].SSH != nil {
+		return c.DeleteSSHEntry(c.Connections[i])
+	}
+	direct, _ := removeConnection(c.direct(), name)
+	c.relist(direct)
+	c.ops = append(c.ops, connOp{remove: name})
+	return true
 }
 
 // removeConnection is RemoveConnection on a list. Every match goes: a

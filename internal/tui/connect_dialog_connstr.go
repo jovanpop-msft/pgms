@@ -30,6 +30,19 @@ func (d *ConnectDialog) refreshConnStr() {
 		return
 	}
 	opts, portErr := d.currentOptions()
+	if d.sshOn() {
+		// No credential source is read for an SSH draft.
+		d.passwordNote.SetText("")
+		d.syncSSHNote()
+		if !d.connStrEdited() {
+			d.connStrBuilt = d.sshPreview(opts, portErr)
+			if d.fConnStr.Text() != d.connStrBuilt {
+				d.fConnStr.SetText(d.connStrBuilt)
+			}
+		}
+		return
+	}
+	d.connStrNote.SetText("")
 	note := ""
 	if src := db.PasswordSource(opts); src != "" && portErr == nil {
 		note = "No password typed: " + src + " supplies one"
@@ -102,6 +115,15 @@ func (d *ConnectDialog) applyConnStr() bool {
 func (d *ConnectDialog) applyConnString(s string) error {
 	if d.usingEntra() {
 		return fmt.Errorf("%s", entraUnsupportedMessage)
+	}
+	if d.sshOn() {
+		keys, err := pgmo.ConnectionStringKeys(strings.TrimSpace(s))
+		if err != nil {
+			return err
+		}
+		if slices.Contains(keys, "service") {
+			return fmt.Errorf("an SSH route takes no service")
+		}
 	}
 	o, err := pgmo.ParseConnectionString(strings.TrimSpace(s))
 	if err != nil {

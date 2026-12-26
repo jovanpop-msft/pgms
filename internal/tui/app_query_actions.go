@@ -120,22 +120,28 @@ func (a *App) selectedConnTarget() (sc *db.ServerConn, database string) {
 // Entra tabs retain an authentication marker even if their first dial fails.
 // onConnected, if set, runs once the session lands.
 func (a *App) connectForQueryPanel(qp *QueryPanel, sc *db.ServerConn, database string, onConnected func()) {
+	a.connectForQueryPanelOn(qp, sc, database, nil, onConnected)
+}
+
+// connectForQueryPanelOn is connectForQueryPanel through hold, Query >
+// Reconnect's hold on sc's SSH route (nil: none).
+func (a *App) connectForQueryPanelOn(qp *QueryPanel, sc *db.ServerConn, database string, hold *db.SSHRouteHold, onConnected func()) {
 	opts := sc.Opts
 	if database != "" {
 		opts.Database = database
 	}
 	// Scoped to sc, so disconnecting it aborts a dial still in flight —
 	// unless sc is already closed (Reconnect hands in the panel's own,
-	// just closed), when only the connect timeout bounds it.
+	// just closed; an SSH one with hold), when only the connect timeout bounds it.
 	parent := context.Background()
-	if sc.Server != nil && sc.Server.Context().Err() == nil {
+	if hold == nil && sc.Server != nil && sc.Server.Context().Err() == nil {
 		parent = sc.Server.Context()
 	}
 	profile := a.profileOf(sc.Opts)
 	if profile == "" && sc == qp.conn {
 		profile = qp.profile
 	}
-	a.dialQueryPanel(parent, qp, opts, profile, sc, nil, onConnected)
+	a.dialQueryPanel(parent, qp, opts, profile, sc, hold, nil, onConnected)
 }
 
 // dialQueryPanel dials opts for qp in the background, then opens the
@@ -147,30 +153,54 @@ func (a *App) connectForQueryPanel(qp *QueryPanel, sc *db.ServerConn, database s
 // whether the attempt is still wanted, and a failure it wants gets an alert
 // as well as the status bar.
 //
+// hold, if set, is the route the dial goes through (connectForQueryPanelOn);
+// the user asked for it, so an SSH failure gets the error dialog too.
+//
 // ctx ending cancels the attempt even once it has succeeded, until its
 // result is delivered here: nothing attaches or runs on a connection whose
 // source was disconnected meanwhile (gossms 3dbb39e).
 func (a *App) dialQueryPanel(ctx context.Context, qp *QueryPanel, opts config.Connection, profile string,
-	source *db.ServerConn, done func(err error) bool, onConnected func()) {
-	a.dialQueryPanelUsing(ctx, qp, opts, profile, source, done, onConnected, openQuerySession)
+	source *db.ServerConn, hold *db.SSHRouteHold, done func(err error) bool, onConnected func()) {
+	open := openQuerySession
+	if hold != nil {
+		if done == nil {
+			// Wanted, and raised in its dialog.
+			done = func(error) bool { return true }
+		}
+		open = func(ctx context.Context, source *db.ServerConn, opts config.Connection, pins []sessionPin) (
+			*db.ServerConn, *query.Session, query.SessionState, []string, error) {
+			return openQuerySessionVia(ctx, pins, func(ctx context.Context) (*db.ServerConn, error) {
+				return db.ConnectChild(ctx, source, opts, db.RoleQuery, db.WithSSHRouteHold(hold))
+			})
+		}
+	}
+	a.dialQueryPanelUsing(ctx, qp, opts, profile, source, done, onConnected, open)
 }
 
 // openQuerySession dials opts, through source when there is one, and opens
 // the query session on it with pins set: dialQueryPanel's background half.
 func openQuerySession(ctx context.Context, source *db.ServerConn, opts config.Connection, pins []sessionPin) (
 	conn *db.ServerConn, sess *query.Session, state query.SessionState, pinFailures []string, err error) {
-	if source != nil {
-		conn, err = db.ConnectChild(ctx, source, opts, db.RoleQuery)
-	} else {
-		conn, err = db.Connect(ctx, opts, db.RoleQuery)
-	}
+	return openQuerySessionVia(ctx, pins, func(ctx context.Context) (*db.ServerConn, error) {
+		if source != nil {
+			return db.ConnectChild(ctx, source, opts, db.RoleQuery)
+		}
+		return db.Connect(ctx, opts, db.RoleQuery)
+	})
+}
+
+// openQuerySessionVia is openQuerySession over dial.
+func openQuerySessionVia(ctx context.Context, pins []sessionPin, dial func(context.Context) (*db.ServerConn, error)) (
+	conn *db.ServerConn, sess *query.Session, state query.SessionState, pinFailures []string, err error) {
+	conn, err = dial(ctx)
 	if err != nil {
 		return nil, nil, query.SessionState{}, nil, err
 	}
 	octx, cancel := context.WithTimeout(ctx, childFetchTimeout)
 	defer cancel()
+	octx, settle := conn.SSHSessionStart(octx)
 	sess, state, err = query.Open(octx, conn.Server, "")
-	if err != nil {
+	if err = settle(err); err != nil {
 		conn.Close()
 		return nil, nil, query.SessionState{}, nil, fmt.Errorf("open a session: %w", err)
 	}
@@ -255,6 +285,9 @@ func (a *App) dialQueryPanelUsing(ctx context.Context, qp *QueryPanel, opts conf
 			if qp.conn != nil {
 				qp.closeConnection()
 			}
+			// Accepted: the replacement holds its own reference to the route.
+			qp.routeHold.Release()
+			qp.routeHold = nil
 			qp.conn, qp.session, qp.profile = newConn, sess, profile
 			qp.database, qp.pid, qp.tx, qp.settings = state.Database, state.PID, state.Tx, state.Settings
 			a.setStatus(fmt.Sprintf("Connected to %s, database %s (PID %d)", target, state.Database, state.PID))

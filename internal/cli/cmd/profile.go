@@ -10,6 +10,7 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -106,6 +107,36 @@ func (d Deps) load() (*config.Config, error) {
 	return cfg, nil
 }
 
+// loaded is load's answer for what another reader (config.LoadMetadata)
+// returned.
+func loaded(cfg *config.Config, err error) (*config.Config, error) {
+	return Deps{LoadConfig: func() (*config.Config, error) { return cfg, err }}.load()
+}
+
+// profileConfig is name's profile and the configuration it was read from:
+// first by its metadata alone (config.LoadMetadata), so an SSH profile opens
+// no direct profile's seal; a direct one is then read as before
+// (LoadConfig), as is a name the metadata lacks.
+func (d Deps) profileConfig(name string) (*config.Config, config.Connection, error) {
+	meta, err := loaded(config.LoadMetadata())
+	if err != nil {
+		return nil, config.Connection{}, err
+	}
+	c, err := connect.Lookup(meta, name)
+	if e, ok := errors.AsType[*output.Error](err); err != nil && (!ok || e.Code != output.CodeNotFound) {
+		return nil, c, err
+	}
+	if c.SSH != nil {
+		return meta, c, nil
+	}
+	cfg, err := d.load()
+	if err != nil {
+		return nil, config.Connection{}, err
+	}
+	c, err = connect.Lookup(cfg, name)
+	return cfg, c, err
+}
+
 // passwordState is a saved connection's password as profile list/show report
 // it: never the password, only whether there is one the command line can use.
 func passwordState(c config.Connection) string {
@@ -146,15 +177,41 @@ func (d Deps) profileList(_ context.Context, inv *spec.Invocation) (*output.Resu
 		{Name: "database", Nullable: true}, {Name: "user", Nullable: true}, {Name: "service", Nullable: true},
 		{Name: "max_allow", Nullable: true}, {Name: "password"},
 	}}
-	row := func(name, kind string, c config.Connection, maxAllow *string) []*string {
-		return []*string{ptr(name), ptr(kind), orNull(c.Host), portCell(c.Port), orNull(c.Database),
-			orNull(c.User), orNull(c.Service), maxAllow, ptr(passwordState(c))}
+	// SSH profiles come from their metadata alone; a saved password is
+	// reported from its seal, which stays shut.
+	var ssh []config.Connection
+	var meta *config.Config
+	if meta, err = loaded(config.LoadMetadata()); err != nil {
+		return nil, err
 	}
-	for _, c := range cfg.Profiles() {
+	for _, c := range meta.Connections {
+		if c.SSH != nil {
+			ssh = append(ssh, c)
+		}
+	}
+	row := func(name, kind string, c config.Connection, maxAllow *string) []*string {
+		pw := passwordState(c)
+		if c.SSH != nil {
+			seals, _ := meta.SSHSealsOf(c.RecordID)
+			pw = savedState(seals.Password)
+		}
+		return []*string{ptr(name), ptr(kind), orNull(c.Host), portCell(c.Port), orNull(c.Database),
+			orNull(c.User), orNull(c.Service), maxAllow, ptr(pw)}
+	}
+	profiles := cfg.Profiles()
+	for _, c := range ssh {
+		if c.Profile != "" {
+			profiles = append(profiles, c)
+		}
+	}
+	slices.SortStableFunc(profiles, func(a, b config.Connection) int {
+		return strings.Compare(strings.ToLower(a.Profile), strings.ToLower(b.Profile))
+	})
+	for _, c := range profiles {
 		set.Rows = append(set.Rows, row(c.Profile, "profile", c, ptr(string(c.Ceiling()))))
 	}
 	if inv.Values["all"].(bool) {
-		for _, c := range cfg.MatchByHost("") {
+		for _, c := range append(cfg.MatchByHost(""), ssh...) {
 			if c.Profile == "" {
 				set.Rows = append(set.Rows, row(c.GeneratedName(), "recent", c, nil))
 			}
@@ -162,10 +219,19 @@ func (d Deps) profileList(_ context.Context, inv *spec.Invocation) (*output.Resu
 	}
 	set.TotalRowCount = len(set.Rows)
 	res := &output.Result{Sets: []output.Set{set}}
+	res.Warnings = append(res.Warnings, sshWarnings(meta)...)
 	if len(set.Rows) == 0 {
-		res.Messages = append(res.Messages, output.Message{Type: "info", Text: noProfiles(cfg)})
+		res.Messages = append(res.Messages, output.Message{Type: "info", Text: noProfiles(meta)})
 	}
 	return res, nil
+}
+
+// sshWarnings is the warning for meta's unloadable SSH file, if any.
+func sshWarnings(meta *config.Config) []string {
+	if meta == nil || meta.SSHError() == nil {
+		return nil
+	}
+	return []string{connect.SSHFileError(meta.SSHError()).Message}
 }
 
 // noProfiles says how to make one, since an empty list is the first thing a
@@ -180,17 +246,16 @@ func noProfiles(cfg *config.Config) string {
 }
 
 func (d Deps) profileShow(_ context.Context, inv *spec.Invocation) (*output.Result, error) {
-	cfg, err := d.load()
+	cfg, c, err := d.profileConfig(inv.Args[0])
 	if err != nil {
 		return nil, err
-	}
-	c, lerr := cfg.ProfileByName(inv.Args[0])
-	if lerr != nil {
-		return nil, connect.ProfileNotFound(cfg, inv.Args[0])
 	}
 	kind, name, maxAllow := "recent", c.GeneratedName(), ""
 	if c.Profile != "" {
 		kind, name, maxAllow = "profile", c.Profile, string(c.Ceiling())
+	}
+	if c.SSH != nil {
+		return sshProfileShow(cfg, c, kind, maxAllow), nil
 	}
 	port := ""
 	if c.Port != 0 {
@@ -219,6 +284,34 @@ func (d Deps) profileShow(_ context.Context, inv *spec.Invocation) (*output.Resu
 	return res, nil
 }
 
+// savedState is whether seal holds a saved secret.
+func savedState(seal string) string { return map[bool]string{true: "saved", false: "none"}[seal != ""] }
+
+// sshProfileShow is profile show for c, an SSH profile, from its metadata
+// alone: named by connect.SSHDisplay, no generated name (it carries the
+// users), its passwords only as whether a seal is saved.
+func sshProfileShow(cfg *config.Config, c config.Connection, kind, maxAllow string) *output.Result {
+	seals, _ := cfg.SSHSealsOf(c.RecordID)
+	return &output.Result{Fields: []output.Field{
+		{Key: "name", Value: connect.SSHDisplay(c)},
+		{Key: "kind", Value: kind},
+		{Key: "host", Value: c.Host},
+		{Key: "port", Value: strconv.Itoa(c.Port)},
+		{Key: "database", Value: c.Database},
+		{Key: "user", Value: c.User},
+		{Key: "sslmode", Value: string(c.SSLMode)},
+		{Key: "sslrootcert", Value: c.SSLRootCert},
+		{Key: "extraProperties", Value: extraKeys(c.ExtraProperties)},
+		{Key: "sshHost", Value: c.SSH.Host},
+		{Key: "sshPort", Value: strconv.Itoa(c.SSH.Port)},
+		{Key: "sshUser", Value: c.SSH.User},
+		{Key: "sshAuth", Value: string(c.SSH.Auth)},
+		{Key: "maxAllow", Value: maxAllow},
+		{Key: "password", Value: savedState(seals.Password)},
+		{Key: "sshSecret", Value: savedState(seals.SSHSecret)},
+	}}
+}
+
 // extraKeys is the Custom Properties' keys only: a value may be anything the
 // user put there, and profile show never prints what could be a secret.
 func extraKeys(extra string) string {
@@ -235,7 +328,7 @@ func extraKeys(extra string) string {
 }
 
 func (d Deps) profileTest(ctx context.Context, inv *spec.Invocation) (*output.Result, error) {
-	cfg, err := d.load()
+	cfg, _, err := d.profileConfig(inv.Args[0])
 	if err != nil {
 		return nil, err
 	}
@@ -251,6 +344,11 @@ func (d Deps) profileTest(ctx context.Context, inv *spec.Invocation) (*output.Re
 	}
 	defer sc.Close()
 	latency := time.Since(start)
+	if t.Conn.SSH != nil && t.Password == "none" {
+		if src := sc.SSHPasswordSource(); src != "" {
+			t.Password = src
+		}
+	}
 	srv := sc.Server
 	res.Server, res.Database = sc.Address(), srv.CurrentDatabase()
 	res.Fields = []output.Field{

@@ -2579,3 +2579,55 @@ column plan, shared with the CLI's `data import`.
   off.
 - **Copy As INSERT names the table only when the script reads exactly one**;
   otherwise `table_name`, and the status bar says to replace it.
+
+## SSH tunnel login (2026-12-26)
+
+`README.md` § SSH tunnel, `docs/cli.md` § SSH profiles. The full record,
+D1–D158, is `specs/001-ssh-tunnel-login/research.md`; these are its settled
+answers.
+
+- **The tunnel is in-process** (`golang.org/x/crypto/ssh`, no `ssh` client):
+  one `direct-tcpip` channel per PostgreSQL connection over an SSH session
+  shared by bastion endpoint, user and authentication, handed to pgx as its
+  dial and to pgmo through `WithTransport` (D1–D3). Fixed keep-alive; a lost
+  session is retired and the next dial opens a new one, single-flight
+  (D10, FR-052).
+- **SSH profiles live in `ssh_connections.json`**, beside `config.json`, so an
+  older pgMS never sees or rewrites them (D4). Their secrets and route
+  authorization are `v2:` seals bound to purpose, record id and the canonical
+  route (D5); a mismatch is `ssh-route-not-authorized`, and Re-authorize
+  route… seals again after the user has checked the route.
+- **Host keys are trust on first use** with an out-of-band check, in pgMS's
+  own hashed `known_hosts` with a marker; `~/.ssh/known_hosts` and the system
+  file are read, never written (D6, D20, D126–D128). Matching is exact and
+  case-sensitive; `@cert-authority` lines are not trusted (refused in
+  pgMS's store) and a host certificate is refused. The CLI never prompts and never pins (D21).
+- **Authentication**: agent (not on Windows, D8), OpenSSH key file (`.ppk`
+  refused with the `puttygen` hint), password, with keyboard-interactive only
+  for a single password prompt (D7). No MFA/OTP.
+- **TLS stays end to end**: an SSH draft defaults to `verify-full` against the
+  database host name; below it pgMS warns (D117–D119).
+- **`pg_dump`, `pg_restore` and `pg_dumpall` are refused on an SSH route**;
+  the in-process scripting engine stays (D9, D64).
+- **Every failure is a typed `reason`** with an attempt id; text from the
+  bastion or the network is never shown or logged, only lengths and typed
+  codes (D23–D33, D52–D59). The trace reuses `pgms.log` and `--verbose`.
+- **Driver errors are made safe centrally** on an SSH route: pgmo's error
+  mapper (`db.MapDriverError`) keeps a server error's SQLSTATE and severity
+  and a fixed text; every display site keeps its `err.Error()`, and a direct
+  route is unchanged (D158).
+- **Private files fail closed**: helpers check ownership and mode (Unix) or
+  the DACL (Windows) without a new dependency, refuse links, and publish
+  durably (D11, D86, D157 for the accepted Windows/macOS residual).
+
+**Threat model.** The seal stops someone who can edit `config.json` or
+`ssh_connections.json` from moving a saved secret or authorization to a
+route, record or purpose of their choosing. It does not protect against code
+running as the pgMS user, who can read `pgms.key` and already controls
+`client_tools_dir` and the `PG*` environment: the seals detect tampering of
+`ssh_connections.json`, nothing more. The bastion learns the database host
+and port and sees the PostgreSQL traffic, which is why `verify-full` is the
+default: below it the bastion could stand in for the server. The trust store
+protects the SSH hop: a changed or revoked host key is refused without a
+prompt, a lost store (marker without store) refuses every SSH host until the
+user acts, and only the user's out-of-band check makes a first key trusted.

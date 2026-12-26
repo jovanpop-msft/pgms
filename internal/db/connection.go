@@ -14,6 +14,7 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -77,6 +78,12 @@ type ServerConn struct {
 	entra     *entraOwner
 	entraPool *pgxpool.Config
 	entraRoot bool
+	// ssh and sshPin are an SSH route's lease on its tunnel and its pinned
+	// route, released once by Close.
+	ssh        *sshLease
+	sshPin     *sshPin
+	sshOnce    sync.Once
+	sshSecrets SSHSecrets // what its children dial with
 
 	// closed is atomic: Close runs on the UI goroutine while loaders ask
 	// IsOpen from theirs. Not derived from Server.Context(), so a bare
@@ -95,6 +102,9 @@ type ServerConn struct {
 // under ctx (ProbeCapabilities); other roles would pay a round trip for an
 // answer nothing reads.
 func Connect(ctx context.Context, opts config.Connection, role Role) (*ServerConn, error) {
+	if opts.SSH != nil {
+		return dialSSH(ctx, opts, role, nil, SSHSecrets{})
+	}
 	co, err := ToOptions(opts, role)
 	if err != nil {
 		return nil, err
@@ -109,6 +119,74 @@ func dial(ctx context.Context, opts config.Connection, co pgmo.ConnectionOptions
 		return nil, err
 	}
 	return newServerConn(ctx, opts, srv, role), nil
+}
+
+// SSHSecrets are what an SSH connect is given beyond its record: the
+// password or the key's passphrase, read only when the credentials are
+// resolved, and the pin a TOFU acceptance committed (TrustHostKey).
+// Pinned, when set, is told the effective sslmode once ConnectSSH pinned the
+// route, before any dial; a child connection's dial does not call it.
+type SSHSecrets struct {
+	Password, Passphrase func() []byte
+	Trusted              *HostKeyOffer
+	Pinned               func(tlsMode string)
+}
+
+// ConnectSSH is Connect on opts' SSH route with secrets.
+func ConnectSSH(ctx context.Context, opts config.Connection, role Role, secrets SSHSecrets) (*ServerConn, error) {
+	return dialSSH(ctx, opts, role, nil, secrets)
+}
+
+// dialSSH is Connect on an SSH route: the route pinned (pin, nil to pin
+// opts' own), every dial through its tunnel, never a direct one.
+func dialSSH(ctx context.Context, opts config.Connection, role Role, pin *sshPin, secrets SSHSecrets) (*ServerConn, error) {
+	// Fail closed (data-model §4): a record not authorized gets no
+	// credential read, lease or dial.
+	if opts.SSHState != config.SSHStateValid {
+		if pin != nil {
+			pin.release()
+		}
+		reason := ReasonRouteNotAuthorized
+		switch opts.SSHState {
+		case config.SSHStateInvalid:
+			reason = ReasonUnsupported
+		case config.SSHStateNoSecretSaved:
+			reason = ReasonSecretMissing
+		}
+		return nil, refuseSSH(sshStartFields(config.SnapshotOf(&opts)), reason, SSHPhaseStart, errors.New("ssh: record state "+string(opts.SSHState)))
+	}
+	if pin == nil {
+		var err error
+		if pin, err = pinSSHRoute(config.SnapshotOf(&opts), "", config.OSTLSHost(), sshStubs); err != nil {
+			return nil, refusePin(sshStartFields(config.SnapshotOf(&opts)), err)
+		}
+		if secrets.Pinned != nil {
+			secrets.Pinned(pin.TLS.Mode)
+		}
+	}
+	co, err := sshToOptions(opts, role, pin)
+	if err == nil {
+		var creds *sshCredentials
+		if creds, err = resolveSSHCredentials(opts.SSH, secrets.Password, secrets.Passphrase); err == nil {
+			if secrets.Trusted != nil {
+				creds.committed = secrets.Trusted.committed
+			}
+			l := tunnels.acquire(pin.Snap, opts.SSH, creds, connectTimeout)
+			var srv *pgmo.Server
+			if srv, err = connectOverTunnel(ctx, co, l); err == nil {
+				sc := newServerConn(ctx, opts, srv, role)
+				sc.ssh, sc.sshPin, sc.sshSecrets = l, pin, secrets
+				return sc, nil
+			}
+			pin.release()
+			return nil, err
+		}
+	}
+	pin.release()
+	if se, ok := errors.AsType[*SSHError](err); ok && !se.Final() {
+		return nil, refuseSSHAs(sshStartFields(config.SnapshotOf(&opts)), se)
+	}
+	return nil, refusePin(sshStartFields(config.SnapshotOf(&opts)), err)
 }
 
 // newServerConn is Connect's tail over a connected srv; ctx is the
@@ -310,6 +388,11 @@ func (sc *ServerConn) Close() {
 	if sc.entraRoot {
 		sc.InvalidateEntra()
 	}
+	if sc.ssh != nil {
+		// The owner close fences at once and drains in the background.
+		sc.sshOnce.Do(func() { sc.ssh.ownerClose(sc.Server.Close, sc.sshPin.release) })
+		return
+	}
 	if sc.Server != nil {
 		sc.Server.Close()
 	}
@@ -368,9 +451,11 @@ func (sc *ServerConn) ShortAddress() string {
 
 // ClusterKey keys the cluster the connection reached: config.InstanceKey of
 // its Endpoint, so two connections to one address share it whatever their
-// fields said.
+// fields said; through an SSH tunnel, plus the route.
 func (sc *ServerConn) ClusterKey() string {
-	return config.InstanceKey(sc.Endpoint())
+	c := sc.Opts
+	c.Host, c.Port = sc.Endpoint()
+	return c.InstanceKey()
 }
 
 // Cluster is what the backup history finds the cluster's backups by: its
@@ -416,10 +501,17 @@ func (sc *ServerConn) Endpoint() (host string, port int) {
 
 // Options is ToOptions of the connection's own fields for something else
 // that must reach the same server — pg_dump, another connection: pinned to
-// the Endpoint, since of several hosts another could answer this time.
+// the Endpoint, since of several hosts another could answer this time. An
+// SSH connection has none (FR-081): a tool would connect around the tunnel.
 func (sc *ServerConn) Options(role Role) (pgmo.ConnectionOptions, error) {
+	if sc.Opts.SSH != nil {
+		return pgmo.ConnectionOptions{}, ErrToolsDirectOnly
+	}
 	return sc.pinnedOptions(sc.Opts, role)
 }
+
+// ErrToolsDirectOnly is Options' refusal on an SSH connection.
+var ErrToolsDirectOnly = errors.New("the client tools run only on a direct connection, not through an SSH tunnel")
 
 // pinnedOptions is ToOptions, pinned to sc's Endpoint while sc is open. A
 // closed sc pins nothing: Reconnect resolves the hosts again.

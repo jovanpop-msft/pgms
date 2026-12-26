@@ -275,7 +275,7 @@ func (s *Session) runStatement(r *run, st sqltext.Statement) stmtOutcome {
 	if r.opts.manualCommit && TxStatus(s.conn.PgConn().TxStatus()) == TxIdle && !noBegin(st.Text) {
 		// Autocommit off: the block psql opens, unannounced as psql's is.
 		if _, err := s.conn.PgConn().Exec(ctx, "BEGIN").ReadAll(); err != nil {
-			res.Messages = append(res.Messages, statementError(r.ctx, err, st, r.opts.origin)...)
+			res.Messages = append(res.Messages, statementError(r.ctx, s.mapError(err), st, r.opts.origin)...)
 			return stmtFailed
 		}
 	}
@@ -322,7 +322,7 @@ func (s *Session) runStatement(r *run, st sqltext.Statement) stmtOutcome {
 	case err != nil && cut && r.ctx.Err() == nil && (pgmo.IsQueryCanceled(err) || errors.Is(err, context.Canceled)):
 		// The cancel the cut asked for: not a failure.
 	case err != nil:
-		res.Messages = append(res.Messages, statementError(r.ctx, err, st, r.opts.origin)...)
+		res.Messages = append(res.Messages, statementError(r.ctx, s.mapError(err), st, r.opts.origin)...)
 		return stmtFailed
 	case cut && capped:
 		// Stopped by the row limit: the server sends no tag.

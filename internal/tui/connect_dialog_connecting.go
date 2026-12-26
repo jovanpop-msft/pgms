@@ -8,6 +8,7 @@ import (
 
 	"github.com/radix29/pgms/internal/config"
 	"github.com/radix29/pgms/internal/db"
+	"github.com/radix29/pgms/internal/query"
 	"github.com/radix29/tuikit/widgets"
 )
 
@@ -17,7 +18,12 @@ var connectSpinner = widgets.SpinnerBraille
 
 // startConnect enters the connecting state and dials. The dialog closes on
 // success; on failure it returns to normal with the fields as typed.
-func (d *ConnectDialog) startConnect(opts config.Connection) {
+func (d *ConnectDialog) startConnect(opts config.Connection) { d.startConnectWith(opts, nil, nil) }
+
+// startConnectWith is startConnect through dial, an SSH submit's (nil:
+// db.Connect), whose prompts and saves follow s.
+func (d *ConnectDialog) startConnectWith(opts config.Connection, s *sshSubmit,
+	dial func(context.Context, db.Role) (*db.ServerConn, error)) {
 	if d.connecting {
 		return
 	}
@@ -61,6 +67,9 @@ func (d *ConnectDialog) startConnect(opts config.Connection) {
 			return false
 		}
 		d.stopConnecting()
+		if s != nil {
+			d.sshDone(s, err)
+		}
 		if err == nil {
 			d.Hide()
 			return true
@@ -81,15 +90,26 @@ func (d *ConnectDialog) startConnect(opts config.Connection) {
 	}
 	if qp := d.target; qp != nil {
 		then := d.targetThen
-		d.app.dialQueryPanel(ctx, qp, opts, d.app.profileOf(opts), nil, done, func() {
+		open := openQuerySession
+		if dial != nil {
+			open = func(ctx context.Context, _ *db.ServerConn, opts config.Connection, pins []sessionPin) (
+				*db.ServerConn, *query.Session, query.SessionState, []string, error) {
+				return openQuerySessionVia(ctx, pins, func(ctx context.Context) (*db.ServerConn, error) { return dial(ctx, db.RoleQuery) })
+			}
+		}
+		d.app.dialQueryPanelUsing(ctx, qp, opts, d.app.profileOf(opts), nil, done, func() {
 			d.app.rememberConnection(opts)
 			if then != nil {
 				then()
 			}
-		})
+		}, open)
 		return
 	}
-	d.app.connectServer(ctx, opts, done)
+	var explorerDial func(context.Context) (*db.ServerConn, error)
+	if dial != nil {
+		explorerDial = func(ctx context.Context) (*db.ServerConn, error) { return dial(ctx, db.RoleExplorer) }
+	}
+	d.app.connectServer(ctx, opts, explorerDial, done)
 }
 
 // stopConnecting leaves the connecting state, stopping the spinner and
@@ -107,5 +127,6 @@ func (d *ConnectDialog) stopConnecting() {
 		d.connectCancel()
 		d.connectCancel = nil
 	}
+	d.sshPrompt = nil // a prompt's owner ended
 	d.connecting = false
 }

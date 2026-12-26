@@ -1,11 +1,13 @@
 package tui
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/radix29/pgmo"
@@ -63,9 +65,10 @@ const (
 const (
 	connectTabProperties = iota
 	connectTabString
+	connectTabSSH
 )
 
-var connectTabLabels = [...]string{"Connection Properties", "Connection String"}
+var connectTabLabels = [...]string{"Connection Properties", "Connection String", "SSH Tunnel"}
 
 // Delete and Profile... act on the History row selected, so they sit at the
 // left end under it, away from Connect: Delete destroys a saved connection and
@@ -181,6 +184,42 @@ type ConnectDialog struct {
 	lastTab      int
 	tabReverting bool
 
+	// The SSH Tunnel page (connect_dialog_ssh.go): its rows, the warning
+	// beside SSL Mode, the Connection String page's note, and sshRec, the
+	// saved record the draft came from (a History pick or this dialog's
+	// first save), nil for a fresh draft; sshPend its drafts whose save is not
+	// adopted yet, by record id; unticked the Remember boxes the user
+	// unticked, which alone clear a saved secret. sshRowsAuth is the method
+	// the rows are laid out for, directSSL the direct entry's SSL Mode a tick
+	// set aside.
+	sshPage           *propsheet.Form
+	cbSSH             *widgets.CheckBox
+	fSSHHost          *widgets.InputField
+	fSSHPort          *widgets.InputField
+	fSSHUser          *widgets.InputField
+	ddSSHAuth         *widgets.DropDown
+	sshAuthChoice     *widgets.DropDownBinding[config.SSHAuth]
+	fKeyFile          *widgets.InputField
+	btnKeyFile        *widgets.Button
+	keyFileRow        propsheet.Row
+	fPassphrase       *widgets.InputField
+	cbRememberPhrase  *widgets.CheckBox
+	fSSHPassword      *widgets.InputField
+	cbRememberSSHPass *widgets.CheckBox
+	sshNote           *propsheet.NoteRow
+	sshTLSWarn        *propsheet.HintRow
+	connStrNote       *propsheet.NoteRow
+	sshRec            *config.Connection
+	sshPend           map[string]*sshPending
+	sshFilled         sshFilled
+	reauthBusy        bool         // a Re-authorize, from its trust read to its write's end
+	reauthEnded       *atomic.Bool // set for the running Re-authorize write once the dialog stops showing reauthID
+	reauthID          string
+	unticked          map[*widgets.CheckBox]bool
+	sshPrompt         *sshPrompt
+	sshRowsAuth       config.SSHAuth
+	directSSL         pgmo.SSLMode
+
 	// history is the saved-connection picker; historyConns the connections
 	// behind its rows, most recent first (config.Config.MatchByHost("")).
 	history      *controls.ListBox
@@ -271,9 +310,10 @@ func NewConnectDialog(app *App) *ConnectDialog {
 	d.fieldRows = make(map[propsheet.Field]*propsheet.FieldRow)
 	d.properties = propsheet.NewForm()
 	d.connStrHint = propsheet.Hint()
+	d.initSSHPage(label)
 	d.connStrPage = propsheet.NewForm(
 		propsheet.NewEditorRow("Connection String (keyword/value or URI):", d.fConnStr, connectStringRows),
-		d.connStrHint,
+		d.connStrHint, d.connStrNote,
 	)
 	d.tabs = controls.NewTabGroupWithPages(nil, func(i int) { d.tabSelected(i) })
 	// Strip, rule, then the page: no header or caption rows (the string page's
@@ -287,7 +327,10 @@ func NewConnectDialog(app *App) *ConnectDialog {
 	d.authChoice.OnChange = func(config.AuthMethod) { d.syncAuthentication() }
 	d.sslChoice.OnChange = func(pgmo.SSLMode) { d.refreshConnStr() }
 	d.serviceChoice.OnChange = func(string) { d.refreshConnStr() }
-	d.cbRemember.OnChange = func(bool) { d.refreshConnStr() }
+	d.cbRemember.OnChange = func(v bool) {
+		d.unticked[d.cbRemember] = !v
+		d.refreshConnStr()
+	}
 
 	d.history = controls.NewListBox()
 	d.history.OnSelect = func(i int) { d.applyHistory(i) }
@@ -351,12 +394,19 @@ func (d *ConnectDialog) rebuildRows() {
 	} else {
 		fields = append(fields,
 			d.fHost, d.fPort, d.fDatabase, d.fUser, d.fPassword, d.cbRemember,
-			d.ddSSLMode, d.fRootCert, d.ddService)
+			d.ddSSLMode, d.fRootCert)
+		if !d.sshOn() { // a tunnel takes no service
+			fields = append(fields, d.ddService)
+		}
 		notes = []propsheet.Row{d.passwordNote}
 	}
-	rows := make([]propsheet.Row, 0, len(fields)+len(notes))
+	rows := make([]propsheet.Row, 0, len(fields)+len(notes)+1)
 	for _, f := range fields {
 		rows = append(rows, d.fieldRow(f))
+		if f == propsheet.Field(d.ddSSLMode) && d.sshTLSWeak() {
+			d.sshTLSWarn.Set(sshTLSWarning)
+			rows = append(rows, d.sshTLSWarn)
+		}
 	}
 	rows = append(rows, notes...)
 	if slices.Equal(rows, d.properties.Rows()) {
@@ -366,8 +416,8 @@ func (d *ConnectDialog) rebuildRows() {
 	d.properties.SetRows(rows...)
 }
 
-// syncPages gives tabs the method's pages: both, or Connection Properties
-// alone for Entra, which has no connection string.
+// syncPages gives tabs the method's pages: all three, or Connection
+// Properties alone for Entra, which has no connection string or tunnel.
 func (d *ConnectDialog) syncPages() {
 	entra := d.usingEntra()
 	if d.tabs.ActiveIndex() >= 0 && entra == d.entraPages {
@@ -376,7 +426,8 @@ func (d *ConnectDialog) syncPages() {
 	d.entraPages = entra
 	pages := []controls.TabPage{{Label: connectTabLabels[0], Content: d.properties}}
 	if !entra {
-		pages = append(pages, controls.TabPage{Label: connectTabLabels[1], Content: d.connStrPage})
+		pages = append(pages, controls.TabPage{Label: connectTabLabels[1], Content: d.connStrPage},
+			controls.TabPage{Label: connectTabLabels[2], Content: d.sshPage})
 	}
 	d.tabs.SetPages(pages)
 	d.tabs.SetActiveIndex(connectTabProperties)
@@ -470,7 +521,7 @@ func (d *ConnectDialog) tab() int { return d.tabs.ActiveIndex() }
 
 // setTab switches the right pane (tabSelected checks the switch).
 func (d *ConnectDialog) setTab(t int) {
-	if d.usingEntra() && t == connectTabString {
+	if d.usingEntra() && t != connectTabProperties {
 		d.app.setStatus(entraUnsupportedMessage)
 		return
 	}
@@ -550,7 +601,11 @@ func (d *ConnectDialog) setSSLMode(mode pgmo.SSLMode) {
 // of its own. A file that cannot be read lists nothing and says so on the
 // status bar.
 func (d *ConnectDialog) setService(name string) {
-	names, err := config.ServiceNames()
+	var names []string
+	var err error
+	if !d.sshOn() { // an SSH draft reads no service file before its submit
+		names, err = config.ServiceNames()
+	}
 	if err != nil && d.app != nil {
 		d.app.setStatus(fmt.Sprintf("Service file %s: %v", config.ServiceFile(), err))
 	}
@@ -577,6 +632,7 @@ func (d *ConnectDialog) service() string {
 // unreadable one), so it stays remembered until deliberately unticked.
 func (d *ConnectDialog) PreFill(c *config.Connection) {
 	d.setAuthentication(c.AuthMethod)
+	d.preFillSSH(c)
 	d.fHost.SetValue(c.Host)
 	d.fPort.SetValue("")
 	if c.Port != 0 {
@@ -586,9 +642,11 @@ func (d *ConnectDialog) PreFill(c *config.Connection) {
 	d.fUser.SetValue(c.User)
 	d.fPassword.SetValue(c.Password)
 	d.cbRemember.SetChecked(c.RememberPassword || c.Password != "" || c.PasswordUnreadable())
+	d.tickSSHKept()
 	d.setSSLMode(c.SSLMode)
 	d.fRootCert.SetValue(c.SSLRootCert)
 	d.setService(c.Service)
+	d.rebuildRows()
 	d.fExtraProps.SetText(c.ExtraProperties)
 	if d.usingEntra() {
 		d.fPassword.SetValue("")
@@ -636,7 +694,7 @@ func (d *ConnectDialog) syncAuthentication() {
 
 // setAuthentication switches the form to method. A query window's own
 // connection is ordinary authentication only. Leaving or entering Entra
-// clears the password, which an Entra sign-in never takes.
+// clears the password and the SSH secrets, which an Entra sign-in never takes.
 func (d *ConnectDialog) setAuthentication(method config.AuthMethod) {
 	if d.target != nil && method != config.AuthPassword {
 		method = config.AuthPassword
@@ -645,6 +703,7 @@ func (d *ConnectDialog) setAuthentication(method config.AuthMethod) {
 	if d.auth != method && (d.usingEntra() || method != config.AuthPassword) {
 		d.fPassword.SetValue("")
 		d.cbRemember.SetChecked(false)
+		d.clearSSHSecrets("")
 	}
 	d.auth = method
 	d.authChoice.Select(method)
@@ -673,6 +732,7 @@ func (d *ConnectDialog) syncRows() {
 // is left alone.
 func (d *ConnectDialog) resetForm() {
 	d.setAuthentication(config.AuthPassword)
+	d.preFillSSH(&config.Connection{})
 	for _, f := range d.inputFields() {
 		f.SetValue("")
 	}
@@ -714,7 +774,7 @@ func (d *ConnectDialog) Show() {
 	// succeeded or was cancelled closed the dialog with it still there, so
 	// Enter would close instead of connecting.
 	d.ButtonGroup().SetFocusedID(connectBtnConnect)
-	if !d.usingEntra() {
+	if !d.usingEntra() && !d.sshOn() {
 		d.setService(d.service())
 	}
 	d.reloadHistory()
@@ -792,7 +852,7 @@ func (d *ConnectDialog) currentOptions() (config.Connection, error) {
 			SSLMode: pgmo.SSLModeVerifyFull, SSLRootCert: strings.TrimSpace(d.fRootCert.Value()),
 		}, err
 	}
-	return config.Connection{
+	opts := config.Connection{
 		Host:             strings.TrimSpace(d.fHost.Value()),
 		Port:             port,
 		Database:         d.fDatabase.Value(),
@@ -803,7 +863,11 @@ func (d *ConnectDialog) currentOptions() (config.Connection, error) {
 		SSLMode:          d.sslMode(),
 		SSLRootCert:      strings.TrimSpace(d.fRootCert.Value()),
 		ExtraProperties:  strings.TrimSpace(d.fExtraProps.Text()),
-	}, err
+	}
+	if d.sshOn() {
+		err = cmp.Or(err, d.sshOptions(&opts))
+	}
+	return opts, err
 }
 
 // Hide leaves the connecting state so a dismissed dialog does not reopen
@@ -816,6 +880,7 @@ func (d *ConnectDialog) Hide() {
 	d.target, d.targetThen = nil, nil
 	d.rebuildRows()
 	d.ModalDialog.Hide()
+	d.endReauthOwner("")
 }
 
 // FocusClipboardTargetAt implements core.ClipboardFocuser: a right-click on

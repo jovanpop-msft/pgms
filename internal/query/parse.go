@@ -54,7 +54,7 @@ func (s *Session) Parse(ctx context.Context, script string, opts ...Option) *Res
 		res.Statements++
 		// The unnamed statement: nothing is left prepared on the session.
 		if _, err := pc.Prepare(ctx, "", st.Text, nil); err != nil {
-			res.Messages = append(res.Messages, statementError(ctx, err, st, o.origin)...)
+			res.Messages = append(res.Messages, statementError(ctx, s.mapError(err), st, o.origin)...)
 			if pc.IsClosed() {
 				break
 			}

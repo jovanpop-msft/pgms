@@ -7,10 +7,12 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 
 	"github.com/radix29/gokit/fileutil"
+	"github.com/radix29/gokit/secret"
 )
 
 // Save writes the config. Passwords are AES-256-GCM encrypted and base64-encoded
@@ -52,18 +54,27 @@ type SaveJob struct {
 	// file; adopted is set by EndSave.
 	merged           []Connection
 	written, adopted bool
+
+	// sshOps are the SSH ops to replay on ssh_connections.json (none is
+	// queued while the file could not be loaded); sshMerged is the record
+	// list written there, once sshWritten, adopted by EndSave.
+	sshOps                 []sshOp
+	sshMerged              []sshRecord
+	sshWritten, sshAdopted bool
 }
 
 // BeginSave snapshots c for a SaveJob. Call it on the goroutine that owns c.
 func (c *Config) BeginSave() *SaveJob {
-	return &SaveJob{
+	c.saving = &SaveJob{
 		path:       configPath(),
 		unreadable: c.unreadable,
 		readOnly:   c.readOnly,
 		settings:   c.settingsSnapshot(),
 		base:       c.base,
 		ops:        slices.Clone(c.ops),
+		sshOps:     slices.Clone(c.sshOps),
 	}
+	return c.saving
 }
 
 // Run writes the job's changes to the file, as Save describes. It reads
@@ -84,18 +95,50 @@ func (j *SaveJob) Run() error {
 		return err
 	}
 
-	key, keyErr := loadOrCreateKey(dir)
+	// Each file under its own lock; only an alias commit takes both
+	// (runSSH, mergeAndWrite).
+	sshErr := j.runSSH(dir)
+	if len(j.sshOps) > 0 && len(j.ops) == 0 && j.base != nil && reflect.DeepEqual(j.settings, j.base) {
+		return sshErr // nothing for config.json
+	}
+
+	// Beside an SSH file the key is only read (Load).
+	var key []byte
+	var keyErr error
+	if sshFileExists(dir) {
+		key, keyErr = secret.ReadKey(filepath.Join(dir, keyFileName))
+	} else {
+		key, keyErr = loadOrCreateKey(dir)
+	}
 
 	// Locked from the re-read to the write: the merge is only sound if no
 	// other instance writes in between.
-	return fileutil.WithLock(j.path, func() error { return j.mergeAndWrite(key, keyErr) })
+	return errors.Join(sshErr, fileutil.WithLock(j.path, func() error { return j.mergeAndWrite(key, keyErr) }))
 }
 
 // EndSave adopts a finished job on c's goroutine: the merged connection list
 // (ops made since BeginSave replayed onto it, still pending) and the written
 // settings as the new baseline. A job that wrote nothing changes nothing, so its
-// ops stay pending; ending a job twice is a no-op.
+// ops stay pending; ending a job twice is a no-op. Each file is adopted on its
+// own: its write alone retires its ops.
 func (c *Config) EndSave(j *SaveJob) {
+	if c.saving == j {
+		c.saving = nil
+	}
+	if j.sshWritten && !j.sshAdopted {
+		j.sshAdopted = true
+		done := min(len(j.sshOps), len(c.sshOps))
+		for i := range done {
+			c.sshOps[i].drop() // written: the re-entered secrets are sealed
+		}
+		later := slices.Clone(c.sshOps[done:])
+		c.sshRecs = j.sshMerged
+		for _, op := range later {
+			c.sshRecs, _ = op.apply(c.sshRecs, nil, func(string, string) bool { return false })
+		}
+		c.sshOps = later
+		c.relist(c.direct())
+	}
 	if !j.written || j.adopted {
 		return
 	}
@@ -105,7 +148,7 @@ func (c *Config) EndSave(j *SaveJob) {
 	for _, op := range later {
 		conns = op.applyTo(conns)
 	}
-	c.Connections = conns
+	c.relist(conns)
 	c.ops = later
 	c.base = j.settings
 }
@@ -144,7 +187,34 @@ func (j *SaveJob) mergeAndWrite(key []byte, keyErr error) error {
 		}
 	}
 	mergeSettings(j.settings, j.base, merged)
-	for _, op := range j.ops {
+	ops := j.ops
+	var taken []error
+	if slices.ContainsFunc(ops, func(op connOp) bool { return op.profile != nil && op.profile.name != "" }) && sshFileExists(filepath.Dir(path)) {
+		// An alias commit: checked against the SSH file's names under its
+		// lock too, taken inside config.json's (the one lock order). An SSH
+		// file that cannot be read refuses only the aliases.
+		f, names, unread, err := lockSSHNames(filepath.Dir(path))
+		if err != nil {
+			return err
+		}
+		if f != nil {
+			defer f.Close()
+		}
+		ops = slices.DeleteFunc(slices.Clone(ops), func(op connOp) bool {
+			switch {
+			case op.profile == nil || op.profile.name == "":
+				return false
+			case unread != nil:
+				taken = append(taken, fmt.Errorf("config: profile name %q not saved: %w", op.profile.name, unread))
+			case names[strings.ToLower(op.profile.name)]:
+				taken = append(taken, &AliasTakenError{Alias: op.profile.name})
+			default:
+				return false
+			}
+			return true
+		})
+	}
+	for _, op := range ops {
 		if op.add != nil && key == nil && op.add.Password != "" && op.add.sealed == "" {
 			// The new password can't be sealed, so the entry it replaces
 			// keeps its old ciphertext rather than losing it.
@@ -191,7 +261,7 @@ func (j *SaveJob) mergeAndWrite(key []byte, keyErr error) error {
 	j.merged = merged.Connections
 	j.written = true
 	if len(unsealed) > 0 {
-		return fmt.Errorf("config: saved, but not the password for %s: %w", strings.Join(unsealed, ", "), keyErr)
+		taken = append(taken, fmt.Errorf("config: saved, but not the password for %s: %w", strings.Join(unsealed, ", "), keyErr))
 	}
-	return nil
+	return errors.Join(taken...)
 }

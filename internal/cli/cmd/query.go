@@ -264,8 +264,9 @@ type Session interface {
 // OpenQuerySession is Deps.OpenSession: a query.Session on sc's server, in
 // database when it is not empty.
 func OpenQuerySession(ctx context.Context, sc *db.ServerConn, database string) (Session, error) {
+	ctx, settle := sc.SSHSessionStart(ctx)
 	s, _, err := query.Open(ctx, sc.Server, database)
-	if err != nil {
+	if err = settle(err); err != nil {
 		return nil, err
 	}
 	return s, nil
@@ -319,13 +320,15 @@ func (d Deps) profileCeiling(inv *spec.Invocation) (*config.Config, string, spec
 	if name == "" {
 		return &config.Config{}, "", "", nil
 	}
-	cfg, err := d.load()
+	cfg, c, err := d.profileConfig(name)
 	if err != nil {
 		return nil, "", "", err
 	}
-	c, lerr := cfg.ProfileByName(name)
-	if lerr != nil {
-		return nil, "", "", connect.ProfileNotFound(cfg, name)
+	if c.SSH != nil {
+		// Steps 1 and 2, before a client tool is looked for.
+		if err := connect.Refusal(inv.Command, c); err != nil {
+			return nil, "", "", err
+		}
 	}
 	return cfg, name, spec.Class(c.Ceiling()), nil
 }

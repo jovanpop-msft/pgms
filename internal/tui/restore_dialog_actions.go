@@ -251,6 +251,10 @@ func restoreMaintenanceDB(names []string, target string) string {
 // databases in the background, then asks before touching an existing
 // database or creating a missing one, and runs the restore.
 func (d *RestoreDialog) startRestore() {
+	if d.sc.Opts.SSH != nil {
+		d.setStatusMsg(db.ErrToolsDirectOnly.Error(), true)
+		return
+	}
 	o, err := d.currentOptions()
 	if err != nil {
 		d.setStatusMsg(err.Error(), true)

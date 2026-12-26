@@ -1,0 +1,122 @@
+{
+  "ssh_args/direct/env": {
+    "exit": 2,
+    "stdout": "{\n  \"schemaVersion\": \"1.0\",\n  \"status\": \"error\",\n  \"command\": \"server info\",\n  \"server\": null,\n  \"database\": null,\n  \"durationMs\": 0,\n  \"rowsAffected\": null,\n  \"outFile\": null,\n  \"resultSets\": [],\n  \"messages\": [],\n  \"warnings\": [],\n  \"errors\": [\n    {\n      \"code\": \"USAGE_ERROR\",\n      \"message\": \"PGMS_SSLMODE: \\\"bogus\\\" is not a valid value\",\n      \"hint\": \"One of: disable, allow, prefer, require, verify-ca, verify-full.\"\n    }\n  ]\n}\n",
+    "stderr": "pgms: USAGE_ERROR: PGMS_SSLMODE: \"bogus\" is not a valid value\n"
+  },
+  "ssh_args/direct/flag": {
+    "exit": 2,
+    "stdout": "{\n  \"schemaVersion\": \"1.0\",\n  \"status\": \"error\",\n  \"command\": \"server info\",\n  \"server\": null,\n  \"database\": null,\n  \"durationMs\": 0,\n  \"rowsAffected\": null,\n  \"outFile\": null,\n  \"resultSets\": [],\n  \"messages\": [],\n  \"warnings\": [],\n  \"errors\": [\n    {\n      \"code\": \"USAGE_ERROR\",\n      \"message\": \"--sslmode: \\\"bogus\\\" is not a valid value\",\n      \"hint\": \"One of: disable, allow, prefer, require, verify-ca, verify-full.\"\n    }\n  ]\n}\n",
+    "stderr": "pgms: USAGE_ERROR: --sslmode: \"bogus\" is not a valid value\n"
+  },
+  "ssh_args/direct/later_invalid": {
+    "exit": 2,
+    "stdout": "{\n  \"schemaVersion\": \"1.0\",\n  \"status\": \"error\",\n  \"command\": \"server info\",\n  \"server\": null,\n  \"database\": null,\n  \"durationMs\": 0,\n  \"rowsAffected\": null,\n  \"outFile\": null,\n  \"resultSets\": [],\n  \"messages\": [],\n  \"warnings\": [],\n  \"errors\": [\n    {\n      \"code\": \"USAGE_ERROR\",\n      \"message\": \"--sslmode: \\\"bogus\\\" is not a valid value\",\n      \"hint\": \"One of: disable, allow, prefer, require, verify-ca, verify-full.\"\n    }\n  ]\n}\n",
+    "stderr": "pgms: USAGE_ERROR: --sslmode: \"bogus\" is not a valid value\n"
+  },
+  "ssh_args/direct/port_empty": {
+    "exit": 2,
+    "stdout": "{\n  \"schemaVersion\": \"1.0\",\n  \"status\": \"error\",\n  \"command\": \"server info\",\n  \"server\": null,\n  \"database\": null,\n  \"durationMs\": 0,\n  \"rowsAffected\": null,\n  \"outFile\": null,\n  \"resultSets\": [],\n  \"messages\": [],\n  \"warnings\": [],\n  \"errors\": [\n    {\n      \"code\": \"USAGE_ERROR\",\n      \"message\": \"--port: \\\"\\\" is not an integer\",\n      \"hint\": \"Run `pgms help server info` for its options.\"\n    }\n  ]\n}\n",
+    "stderr": "pgms: USAGE_ERROR: --port: \"\" is not an integer\n"
+  },
+  "ssh_args/direct/port_first": {
+    "exit": 2,
+    "stdout": "{\n  \"schemaVersion\": \"1.0\",\n  \"status\": \"error\",\n  \"command\": \"server info\",\n  \"server\": null,\n  \"database\": null,\n  \"durationMs\": 0,\n  \"rowsAffected\": null,\n  \"outFile\": null,\n  \"resultSets\": [],\n  \"messages\": [],\n  \"warnings\": [],\n  \"errors\": [\n    {\n      \"code\": \"USAGE_ERROR\",\n      \"message\": \"--port: \\\"x\\\" is not an integer\",\n      \"hint\": \"Run `pgms help server info` for its options.\"\n    }\n  ]\n}\n",
+    "stderr": "pgms: USAGE_ERROR: --port: \"x\" is not an integer\n"
+  },
+  "ssh_args/direct/port_server_env": {
+    "exit": 2,
+    "stdout": "{\n  \"schemaVersion\": \"1.0\",\n  \"status\": \"error\",\n  \"command\": \"server info\",\n  \"server\": null,\n  \"database\": null,\n  \"durationMs\": 0,\n  \"rowsAffected\": null,\n  \"outFile\": null,\n  \"resultSets\": [],\n  \"messages\": [],\n  \"warnings\": [],\n  \"errors\": [\n    {\n      \"code\": \"USAGE_ERROR\",\n      \"message\": \"--port: \\\"\\\" is not an integer\",\n      \"hint\": \"Run `pgms help server info` for its options.\"\n    }\n  ]\n}\n",
+    "stderr": "pgms: USAGE_ERROR: --port: \"\" is not an integer\n"
+  },
+  "ssh_args/direct/with_port": {
+    "exit": 2,
+    "stdout": "{\n  \"schemaVersion\": \"1.0\",\n  \"status\": \"error\",\n  \"command\": \"server info\",\n  \"server\": null,\n  \"database\": null,\n  \"durationMs\": 0,\n  \"rowsAffected\": null,\n  \"outFile\": null,\n  \"resultSets\": [],\n  \"messages\": [],\n  \"warnings\": [],\n  \"errors\": [\n    {\n      \"code\": \"USAGE_ERROR\",\n      \"message\": \"--sslmode: \\\"bogus\\\" is not a valid value\",\n      \"hint\": \"One of: disable, allow, prefer, require, verify-ca, verify-full.\"\n    }\n  ]\n}\n",
+    "stderr": "pgms: USAGE_ERROR: --sslmode: \"bogus\" is not a valid value\n"
+  },
+  "ssh_args/help/json": {
+    "exit": 2,
+    "stdout": "{\n  \"schemaVersion\": \"1.0\",\n  \"status\": \"error\",\n  \"command\": \"server info\",\n  \"server\": null,\n  \"database\": null,\n  \"durationMs\": 0,\n  \"rowsAffected\": null,\n  \"outFile\": null,\n  \"resultSets\": [],\n  \"messages\": [],\n  \"warnings\": [],\n  \"errors\": [\n    {\n      \"code\": \"USAGE_ERROR\",\n      \"message\": \"--port: \\\"\\\" is not an integer\",\n      \"hint\": \"Run `pgms help server info` for its options.\"\n    }\n  ]\n}\n",
+    "stderr": "pgms: USAGE_ERROR: --port: \"\" is not an integer\n"
+  },
+  "ssh_args/help/text": {
+    "exit": 2,
+    "stdout": "STATUS: ERROR\nCOMMAND: server info\nDURATION_MS: 0\n\nERROR_CODE: USAGE_ERROR\nMESSAGE: --port: \"\" is not an integer\nHINT: Run `pgms help server info` for its options.\n",
+    "stderr": "pgms: USAGE_ERROR: --port: \"\" is not an integer\n"
+  },
+  "ssh_args/none/env": {
+    "exit": 2,
+    "stdout": "{\n  \"schemaVersion\": \"1.0\",\n  \"status\": \"error\",\n  \"command\": \"server info\",\n  \"server\": null,\n  \"database\": null,\n  \"durationMs\": 0,\n  \"rowsAffected\": null,\n  \"outFile\": null,\n  \"resultSets\": [],\n  \"messages\": [],\n  \"warnings\": [],\n  \"errors\": [\n    {\n      \"code\": \"USAGE_ERROR\",\n      \"message\": \"PGMS_SSLMODE: \\\"bogus\\\" is not a valid value\",\n      \"hint\": \"One of: disable, allow, prefer, require, verify-ca, verify-full.\"\n    }\n  ]\n}\n",
+    "stderr": "pgms: USAGE_ERROR: PGMS_SSLMODE: \"bogus\" is not a valid value\n"
+  },
+  "ssh_args/none/flag": {
+    "exit": 2,
+    "stdout": "{\n  \"schemaVersion\": \"1.0\",\n  \"status\": \"error\",\n  \"command\": \"server info\",\n  \"server\": null,\n  \"database\": null,\n  \"durationMs\": 0,\n  \"rowsAffected\": null,\n  \"outFile\": null,\n  \"resultSets\": [],\n  \"messages\": [],\n  \"warnings\": [],\n  \"errors\": [\n    {\n      \"code\": \"USAGE_ERROR\",\n      \"message\": \"--sslmode: \\\"bogus\\\" is not a valid value\",\n      \"hint\": \"One of: disable, allow, prefer, require, verify-ca, verify-full.\"\n    }\n  ]\n}\n",
+    "stderr": "pgms: USAGE_ERROR: --sslmode: \"bogus\" is not a valid value\n"
+  },
+  "ssh_args/none/later_invalid": {
+    "exit": 2,
+    "stdout": "{\n  \"schemaVersion\": \"1.0\",\n  \"status\": \"error\",\n  \"command\": \"server info\",\n  \"server\": null,\n  \"database\": null,\n  \"durationMs\": 0,\n  \"rowsAffected\": null,\n  \"outFile\": null,\n  \"resultSets\": [],\n  \"messages\": [],\n  \"warnings\": [],\n  \"errors\": [\n    {\n      \"code\": \"USAGE_ERROR\",\n      \"message\": \"--sslmode: \\\"bogus\\\" is not a valid value\",\n      \"hint\": \"One of: disable, allow, prefer, require, verify-ca, verify-full.\"\n    }\n  ]\n}\n",
+    "stderr": "pgms: USAGE_ERROR: --sslmode: \"bogus\" is not a valid value\n"
+  },
+  "ssh_args/none/port_empty": {
+    "exit": 2,
+    "stdout": "{\n  \"schemaVersion\": \"1.0\",\n  \"status\": \"error\",\n  \"command\": \"server info\",\n  \"server\": null,\n  \"database\": null,\n  \"durationMs\": 0,\n  \"rowsAffected\": null,\n  \"outFile\": null,\n  \"resultSets\": [],\n  \"messages\": [],\n  \"warnings\": [],\n  \"errors\": [\n    {\n      \"code\": \"USAGE_ERROR\",\n      \"message\": \"--port: \\\"\\\" is not an integer\",\n      \"hint\": \"Run `pgms help server info` for its options.\"\n    }\n  ]\n}\n",
+    "stderr": "pgms: USAGE_ERROR: --port: \"\" is not an integer\n"
+  },
+  "ssh_args/none/port_first": {
+    "exit": 2,
+    "stdout": "{\n  \"schemaVersion\": \"1.0\",\n  \"status\": \"error\",\n  \"command\": \"server info\",\n  \"server\": null,\n  \"database\": null,\n  \"durationMs\": 0,\n  \"rowsAffected\": null,\n  \"outFile\": null,\n  \"resultSets\": [],\n  \"messages\": [],\n  \"warnings\": [],\n  \"errors\": [\n    {\n      \"code\": \"USAGE_ERROR\",\n      \"message\": \"--port: \\\"x\\\" is not an integer\",\n      \"hint\": \"Run `pgms help server info` for its options.\"\n    }\n  ]\n}\n",
+    "stderr": "pgms: USAGE_ERROR: --port: \"x\" is not an integer\n"
+  },
+  "ssh_args/none/port_server_env": {
+    "exit": 2,
+    "stdout": "{\n  \"schemaVersion\": \"1.0\",\n  \"status\": \"error\",\n  \"command\": \"server info\",\n  \"server\": null,\n  \"database\": null,\n  \"durationMs\": 0,\n  \"rowsAffected\": null,\n  \"outFile\": null,\n  \"resultSets\": [],\n  \"messages\": [],\n  \"warnings\": [],\n  \"errors\": [\n    {\n      \"code\": \"USAGE_ERROR\",\n      \"message\": \"--port: \\\"\\\" is not an integer\",\n      \"hint\": \"Run `pgms help server info` for its options.\"\n    }\n  ]\n}\n",
+    "stderr": "pgms: USAGE_ERROR: --port: \"\" is not an integer\n"
+  },
+  "ssh_args/none/with_port": {
+    "exit": 2,
+    "stdout": "{\n  \"schemaVersion\": \"1.0\",\n  \"status\": \"error\",\n  \"command\": \"server info\",\n  \"server\": null,\n  \"database\": null,\n  \"durationMs\": 0,\n  \"rowsAffected\": null,\n  \"outFile\": null,\n  \"resultSets\": [],\n  \"messages\": [],\n  \"warnings\": [],\n  \"errors\": [\n    {\n      \"code\": \"USAGE_ERROR\",\n      \"message\": \"--sslmode: \\\"bogus\\\" is not a valid value\",\n      \"hint\": \"One of: disable, allow, prefer, require, verify-ca, verify-full.\"\n    }\n  ]\n}\n",
+    "stderr": "pgms: USAGE_ERROR: --sslmode: \"bogus\" is not a valid value\n"
+  },
+  "ssh_args/notfound/env": {
+    "exit": 2,
+    "stdout": "{\n  \"schemaVersion\": \"1.0\",\n  \"status\": \"error\",\n  \"command\": \"server info\",\n  \"server\": null,\n  \"database\": null,\n  \"durationMs\": 0,\n  \"rowsAffected\": null,\n  \"outFile\": null,\n  \"resultSets\": [],\n  \"messages\": [],\n  \"warnings\": [],\n  \"errors\": [\n    {\n      \"code\": \"USAGE_ERROR\",\n      \"message\": \"PGMS_SSLMODE: \\\"bogus\\\" is not a valid value\",\n      \"hint\": \"One of: disable, allow, prefer, require, verify-ca, verify-full.\"\n    }\n  ]\n}\n",
+    "stderr": "pgms: USAGE_ERROR: PGMS_SSLMODE: \"bogus\" is not a valid value\n"
+  },
+  "ssh_args/notfound/flag": {
+    "exit": 2,
+    "stdout": "{\n  \"schemaVersion\": \"1.0\",\n  \"status\": \"error\",\n  \"command\": \"server info\",\n  \"server\": null,\n  \"database\": null,\n  \"durationMs\": 0,\n  \"rowsAffected\": null,\n  \"outFile\": null,\n  \"resultSets\": [],\n  \"messages\": [],\n  \"warnings\": [],\n  \"errors\": [\n    {\n      \"code\": \"USAGE_ERROR\",\n      \"message\": \"--sslmode: \\\"bogus\\\" is not a valid value\",\n      \"hint\": \"One of: disable, allow, prefer, require, verify-ca, verify-full.\"\n    }\n  ]\n}\n",
+    "stderr": "pgms: USAGE_ERROR: --sslmode: \"bogus\" is not a valid value\n"
+  },
+  "ssh_args/notfound/later_invalid": {
+    "exit": 2,
+    "stdout": "{\n  \"schemaVersion\": \"1.0\",\n  \"status\": \"error\",\n  \"command\": \"server info\",\n  \"server\": null,\n  \"database\": null,\n  \"durationMs\": 0,\n  \"rowsAffected\": null,\n  \"outFile\": null,\n  \"resultSets\": [],\n  \"messages\": [],\n  \"warnings\": [],\n  \"errors\": [\n    {\n      \"code\": \"USAGE_ERROR\",\n      \"message\": \"--sslmode: \\\"bogus\\\" is not a valid value\",\n      \"hint\": \"One of: disable, allow, prefer, require, verify-ca, verify-full.\"\n    }\n  ]\n}\n",
+    "stderr": "pgms: USAGE_ERROR: --sslmode: \"bogus\" is not a valid value\n"
+  },
+  "ssh_args/notfound/port_empty": {
+    "exit": 2,
+    "stdout": "{\n  \"schemaVersion\": \"1.0\",\n  \"status\": \"error\",\n  \"command\": \"server info\",\n  \"server\": null,\n  \"database\": null,\n  \"durationMs\": 0,\n  \"rowsAffected\": null,\n  \"outFile\": null,\n  \"resultSets\": [],\n  \"messages\": [],\n  \"warnings\": [],\n  \"errors\": [\n    {\n      \"code\": \"USAGE_ERROR\",\n      \"message\": \"--port: \\\"\\\" is not an integer\",\n      \"hint\": \"Run `pgms help server info` for its options.\"\n    }\n  ]\n}\n",
+    "stderr": "pgms: USAGE_ERROR: --port: \"\" is not an integer\n"
+  },
+  "ssh_args/notfound/port_first": {
+    "exit": 2,
+    "stdout": "{\n  \"schemaVersion\": \"1.0\",\n  \"status\": \"error\",\n  \"command\": \"server info\",\n  \"server\": null,\n  \"database\": null,\n  \"durationMs\": 0,\n  \"rowsAffected\": null,\n  \"outFile\": null,\n  \"resultSets\": [],\n  \"messages\": [],\n  \"warnings\": [],\n  \"errors\": [\n    {\n      \"code\": \"USAGE_ERROR\",\n      \"message\": \"--port: \\\"x\\\" is not an integer\",\n      \"hint\": \"Run `pgms help server info` for its options.\"\n    }\n  ]\n}\n",
+    "stderr": "pgms: USAGE_ERROR: --port: \"x\" is not an integer\n"
+  },
+  "ssh_args/notfound/port_server_env": {
+    "exit": 2,
+    "stdout": "{\n  \"schemaVersion\": \"1.0\",\n  \"status\": \"error\",\n  \"command\": \"server info\",\n  \"server\": null,\n  \"database\": null,\n  \"durationMs\": 0,\n  \"rowsAffected\": null,\n  \"outFile\": null,\n  \"resultSets\": [],\n  \"messages\": [],\n  \"warnings\": [],\n  \"errors\": [\n    {\n      \"code\": \"USAGE_ERROR\",\n      \"message\": \"--port: \\\"\\\" is not an integer\",\n      \"hint\": \"Run `pgms help server info` for its options.\"\n    }\n  ]\n}\n",
+    "stderr": "pgms: USAGE_ERROR: --port: \"\" is not an integer\n"
+  },
+  "ssh_args/notfound/with_port": {
+    "exit": 2,
+    "stdout": "{\n  \"schemaVersion\": \"1.0\",\n  \"status\": \"error\",\n  \"command\": \"server info\",\n  \"server\": null,\n  \"database\": null,\n  \"durationMs\": 0,\n  \"rowsAffected\": null,\n  \"outFile\": null,\n  \"resultSets\": [],\n  \"messages\": [],\n  \"warnings\": [],\n  \"errors\": [\n    {\n      \"code\": \"USAGE_ERROR\",\n      \"message\": \"--sslmode: \\\"bogus\\\" is not a valid value\",\n      \"hint\": \"One of: disable, allow, prefer, require, verify-ca, verify-full.\"\n    }\n  ]\n}\n",
+    "stderr": "pgms: USAGE_ERROR: --sslmode: \"bogus\" is not a valid value\n"
+  },
+  "ssh_args/parse_after/direct": {
+    "exit": 2,
+    "stdout": "{\n  \"schemaVersion\": \"1.0\",\n  \"status\": \"error\",\n  \"command\": \"server info\",\n  \"server\": null,\n  \"database\": null,\n  \"durationMs\": 0,\n  \"rowsAffected\": null,\n  \"outFile\": null,\n  \"resultSets\": [],\n  \"messages\": [],\n  \"warnings\": [],\n  \"errors\": [\n    {\n      \"code\": \"USAGE_ERROR\",\n      \"message\": \"--sslmode: \\\"bogus\\\" is not a valid value\",\n      \"hint\": \"One of: disable, allow, prefer, require, verify-ca, verify-full.\"\n    }\n  ]\n}\n",
+    "stderr": "pgms: USAGE_ERROR: --sslmode: \"bogus\" is not a valid value\n"
+  }
+}

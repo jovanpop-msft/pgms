@@ -112,7 +112,7 @@ func (s *Session) explainStatement(r *run, n int, st sqltext.Statement) stmtOutc
 	// EXPLAIN as it refuses everything there, and says why.
 	for _, stmt := range begin {
 		if _, err := pc.Exec(r.ctx, stmt).ReadAll(); err != nil {
-			res.Messages = append(res.Messages, statementError(r.ctx, err, st, r.opts.origin)...)
+			res.Messages = append(res.Messages, statementError(r.ctx, s.mapError(err), st, r.opts.origin)...)
 			return stmtFailed
 		}
 	}
@@ -139,7 +139,7 @@ func (s *Session) explainStatement(r *run, n int, st sqltext.Statement) stmtOutc
 		cancel()
 	}
 	if err != nil {
-		res.Messages = append(res.Messages, statementError(r.ctx, shiftPosition(err, head), st, r.opts.origin)...)
+		res.Messages = append(res.Messages, statementError(r.ctx, s.mapError(shiftPosition(err, head)), st, r.opts.origin)...)
 		return stmtFailed
 	}
 	count := len(planEntries(doc))

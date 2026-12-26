@@ -128,8 +128,12 @@ func (p *QueryPanel) Reconnect() {
 	}
 	p.app.confirmOpenTransaction(p, "reconnecting", func() {
 		old := p.conn
+		if err := p.holdRoute(); err != nil {
+			p.app.setStatus("Connection error [" + connectTarget(old.Opts) + "]: " + err.Error())
+			return
+		}
 		p.closeConnection()
-		p.app.connectForQueryPanel(p, old, p.database, func() {
+		p.app.connectForQueryPanelOn(p, old, p.database, p.routeHold, func() {
 			gone := "temporary tables, settings and transaction"
 			if len(p.pins) > 0 {
 				gone = "temporary tables, transaction and settings but those set in the title bar"
@@ -138,6 +142,24 @@ func (p *QueryPanel) Reconnect() {
 				connectTarget(old.Opts), p.pid, gone))
 		})
 	})
+}
+
+// holdRoute keeps the panel's SSH route past its connection's close, which
+// may be the route's last owner: the replacement dials the same pin and stub.
+func (p *QueryPanel) holdRoute() error {
+	if p.routeHold != nil || p.conn == nil {
+		return nil
+	}
+	h, err := p.conn.HoldSSHRoute()
+	p.routeHold = h
+	return err
+}
+
+// closeLostSession closes a lost session's connection, its route held for
+// Reconnect; a hold failure is reported by Reconnect's own attempt.
+func (p *QueryPanel) closeLostSession() {
+	_ = p.holdRoute()
+	p.closeConnection()
 }
 
 // Close cancels a run in flight and ends the panel's session and
@@ -153,6 +175,8 @@ func (p *QueryPanel) Close() {
 	p.formatRun.Abandon()
 	p.nameMarks.run.Abandon()
 	p.closeConnection()
+	p.routeHold.Release()
+	p.routeHold = nil
 }
 
 // closeConnection ends the panel's session and closes its connection. The
@@ -221,7 +245,7 @@ func (p *QueryPanel) endTransaction(commit bool, then func()) {
 					fmt.Sprintf("The transaction in %s had failed, so COMMIT rolled it back: nothing it did was kept.\n\nThe window was left open.", p.Title()))
 				return
 			case err != nil && commit && lost:
-				p.closeConnection()
+				p.closeLostSession()
 				p.app.setStatus(p.lostConnectionGuidance())
 				title, fate := "Commit Failed", "and the server rolled the transaction back."
 				if errors.Is(err, query.ErrCommitUnknown) {
@@ -473,7 +497,7 @@ func (p *QueryPanel) noteSessionState(sess *query.Session, res *query.Result) (l
 		return false // replaced while the run was in flight
 	}
 	if res.SessionLost {
-		p.closeConnection()
+		p.closeLostSession()
 		res.Messages = append(res.Messages, query.Message{Text: p.lostSessionGuidance(), IsError: true})
 		return true
 	}

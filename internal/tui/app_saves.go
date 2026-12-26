@@ -37,6 +37,11 @@ type appSaves struct {
 	err error
 	// waiting is the callbacks of saves asked for while job was out.
 	waiting []func(error)
+	// reauth is the Re-authorize write in flight, nil when none is: saves
+	// wait in waiting until it is adopted. reauthRan is closed once its Run
+	// has returned, for FlushSaves.
+	reauth    *config.ReauthJob
+	reauthRan chan struct{}
 }
 
 // saveConfig writes a.cfg in the background and then calls done, which may be
@@ -48,7 +53,7 @@ func (a *App) saveConfig(done func(error)) {
 		return
 	}
 	a.saves.waiting = append(a.saves.waiting, done)
-	if a.saves.job == nil {
+	if a.saves.job == nil && a.saves.reauth == nil {
 		a.startConfigSave()
 	}
 }
@@ -69,7 +74,7 @@ func (a *App) startConfigSave() {
 				done(err)
 			}
 		}
-		if len(s.waiting) > 0 {
+		if len(s.waiting) > 0 && s.reauth == nil {
 			a.startConfigSave()
 		}
 	}
@@ -104,9 +109,21 @@ func (a *App) FlushSaves(wait time.Duration) {
 		return
 	}
 	s := &a.saves
+	deadline := time.NewTimer(wait)
+	defer deadline.Stop()
+	if s.reauth != nil {
+		select {
+		case <-s.reauthRan:
+			if _, err := a.cfg.EndReauthorize(s.reauth); err != nil {
+				log.Printf("re-authorize: %v", err)
+			}
+			s.reauth = nil
+		case <-deadline.C:
+			log.Printf("re-authorize: still running after %v at exit; later changes not saved", wait)
+			return
+		}
+	}
 	if s.job != nil {
-		deadline := time.NewTimer(wait)
-		defer deadline.Stop()
 		select {
 		case <-s.ran:
 			if s.err != nil {

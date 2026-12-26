@@ -119,6 +119,9 @@ type QueryPanel struct {
 	connectSource              *db.ServerConn
 	// connectRun owns the dial in flight: a newer dial or Close supersedes it.
 	connectRun latest
+	// routeHold keeps an SSH route's pin across Reconnect until a
+	// replacement is accepted or the panel closes.
+	routeHold *db.SSHRouteHold
 	// profile is the saved profile conn was opened from, "" for none: the
 	// connection bar's name for the server.
 	profile string

@@ -36,7 +36,8 @@ sudo apt-get update && sudo apt-get install pgms
 
 - **Connect** to PostgreSQL 15 and later: saved connections with history and
   an encrypted password store, libpq service names, `~/.pgpass`, TLS modes
-  (`sslmode`), connection strings and URIs.
+  (`sslmode`), connection strings and URIs, and an
+  [SSH tunnel](#ssh-tunnel) through a bastion host.
 - **Object Explorer** drawn in either of two tree styles, picked per color
   theme in Tools > Options > Tree style: **[+]** expanders (Dark, Light and
   Classic's default) or **lines**, Midnight Commander's connected branches
@@ -191,12 +192,93 @@ two minutes for HorizonDB preview, 30 seconds for Azure PostgreSQL.
 Acceptance against the live services is still pending
 ([`docs/open-threads.md`](docs/open-threads.md)).
 
+## SSH tunnel
+
+The Connect dialog's **SSH Tunnel** page reaches a server that only a bastion
+host can see: tick **Use SSH tunnel** and give the SSH host, port (22), user
+and authentication — an SSH agent (not on Windows), a key file (OpenSSH
+format; a PuTTY `.ppk` is refused with the `puttygen` command that converts
+it) or a password, each secret optionally remembered. pgMS opens the tunnel
+itself (no `ssh` client); connections through the same bastion and SSH user
+share one SSH session. The tunnel carries PostgreSQL only:
+`pg_dump`, `pg_restore` and `pg_dumpall` are refused on it, and a copied
+connection string does not include it.
+
+**First connect.** An SSH host pgMS has never seen opens **Unknown SSH Host
+Key** with its key type and `SHA256:` fingerprint; the answer defaults to
+No. Compare the fingerprint with one obtained through a trusted channel (for
+example `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` run on the
+bastion) before answering Yes. Yes pins the key in pgMS's own hashed
+`known_hosts`, beside `config.json`; your `~/.ssh/known_hosts` and the
+system file are read, never written. A key that later differs from the pin
+is refused with no prompt, and the error prints the command that removes the
+old pin, quoted for your platform, e.g. `ssh-keygen -R
+'[bastion.example.com]:2222' -f '<config dir>/known_hosts'` (the token is the
+bare host on port 22). A conflicting entry in an OpenSSH file is named by file
+and line instead, for you to fix there. Run the command only once
+you know why the key changed; the next connect asks again.
+
+**Trust-store recovery.** The store has a marker file,
+`known_hosts.marker`. A store without a marker (an interrupted first save,
+or one copied in) is adopted on the next read. A marker without the store
+means pins were lost: every SSH connect is refused (`ssh-trust-store`) until
+you delete `known_hosts.marker`, after which each host asks again. A store
+or marker that cannot be read, or that another user can write, is refused
+the same way; fix the file's permissions or remove it.
+
+**TLS.** A new SSH connection defaults to SSL Mode `verify-full`, which
+checks the database server's certificate against the database host name.
+Below it the bastion, or anything between it and the database host, could
+stand in for the server: the page warns, and the command line prints
+`pgms: warning: the SSH profile's TLS mode <mode> is below verify-full`.
+
+**Upgrading.** SSH connections are kept in their own file,
+`ssh_connections.json` beside `config.json`, with their saved secrets and
+route authorization sealed by `pgms.key`. Older pgMS versions ignore that file
+and keep working with `config.json`; close older instances before the first
+SSH save. A seal detects an edited file (the connection then needs
+**Re-authorize route…**), but it does not protect against a program running
+as you, which can read `pgms.key`.
+
+### Troubleshooting
+
+An SSH failure names a typed reason (the CLI's `reason`) and an attempt id.
+Send the error dialog's **Save diagnostics…** file
+(`pgms-ssh-<attempt>.txt`), or from the command line `pgms … --verbose 2>
+ssh-trace.txt` with the `-o json` output; both hold host and user names,
+never secrets.
+
+| Reason | Cause | Fix |
+| --- | --- | --- |
+| `ssh-unsupported` | A setting pgMS does not support: an SSH agent on Windows, a `.ppk` key, a host certificate, a socket-directory database host, an invalid saved record | Change the setting on the SSH Tunnel page (convert a `.ppk` with the printed `puttygen` command) |
+| `ssh-tls-conflict` | `sslrootcert=system` with an SSL Mode below `verify-full` | Use `verify-full` (CLI `--sslmode verify-full`) |
+| `ssh-unreachable` | DNS, network or firewall between you and the bastion | Check the SSH host and port, and that `ssh` reaches it from this machine |
+| `ssh-timeout` | A phase ran out of time: `tcp`, `handshake`, `auth` or `channel` (the trace's `phase`) | Check the bastion's load and network; CLI: raise `--connect-timeout` (at most 30) |
+| `ssh-handshake-failed` | No common algorithm (the trace names the family with `neg`/`ours`/`peer`) or a protocol error | Ask the bastion's administrator to enable a modern key exchange, cipher or host-key algorithm |
+| `ssh-host-unknown` | The host key is not pinned — including an OpenSSH `known_hosts` entry whose host differs only in case: matching is case-sensitive | Verify the fingerprint and accept it in the TUI (the CLI never pins), or type the host exactly as the OpenSSH entry spells it |
+| `ssh-host-key-mismatch` | The host key differs from the pinned or OpenSSH one | Find out why; then run the printed `ssh-keygen -R` command, or fix the named file and line |
+| `ssh-host-key-revoked` | The key is marked `@revoked` | Use another key on the bastion; fix the named file and line if wrong |
+| `ssh-trust-store` | pgMS's `known_hosts` or its marker is unreadable, malformed, not private, or the marker exists without the store | See Trust-store recovery above |
+| `ssh-auth-failed` | The bastion refused the key, passphrase or password | Check the SSH user and credential |
+| `ssh-auth-unsupported` | The bastion asked for MFA, a one-time code or another method pgMS does not support, or accepted no credential | Use a key file or password the bastion accepts |
+| `ssh-secret-missing` | A remembered passphrase or password is not available (no key file, or the CLI, which never prompts) | Connect once in the TUI with the secret remembered |
+| `ssh-route-not-authorized` | `ssh_connections.json` was edited or copied from elsewhere | Check the connection, then **Re-authorize route…** in the Connect dialog |
+| `ssh-forwarding-refused` | The bastion forbids TCP forwarding (`AllowTcpForwarding`, `PermitOpen`) | Ask its administrator to allow forwarding to the database host and port |
+| `ssh-target-unreachable` | The bastion could not reach the database host and port | Check the database host as the bastion resolves it, and its firewall |
+| `ssh-channel-refused` | The bastion refused the channel for another reason, or the tunnel was lost | Retry; Query > Reconnect after a lost tunnel |
+| `ssh-channel-limit` | 64 PostgreSQL connections already share the SSH session | Close query windows or monitors on that server |
+| `ssh-service-stub` | pgMS could not write its private connection-service file | Check that the configuration directory is writable and private |
+
+A failure after the tunnel is up (TLS, certificate name, PostgreSQL login)
+is reported as a PostgreSQL error; its trace line says `phase=pg`.
+
 ## Command line
 
 Any argument but `--version` runs one command and exits, never the
 interactive UI: `pgms profile test dev`, `pgms query run -p dev --file
 report.sql -o json`. Profiles are the connections named in the Connect
-dialog (Profile...); a script is classified before it connects and refused
+dialog (Profile...); an SSH profile dials its tunnel but never prompts or
+pins a host key. A script is classified before it connects and refused
 above `--allow` (read by default) or the profile's ceiling. `query parse`
 checks a script on the server and `plan estimated`/`plan actual` digest its
 `EXPLAIN` plans, without keeping what they ran. AI agents start

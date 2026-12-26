@@ -50,6 +50,9 @@ func (c *EntraConfig) ConnectTimeout() time.Duration {
 // ValidateEntra performs static validation only; it neither signs in nor dials.
 func ValidateEntra(draft EntraDraft) (*EntraConfig, error) {
 	c := draft.Connection
+	if c.SSH != nil {
+		return nil, errors.New("an SSH connection does not support Entra authentication")
+	}
 	if c.AuthMethod != config.AuthEntraMFA && c.AuthMethod != config.AuthEntraDeviceCode {
 		return nil, errors.New("select an Entra authentication method")
 	}
@@ -318,7 +321,14 @@ func ConnectEntra(ctx context.Context, cfg *EntraConfig, token *EntraToken, role
 // ConnectChild reuses an explicitly associated workspace, never ambient resolution.
 // An ordinary request is Connect, on the server parent is on when only the
 // database differs (pinnedOptions).
-func ConnectChild(ctx context.Context, parent *ServerConn, opts config.Connection, role Role) (*ServerConn, error) {
+func ConnectChild(ctx context.Context, parent *ServerConn, opts config.Connection, role Role, o ...ChildOption) (*ServerConn, error) {
+	if parent != nil && (opts.SSH != nil || parent.sshPin != nil) {
+		var hold *SSHRouteHold
+		for _, c := range o {
+			hold = c.hold
+		}
+		return connectSSHChild(ctx, parent, opts, role, hold)
+	}
 	if !parent.IsEntra() && opts.AuthMethod == config.AuthPassword {
 		same := opts
 		if parent != nil {
@@ -346,6 +356,38 @@ func ConnectChild(ctx context.Context, parent *ServerConn, opts config.Connectio
 	pool := parent.entraPool.Copy()
 	pool.ConnConfig.Database = opts.Database
 	return openEntraServer(ctx, parent.entra, pool, opts, role, false)
+}
+
+// ChildOption is an option of ConnectChild.
+type ChildOption struct{ hold *SSHRouteHold }
+
+// WithSSHRouteHold dials an SSH child on hold's route, so its parent may
+// already be closed (Query > Reconnect).
+func WithSSHRouteHold(h *SSHRouteHold) ChildOption { return ChildOption{h} }
+
+// connectSSHChild is ConnectChild under an SSH route: the child reuses the
+// parent's pinned route, or hold's, and may change only the database
+// (D102); anything else is refused before any dial, never retried directly.
+func connectSSHChild(ctx context.Context, parent *ServerConn, opts config.Connection, role Role, hold *SSHRouteHold) (*ServerConn, error) {
+	same, base := opts, parent.Opts
+	same.Database = base.Database
+	ok := (parent.sshPin != nil || hold != nil) && opts.AuthMethod == config.AuthPassword &&
+		same.SSH != nil && base.SSH != nil && *same.SSH == *base.SSH
+	same.SSH, base.SSH = nil, nil
+	if !ok || same != base {
+		return nil, refuseSSH(nil, ReasonRouteNotAuthorized, SSHPhaseStart, errors.New("ssh: a child may change only the database"))
+	}
+	var pin *sshPin
+	var err error
+	if hold != nil {
+		pin, err = hold.Acquire()
+	} else {
+		pin, err = parent.sshPin.ref()
+	}
+	if err != nil {
+		return nil, refusePin(sshStartFields(config.SnapshotOf(&opts)), err)
+	}
+	return dialSSH(ctx, opts, role, pin, parent.sshSecrets)
 }
 
 func openEntraServer(ctx context.Context, owner *entraOwner, cfg *pgxpool.Config, opts config.Connection, role Role, root bool) (*ServerConn, error) {

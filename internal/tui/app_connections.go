@@ -183,17 +183,21 @@ func (a *App) connectEntra(parent context.Context, opts config.Connection, cfg *
 
 // connectServer dials opts in the background and passes the outcome to done
 // on the UI goroutine before acting on it. done may be nil; it reports
-// whether the caller still wants the attempt.
+// whether the caller still wants the attempt. dial, when set, is the dial
+// (an SSH submit's); nil is db.Connect.
 //
 // Cancelling ctx aborts the dial (the Connect dialog's Cancel does, then
 // answers false). A cancelled attempt that connected anyway is closed rather
 // than added to Object Explorer.
-func (a *App) connectServer(ctx context.Context, opts config.Connection, done func(err error) bool) {
+func (a *App) connectServer(ctx context.Context, opts config.Connection, dial func(context.Context) (*db.ServerConn, error), done func(err error) bool) {
 	target := connectTarget(opts)
 	a.setStatus(fmt.Sprintf("Connecting to %s...", target))
+	if dial == nil {
+		dial = func(ctx context.Context) (*db.ServerConn, error) { return db.Connect(ctx, opts, db.RoleExplorer) }
+	}
 
 	a.safego("connecting to the server", func() {
-		sc, err := db.Connect(ctx, opts, db.RoleExplorer)
+		sc, err := dial(ctx)
 		a.postAndWake(func() {
 			wanted := true
 			if done != nil {
@@ -241,15 +245,21 @@ func connectTarget(opts config.Connection) string {
 }
 
 // reportConnectError puts a failed dial on the status bar and, when the
-// attempt is still wanted, in an alert.
+// attempt is still wanted, in an alert: an SSH error's own dialog.
 func (a *App) reportConnectError(target string, err error, wanted bool) {
+	if msg, ok := sshStatusOnly(err); ok && (!sshNeedsInput(err) || a.promptRaised(err)) {
+		a.setStatus(msg)
+		return
+	}
 	cause := err.Error()
 	a.setStatus(fmt.Sprintf("Connection error [%s]: %s", target, errorLine(cause)))
 	if strings.Contains(cause, "\n") {
 		// The status bar has one line; the log and status history keep the rest.
 		a.logStatus("connect to %s: %s", target, cause)
 	}
-	if wanted {
+	if se, ok := errors.AsType[*db.SSHError](err); ok && wanted {
+		a.sshErrorDialog().ShowError(target, se)
+	} else if wanted {
 		a.alertDialog().ShowAlert("Connection Error",
 			fmt.Sprintf("Could not connect to %s: %s", target, cause))
 	}
@@ -262,7 +272,14 @@ func (a *App) rememberConnection(opts config.Connection) {
 	if opts.AuthMethod != config.AuthPassword {
 		return
 	}
-	a.cfg.AddOrUpdate(opts)
+	if opts.SSH != nil {
+		// Saved by the Connect dialog (sshDone): a reconnect only touches it.
+		if !a.cfg.TouchSSH(opts.RecordID) {
+			return
+		}
+	} else {
+		a.cfg.AddOrUpdate(opts)
+	}
 	a.saveConfig(func(err error) {
 		if err != nil {
 			a.logStatus("save config: %v", err)
@@ -450,4 +467,11 @@ func (a *App) closeConnections() {
 		sc.Close()
 	}
 	a.connections = nil
+}
+
+// promptRaised reports whether the Connect dialog raised a prompt for err:
+// only then is the waiting text true.
+func (a *App) promptRaised(err error) bool {
+	d, ok := builtDialog[*ConnectDialog](a)
+	return ok && d.sshPrompt != nil && d.sshPrompt.err == err
 }

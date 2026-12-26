@@ -1,10 +1,13 @@
 package tui
 
 import (
+	"slices"
+
 	"github.com/gdamore/tcell/v3"
 	"github.com/radix29/tuikit/controls/editor"
 	"github.com/radix29/tuikit/core"
 	"github.com/radix29/tuikit/dialogs"
+	"github.com/radix29/tuikit/propsheet"
 )
 
 // HandleKey routes keyboard events.
@@ -67,6 +70,12 @@ func (d *ConnectDialog) afterInput(before focusable) {
 		return
 	}
 	d.syncAuthentication()
+	if !d.ddSSHAuth.OverlayActive() && d.sshAuth() != d.sshRowsAuth {
+		d.syncSSHRows()
+	}
+	if !d.ddSSLMode.OverlayActive() && d.sshTLSWeak() != slices.Contains(d.properties.Rows(), propsheet.Row(d.sshTLSWarn)) {
+		d.rebuildRows()
+	}
 	if before != d.focusedWidget() {
 		d.focusChanged(before)
 	}

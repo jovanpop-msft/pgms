@@ -44,6 +44,16 @@ type Options struct {
 	// Getenv reads an option's environment variable (Option.Env). Nil reads
 	// none.
 	Getenv func(string) string
+	// LookupEnv records which variables are set, empty included
+	// (Invocation.Present): every option's Env and PresenceEnv. Nil
+	// records none.
+	LookupEnv   func(string) (string, bool)
+	PresenceEnv []string
+	// Defer names the options whose bad value is held rather than returned
+	// at once: parsing goes on, and the first such error is returned at the
+	// end unless an earlier-ordered one wins, so the caller can check a
+	// profile first (Error.Seen).
+	Defer []string
 }
 
 // Kind classifies a parse Error. Main maps every kind to USAGE_ERROR (exit 2);
@@ -71,6 +81,11 @@ type Error struct {
 	// Hint is the did-you-mean or the next thing to try; empty when there is
 	// nothing better than the command's help.
 	Hint string
+	// Seen is what was parsed before the error, once the command is known:
+	// the positionals, the options tokenized before it (a held value raw),
+	// the deferred options' variables (raw) and the full presence record.
+	// Nil before the command is known.
+	Seen *spec.Invocation
 }
 
 func (e *Error) Error() string { return e.Message }
@@ -88,20 +103,78 @@ func Parse(tree *spec.Tree, argv []string, opts Options) (*spec.Invocation, erro
 	if err != nil {
 		return nil, err
 	}
-	p := &parser{tree: tree, cmd: cmd, opts: opts, given: map[string]bool{}, values: map[string]any{}}
-	positional, err := p.parseOptions(tokens, pathIdx)
+	p := &parser{tree: tree, cmd: cmd, opts: opts, given: map[string]bool{}, values: map[string]any{}, present: map[string]bool{}}
+	p.lookupPresence()
+	err = p.parseOptions(tokens, pathIdx)
+	if err == nil {
+		err = p.applyDefaults()
+	}
+	if help, _ := p.values[HelpOption].(bool); err == nil && !help {
+		err = checkArgs(cmd, p.positional)
+	}
+	if p.pending != nil {
+		err = p.pending
+	}
+	inv := &spec.Invocation{Command: cmd, Args: p.positional, Values: p.values, Given: p.given, Present: p.present}
 	if err != nil {
+		p.seenEnv()
+		err.(*Error).Seen = inv
 		return nil, err
 	}
-	if err := p.applyDefaults(); err != nil {
-		return nil, err
+	return inv, nil
+}
+
+// options is the command's options, then the globals.
+func (p *parser) options() []spec.Option {
+	return append(slices.Clone(p.cmd.Options), p.tree.Globals...)
+}
+
+// lookupPresence records every set variable the command's options and the
+// globals read, and opts.PresenceEnv.
+func (p *parser) lookupPresence() {
+	if p.opts.LookupEnv == nil {
+		return
 	}
-	if help, _ := p.values[HelpOption].(bool); !help {
-		if err := checkArgs(cmd, positional); err != nil {
-			return nil, err
+	names := slices.Clone(p.opts.PresenceEnv)
+	for _, o := range p.options() {
+		if o.Env != "" {
+			names = append(names, o.Env)
 		}
 	}
-	return &spec.Invocation{Command: cmd, Args: positional, Values: p.values, Given: p.given}, nil
+	for _, n := range names {
+		if _, ok := p.opts.LookupEnv(n); ok {
+			p.present[n] = true
+		}
+	}
+}
+
+// seenEnv completes Error.Seen with the deferred options' variables,
+// raw, when the error came before applyDefaults read them.
+func (p *parser) seenEnv() {
+	if p.opts.Getenv == nil {
+		return
+	}
+	for _, o := range p.options() {
+		if o.Env == "" || p.given[o.Name] || !slices.Contains(p.opts.Defer, o.Name) {
+			continue
+		}
+		if env := p.opts.Getenv(o.Env); env != "" {
+			p.values[o.Name], p.given[o.Name] = env, true
+		}
+	}
+}
+
+// hold keeps err, a deferred option's bad value raw, when it is the first
+// such error; it reports whether the error was held.
+func (p *parser) hold(o spec.Option, raw string, err error) bool {
+	if !slices.Contains(p.opts.Defer, o.Name) {
+		return false
+	}
+	if p.pending == nil {
+		p.pending = err
+	}
+	p.values[o.Name] = raw
+	return true
 }
 
 // --- Response files ---------------------------------------------------------
@@ -311,12 +384,15 @@ type parser struct {
 	opts   Options
 	given  map[string]bool // long names set on the command line or by their environment variable
 	values map[string]any
+
+	present    map[string]bool // Invocation.Present
+	positional []string
+	pending    error // the first held conversion error (Options.Defer)
 }
 
 // parseOptions reads every token except the command's own words, which
-// pathIdx lists, and returns the positional arguments.
-func (p *parser) parseOptions(tokens []string, pathIdx []int) ([]string, error) {
-	var positional []string
+// pathIdx lists, into p.positional.
+func (p *parser) parseOptions(tokens []string, pathIdx []int) error {
 	for i := 0; i < len(tokens); i++ {
 		tok := tokens[i]
 		if slices.Contains(pathIdx, i) {
@@ -325,26 +401,26 @@ func (p *parser) parseOptions(tokens []string, pathIdx []int) ([]string, error) 
 		if tok == "--" {
 			for j := i + 1; j < len(tokens); j++ {
 				if !slices.Contains(pathIdx, j) {
-					positional = append(positional, tokens[j])
+					p.positional = append(p.positional, tokens[j])
 				}
 			}
 			break
 		}
 		if !isOption(tok) {
-			positional = append(positional, tok)
+			p.positional = append(p.positional, tok)
 			continue
 		}
 		name, value, inline := strings.Cut(tok, "=")
 		o, negated, err := p.resolve(name)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		if o.Type == spec.TypeBool {
 			if inline {
-				return nil, p.errorf(KindBadValue, "", "%s takes no value", name)
+				return p.errorf(KindBadValue, "", "%s takes no value", name)
 			}
 			if err := p.set(o, name, strconv.FormatBool(!negated)); err != nil {
-				return nil, err
+				return err
 			}
 			continue
 		}
@@ -353,17 +429,17 @@ func (p *parser) parseOptions(tokens []string, pathIdx []int) ([]string, error) 
 			// is the next option, and --x=--y spells the odd value instead.
 			// Nor is it a command word findCommand already took.
 			if i+1 >= len(tokens) || strings.HasPrefix(tokens[i+1], "--") || slices.Contains(pathIdx, i+1) {
-				return nil, p.errorf(KindMissingValue, fmt.Sprintf("Write %s <%s> or %s=<%s>.", name, o.Type, name, o.Type),
+				return p.errorf(KindMissingValue, fmt.Sprintf("Write %s <%s> or %s=<%s>.", name, o.Type, name, o.Type),
 					"%s needs a value", name)
 			}
 			i++
 			value = tokens[i]
 		}
 		if err := p.set(o, name, value); err != nil {
-			return nil, err
+			return err
 		}
 	}
-	return positional, nil
+	return nil
 }
 
 // resolve finds the option a --name / -x spelling names among the command's
@@ -406,8 +482,12 @@ func (p *parser) set(o spec.Option, as, raw string) error {
 		return p.errorf(KindRepeated, "", "--%s given more than once", o.Name)
 	}
 	p.given[o.Name] = true
+	p.present["--"+o.Name] = true
 	v, err := p.convert(o, as, raw)
 	if err != nil {
+		if p.hold(o, raw, err) {
+			return nil
+		}
 		return err
 	}
 	if multi {
@@ -491,6 +571,9 @@ func (p *parser) applyDefaults() error {
 		}
 		v, err := p.convert(o, as, raw)
 		if err != nil {
+			if p.hold(o, raw, err) {
+				continue
+			}
 			return err
 		}
 		p.values[o.Name] = v

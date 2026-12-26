@@ -29,7 +29,8 @@ func (d *ConnectDialog) syncHistorySelection() {
 	opts, _ := d.currentOptions()
 	name := opts.GeneratedName()
 	for i, c := range d.historyConns {
-		if c.GeneratedName() == name {
+		if c.SSH != nil && opts.SSH != nil && c.RecordID != "" && c.RecordID == opts.RecordID ||
+			c.SSH == nil && opts.SSH == nil && c.GeneratedName() == name {
 			d.history.SetSelected(i)
 			return
 		}
@@ -49,11 +50,16 @@ func (d *ConnectDialog) deleteSelectedHistory() {
 	if i < 0 || i >= len(d.historyConns) || d.app == nil || d.app.cfg == nil {
 		return
 	}
-	name := d.historyConns[i].GeneratedName()
+	name, conn := d.historyConns[i].GeneratedName(), d.historyConns[i]
 	d.app.confirmDialog().ShowConfirmDefaultNo("Delete Connection",
 		"Remove "+connectionLabel(d.historyConns[i], 0)+" from the saved connections? Any password saved with it is deleted too.",
 		func(confirmed bool) {
-			if !confirmed || !d.app.cfg.RemoveConnection(name) {
+			if !confirmed || conn.SSH == nil && !d.app.cfg.RemoveConnection(name) {
+				return
+			}
+			// An SSH profile by its record, never by a name it may share.
+			if conn.SSH != nil && !d.app.cfg.DeleteSSHEntry(conn) {
+				d.app.setStatus("Not deleted: " + connectionLabel(conn, 0) + " is gone or changed")
 				return
 			}
 			d.refreshConnectionTitles()
@@ -91,7 +97,11 @@ func (d *ConnectDialog) profileSelectedHistory() {
 	conn := d.historyConns[i]
 	key := conn.GeneratedName()
 	d.app.profileDialog().ShowProfile(conn, func(name string, allow config.AllowClass) error {
-		if err := d.app.cfg.SetProfile(key, name, allow); err != nil {
+		set := func() error { return d.app.cfg.SetProfile(key, name, allow) }
+		if conn.SSH != nil {
+			set = func() error { return d.app.cfg.SetSSHProfile(conn.RecordID, name, allow) }
+		}
+		if err := set(); err != nil {
 			return err
 		}
 		d.app.saveConfig(func(err error) {
@@ -103,7 +113,7 @@ func (d *ConnectDialog) profileSelectedHistory() {
 		d.reloadHistory()
 		d.refreshConnectionTitles()
 		for j, c := range d.historyConns {
-			if c.GeneratedName() == key {
+			if c.SSH != nil && c.RecordID == conn.RecordID || c.SSH == nil && conn.SSH == nil && c.GeneratedName() == key {
 				d.history.SetSelected(j)
 				break
 			}

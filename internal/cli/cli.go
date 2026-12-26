@@ -26,8 +26,11 @@ import (
 
 	"github.com/radix29/pgms/internal/cli/args"
 	"github.com/radix29/pgms/internal/cli/audit"
+	"github.com/radix29/pgms/internal/cli/connect"
 	"github.com/radix29/pgms/internal/cli/output"
 	"github.com/radix29/pgms/internal/cli/spec"
+	"github.com/radix29/pgms/internal/config"
+	"github.com/radix29/pgms/internal/db"
 )
 
 // Env is the process environment Main runs against.
@@ -38,6 +41,9 @@ type Env struct {
 	// characters (output.Options.Terminal).
 	StdoutIsTerminal bool
 	Getenv           func(string) string
+	// LookupEnv also reports a variable set empty, for an SSH profile's
+	// presence refusal (os.LookupEnv when nil).
+	LookupEnv func(string) (string, bool)
 	// ReadFile reads an @file response file (os.ReadFile). Nil refuses them.
 	ReadFile func(string) ([]byte, error)
 	// AuditPath is the audit log (audit.DefaultPath). Empty keeps no log:
@@ -45,10 +51,53 @@ type Env struct {
 	AuditPath string
 }
 
+// selector is the profile inv names: profile test's argument, else -p,
+// else PGMS_PROFILE for a command taking -p; "" for none.
+func selector(inv *spec.Invocation, env Env) string {
+	if inv.Command == nil {
+		return ""
+	}
+	if inv.Command.Name() == "profile test" {
+		if len(inv.Args) > 0 {
+			return inv.Args[0]
+		}
+		return ""
+	}
+	if !slices.ContainsFunc(inv.Command.Options, func(o spec.Option) bool { return o.Name == "profile" }) {
+		return ""
+	}
+	if p, ok := inv.Values["profile"].(string); ok && inv.Given["profile"] {
+		return p
+	}
+	p, _ := env.LookupEnv("PGMS_PROFILE")
+	return p
+}
+
+// heldSSH is the error a parse error held for an SSH profile gives way to:
+// the loader's checks that read no seal (connect.CheckSSH), when seen names
+// an SSH profile and one fails; nil otherwise, so the parse error stands.
+func heldSSH(seen *spec.Invocation, env Env) *output.Error {
+	name := selector(seen, env)
+	if name == "" {
+		return nil
+	}
+	meta, err := config.LoadMetadata()
+	if err != nil {
+		return nil
+	}
+	c, err := meta.ProfileByName(name)
+	if err != nil || c.SSH == nil {
+		return nil
+	}
+	e, _ := connect.CheckSSH(seen, c).(*output.Error)
+	return e
+}
+
 // Main runs the command line args (os.Args[1:]) and returns the process exit
 // code: the result goes to stdout in the --output format, and an error also
 // gets one line on stderr.
 func Main(ctx context.Context, argv []string, env Env) int {
+	defer db.CloseServiceStubs()
 	return run(ctx, commandTree(), argv, env)
 }
 
@@ -66,11 +115,21 @@ func run(ctx context.Context, tree *spec.Tree, argv []string, env Env) int {
 
 	// Scanned before parsing, so a usage error is rendered as JSON when asked.
 	format := scanOutput(argv)
-	inv, err := args.Parse(tree, argv, args.Options{ReadFile: env.ReadFile, Getenv: env.Getenv})
+	if env.LookupEnv == nil {
+		env.LookupEnv = os.LookupEnv
+	}
+	inv, err := args.Parse(tree, argv, args.Options{ReadFile: env.ReadFile, Getenv: env.Getenv,
+		LookupEnv: env.LookupEnv, PresenceEnv: connect.PresenceEnv, Defer: connect.Deferred})
 	if err != nil {
 		perr, _ := errors.AsType[*args.Error](err)
 		if perr != nil && perr.Kind == args.KindNoCommand && hasFlag(argv, "--help", "-h") {
 			return showHelp(env, tree, format, "", nil)
+		}
+		if perr != nil && perr.Seen != nil {
+			if e := heldSSH(perr.Seen, env); e != nil {
+				return finish(env, &output.Result{Command: perr.Command.Name(), Errors: []*output.Error{e}},
+					output.DefaultOptions(format), nil)
+			}
 		}
 		res := &output.Result{Errors: []*output.Error{output.NewError(output.CodeUsageError, err.Error(), "")}}
 		if perr != nil {
@@ -82,6 +141,7 @@ func run(ctx context.Context, tree *spec.Tree, argv []string, env Env) int {
 		return finish(env, res, output.DefaultOptions(format), nil)
 	}
 	inv.Stdin, inv.Getenv, inv.ReadFile = env.Stdin, env.Getenv, env.ReadFile
+	inv.LookupEnv, inv.Stderr = env.LookupEnv, env.Stderr
 	if env.AuditPath != "" {
 		inv.Audit.Check = func() error { return audit.Check(env.AuditPath) }
 	}

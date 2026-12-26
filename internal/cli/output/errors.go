@@ -67,6 +67,9 @@ type Error struct {
 	SQL     *SQLError
 	Message string
 	Hint    string // the next thing to try; empty when there is none
+	// Reason and AttemptID identify an SSH failure; empty on every other
+	// error.
+	Reason, AttemptID string
 }
 
 // SQLError is a PostgreSQL error's structured fields, as the server reports

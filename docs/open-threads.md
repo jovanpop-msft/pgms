@@ -10,6 +10,10 @@ being done, or is blocked.
 - [ ] P4.13.5 [pgmo] Writes for the remaining families (e.g. FDW — `~/go/pgmo/OPEN-THREADS.md`).
 - [ ] P16.2 [both] Managed PostgreSQL: AWS IAM, Cloud SQL, managed-service detection, non-superuser layouts, Entra persistence (profiles/history).
 - [ ] P16.3 [both] GSSAPI auth, `LISTEN/NOTIFY` viewer, deadlock reports from the log, `pgaudit`, writes for logical replication.
+- [ ] P16.4 [both] SSH tunnel login (`specs/001-ssh-tunnel-login`): implemented and green offline; the live lane (pg15/pg18 over a bastion, `internal/db/live_ssh_test.go`), the built-binary checklist and the Windows smoke wait for a reachable lab and bastion (waived 2026-12-24). What it leaves out: § SSH tunnel: what it leaves out.
+- [ ] [pgms] CLI maintenance session start ignores `--connect-timeout`: it has no deadline of its own and falls back to the fixed 30 s limit in `internal/db/connection.go`, so the "Raise --connect-timeout" hint is misleading there (pre-existing at HEAD; found in the SSH S5 review).
+- [ ] [pgms] `WriteUserFile` on Windows/macOS: a parent swapped for a junction or link between revalidation and an open, remove or create is an accepted residual risk; there is no handle-relative creation (D157 in `specs/001-ssh-tunnel-login/research.md`).
+- [ ] [pgms] `TestBackfillRowsGoroutinesAreBounded` is load-sensitive: it can exceed its goroutine bound under a full parallel `go test ./...` on Windows, but passes alone and in `./internal/tui/` (pre-existing at HEAD; seen 2026-12-26).
 
 **Exit (v1):** pgms v0.1.0 installable through Homebrew, APT and the release page, built on tagged pgmo and tuikit. Tagging uses the `dev-with-local-pgmo` skill and the check in `upstream.md`; § Release below is what the first run needs.
 
@@ -257,6 +261,23 @@ Offline tests pass; Browser is live-tested on Azure PostgreSQL and MSIT Fabric.
   kept); a record without a system identifier matches by address only.
 - Replication: read only; no WAL Senders or cluster Subscriptions folder, no
   history; the dashboard reads on Object Explorer's connection.
+
+## SSH tunnel: what it leaves out
+
+Deferred (constitution Principle I), each a feature of its own:
+
+- ProxyJump and multi-hop tunnels; `~/.ssh/config` is not read.
+- Keyboard-interactive MFA/OTP, FIDO (`sk-*`) keys and certificate
+  authentication; `@cert-authority` lines are not trusted (deferred).
+- Pageant and the Windows SSH agent (the Agent method is absent on Windows).
+- Unix sockets over SSH (`direct-streamlocal`); a socket-directory database
+  host is refused.
+- A local/remote port-forward UI, an SSH terminal, SFTP and file browsing,
+  agent forwarding.
+- Entra sign-in over SSH.
+- `pg_dump`, `pg_restore` and `pg_dumpall` over SSH (refused).
+- Converting a direct profile into an SSH profile in place.
+- A "Test SSH" button, and a message for a save whose commit is uncertain.
 
 ## Command line
 

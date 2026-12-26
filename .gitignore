@@ -45,3 +45,11 @@ go.work.sum
 # Editor/IDE
 # .idea/
 # .vscode/
+
+# Spec-kit artifacts and local agents
+/specs/
+/.github/agents/
+/.github/prompts/
+/.github/copilot-instructions.md
+/.specify/
+/.vscode/

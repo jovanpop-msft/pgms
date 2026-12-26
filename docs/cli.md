@@ -401,6 +401,62 @@ a role that may not log in) are `AUTH_FAILED`; `3D000` (no such database)
 `NOT_FOUND`; the attempt outliving `--connect-timeout` (or a network timeout)
 `TIMEOUT`; anything else `CONNECTION_FAILED`.
 
+### SSH profiles
+
+A connection saved with an SSH tunnel (README § SSH tunnel) is an **SSH
+profile**, kept in `ssh_connections.json` beside `config.json`. It is chosen
+as any profile: `-p <name>` (`--profile`, `PGMS_PROFILE`) or `profile test
+<name>`. An alias wins over a generated name; an unnamed one is the
+generated name `profile list --all` shows. `profile show` adds `sshHost`,
+`sshPort`, `sshUser`, `sshAuth` and `sshSecret` (`saved` or `none`; the
+seals stay shut) and leaves out `generatedName` and `service`. While
+`ssh_connections.json` cannot be read, every `-p` name is `GENERAL_ERROR`
+(it could hide an SSH alias of that name) and `profile list` warns.
+
+- **The command line never prompts and never pins a host key.** An unknown
+  SSH host key is refused (`ssh-host-unknown`): connect once in the TUI to
+  verify and pin it. A key file's passphrase and an SSH password come only
+  from what the TUI remembered (`ssh-secret-missing` otherwise). The only file
+  it may write is the trust store's marker, when it adopts a store without
+  one. The SSH agent is refused on Windows.
+- **The route cannot be overridden.** `--server`, `--port`, `--user`,
+  `--service`, `--sslrootcert` and `PGMS_SERVER`, `PGMS_USER`,
+  `PGMS_SERVICE`, `PGMS_SSLROOTCERT` are refused when present, even empty
+  (`USAGE_ERROR`: `an SSH profile's route cannot be overridden: <list>`).
+  `--sslmode` (or `PGMS_SSLMODE`) takes only `verify-full`. `--database`
+  is allowed.
+- The database password is `--password-env`/`--password-stdin`, else the
+  profile's saved one, else libpq's chain, as for any profile.
+- `maint backup`, `backup-globals` and `restore` run a client tool, which
+  cannot use an SSH profile: refused (`USAGE_ERROR`).
+- A TLS mode below `verify-full` writes `pgms: warning: the SSH profile's TLS
+  mode <mode> is below verify-full` to stderr only; the envelope and exit code
+  are unchanged.
+
+An SSH failure's error carries two more members: `reason`, the typed cause,
+and `attemptId`, the `attempt=` of the trace line that failed (both omitted
+when empty; `text` prints them as `REASON:` and `ATTEMPT:`). A refusal before
+any dial — an invalid profile, a client tool, a missing secret, an
+unauthorized route — has a `reason` but no `attemptId`; a refused override
+has neither. README § Troubleshooting maps each reason to its fix.
+
+| Exit code | `reason` |
+|---|---|
+| `USAGE_ERROR` | `ssh-unsupported`, `ssh-tls-conflict` |
+| `AUTH_FAILED` | `ssh-auth-failed`, `ssh-auth-unsupported`, `ssh-secret-missing`, `ssh-route-not-authorized` |
+| `TIMEOUT` | `ssh-timeout` (hint: raise `--connect-timeout`) |
+| `CONNECTION_FAILED` | `ssh-unreachable`, `ssh-handshake-failed`, `ssh-host-unknown`, `ssh-host-key-mismatch`, `ssh-host-key-revoked`, `ssh-trust-store`, `ssh-forwarding-refused`, `ssh-target-unreachable`, `ssh-channel-refused`, `ssh-channel-limit`, `ssh-service-stub` |
+
+A PostgreSQL failure behind the tunnel (TLS, certificate name, login) maps
+as any connect failure above: no `reason`, but its `attemptId`.
+
+**`--verbose` writes the SSH trace to stderr**, one line per phase
+(`ssh: attempt=… phase=… result=… dur_ms=…`); the command line never opens
+`pgms.log`. Read the last `result=fail` line of the `attemptId`: its `phase`
+(`tcp`, `handshake`, `hostkey`, `auth`, `channel`, `pg`) says where it stopped.
+No secret and no text the bastion sends is written, only lengths and typed
+codes. For a bug report: `pgms … -o json --verbose 2> ssh-trace.txt`.
+
 ## Output
 
 Results go to **stdout** in the `--output` format; errors too, so the caller
@@ -506,7 +562,8 @@ CLI_SCHEMA: 1.0
 - An error is `{"code", "message", "hint"}`; a message `{"type", "text"}`; a
   warning a string. An error with a server error behind it is `{"code",
   "sqlState", "severity", "line", "detail", "where", "message", "hint"}`
-  (`line`, `detail` and `where` `null` when the server gave none).
+  (`line`, `detail` and `where` `null` when the server gave none). An SSH
+  failure adds `reason` and `attemptId` (§ SSH profiles).
 - A result set is `{"name", "columns": [{"name", "type", "nullable"}], "rows",
   "rowCount", "totalRowCount", "truncated", "truncatedBy", "rowsAffected"}`.
   `name` says what a command's fixed set holds; `null` for a script's sets

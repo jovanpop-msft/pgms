@@ -34,6 +34,9 @@ type Session struct {
 	encoding string
 	// version is the server's, for the EXPLAIN options it may take.
 	version pgmo.ServerVersion
+	// mapErr is the server's error mapper (pgmo.Server.MapError), which
+	// keeps a tunnel's network and driver errors out of the messages.
+	mapErr func(error) error
 
 	// mu guards sink, pending and notified, which the notice and
 	// notification handlers write on the goroutine reading the connection.
@@ -87,7 +90,7 @@ var ErrSessionLost = errors.New("the session's connection to the server was lost
 // Open opens a session on srv in database ("" for srv's current one) and
 // reads its state. ctx bounds the dial and the read.
 func Open(ctx context.Context, srv *pgmo.Server, database string) (*Session, SessionState, error) {
-	s := &Session{version: srv.Version()}
+	s := &Session{version: srv.Version(), mapErr: srv.MapError}
 	conn, err := srv.OpenSession(ctx, database, pgmo.SessionHandlers{
 		OnNotice:       s.onNotice,
 		OnNotification: s.onNotification,
@@ -102,12 +105,20 @@ func Open(ctx context.Context, srv *pgmo.Server, database string) (*Session, Ses
 	if err := conn.QueryRow(ctx, "SELECT pg_catalog.current_database(), "+settingsQuery[len("SELECT "):], unprepared).
 		Scan(append([]any{&s.database}, set.dests()...)...); err != nil {
 		s.Close()
-		return nil, SessionState{}, err
+		return nil, SessionState{}, s.mapError(err)
 	}
 	s.last = set
 	st := s.state()
 	st.Settings = set
 	return s, st, nil
+}
+
+// mapError is err through mapErr, err itself without one.
+func (s *Session) mapError(err error) error {
+	if s.mapErr == nil {
+		return err
+	}
+	return s.mapErr(err)
 }
 
 // onNotice is the session's pgmo.NoticeHandler: the notice joins the run in
@@ -231,9 +242,9 @@ func (s *Session) EndTransaction(ctx context.Context, commit bool) error {
 	}
 	if err != nil {
 		if commit && s.Lost() && !pgconn.SafeToRetry(err) {
-			return fmt.Errorf("%w: %w", ErrCommitUnknown, err)
+			return fmt.Errorf("%w: %w", ErrCommitUnknown, s.mapError(err))
 		}
-		return err
+		return s.mapError(err)
 	}
 	if commit && len(tag) == 1 && tag[0].CommandTag.String() == "ROLLBACK" {
 		return ErrCommitRolledBack

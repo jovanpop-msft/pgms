@@ -147,7 +147,8 @@ func (d Deps) agentContext(ctx context.Context, inv *spec.Invocation) (*output.R
 	})
 
 	res.Sets = append(res.Sets, contextDatabases(dbs, privs), missingPermissions(caps, target))
-	profiles, err := d.contextProfiles(cfg, profile)
+	profiles, warn, err := d.contextProfiles(cfg, profile)
+	res.Warnings = append(res.Warnings, warn...)
 	if err != nil {
 		res.Warnings = append(res.Warnings, "Profiles were not read: "+err.Error())
 	}
@@ -234,25 +235,45 @@ func contextDatabases(dbs []*pgmo.Database, privs map[string]pgmo.DatabasePrivil
 	return set
 }
 
-// contextProfiles is the saved profiles, by name. An ad-hoc call has read no
-// configuration yet; it reads it here, and a failure is only a warning.
-func (d Deps) contextProfiles(cfg *config.Config, profile string) (output.Set, error) {
+// contextProfiles is the saved profiles, by name, SSH profiles from their
+// metadata as profile list's. An ad-hoc call has read no configuration yet;
+// it reads it here, and a failure is only a warning, as an unloadable SSH
+// file is (warn).
+func (d Deps) contextProfiles(cfg *config.Config, profile string) (output.Set, []string, error) {
 	set := output.Set{Name: "profiles", Columns: []output.Column{
 		{Name: "name"}, {Name: "server"}, {Name: "database"}, {Name: "max_allow"},
 	}}
 	if profile == "" {
 		loaded, err := d.load()
 		if err != nil {
-			return set, err
+			return set, nil, err
 		}
 		cfg = loaded
 	}
+	meta, err := loaded(config.LoadMetadata())
+	if err != nil {
+		return set, nil, err
+	}
+	var profiles []config.Connection
 	for _, c := range cfg.Profiles() {
+		if c.SSH == nil {
+			profiles = append(profiles, c)
+		}
+	}
+	for _, c := range meta.Profiles() {
+		if c.SSH != nil {
+			profiles = append(profiles, c)
+		}
+	}
+	slices.SortStableFunc(profiles, func(a, b config.Connection) int {
+		return strings.Compare(strings.ToLower(a.Profile), strings.ToLower(b.Profile))
+	})
+	for _, c := range profiles {
 		set.Rows = append(set.Rows, []*string{ptr(c.Profile), ptr(connect.Address(c)), ptr(c.Database),
 			ptr(string(c.Ceiling()))})
 	}
 	set.TotalRowCount = len(set.Rows)
-	return set, nil
+	return set, sshWarnings(meta), nil
 }
 
 // boolText is a record field's boolean.

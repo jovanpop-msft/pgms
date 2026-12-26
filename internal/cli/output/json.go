@@ -66,6 +66,9 @@ type jsonError struct {
 	Code    Code    `json:"code"`
 	Message string  `json:"message"`
 	Hint    *string `json:"hint"`
+	// Reason and AttemptID are an SSH failure's (docs/cli.md § Errors).
+	Reason    string `json:"reason,omitempty"`
+	AttemptID string `json:"attemptId,omitempty"`
 }
 
 // jsonSQLError is an error with a server error behind it: jsonError's keys
@@ -79,6 +82,9 @@ type jsonSQLError struct {
 	Where    *string `json:"where"`
 	Message  string  `json:"message"`
 	Hint     *string `json:"hint"`
+	// Reason and AttemptID are an SSH failure's, as jsonError's.
+	Reason    string `json:"reason,omitempty"`
+	AttemptID string `json:"attemptId,omitempty"`
 }
 
 // jsonFields is Result.Fields as one JSON object, keys in Fields order
@@ -164,10 +170,11 @@ func newEnvelope(r *Result) jsonEnvelope {
 			}
 			env.Errors = append(env.Errors, jsonSQLError{Code: e.Code, SQLState: q.SQLState, Severity: q.Severity,
 				Line: line, Detail: textutil.Nullable(q.Detail), Where: textutil.Nullable(q.Where),
-				Message: e.Message, Hint: textutil.Nullable(e.Hint)})
+				Message: e.Message, Hint: textutil.Nullable(e.Hint), Reason: e.Reason, AttemptID: e.AttemptID})
 			continue
 		}
-		env.Errors = append(env.Errors, jsonError{Code: e.Code, Message: e.Message, Hint: textutil.Nullable(e.Hint)})
+		env.Errors = append(env.Errors, jsonError{Code: e.Code, Message: e.Message, Hint: textutil.Nullable(e.Hint),
+			Reason: e.Reason, AttemptID: e.AttemptID})
 	}
 	return env
 }

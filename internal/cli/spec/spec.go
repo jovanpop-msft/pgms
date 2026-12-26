@@ -145,12 +145,23 @@ type Invocation struct {
 	// environment variable rather than a default: an override of a saved
 	// profile is only what the caller asked for.
 	Given map[string]bool
+	// Present is what the caller set, whatever its value: "--<name>" for
+	// every flag on the command line, the name of every environment
+	// variable an option reads (or the command line declares) that is set,
+	// empty included. An SSH profile refuses target overrides by it.
+	Present map[string]bool
 
 	// Stdin, Getenv and ReadFile are the process's, as Main was given them
 	// (--password-stdin, --password-env, --file). Nil reads nothing.
 	Stdin    io.Reader
 	Getenv   func(string) string
 	ReadFile func(string) ([]byte, error)
+	// LookupEnv is the process's too, telling a variable set empty from an
+	// unset one. Nil reads nothing.
+	LookupEnv func(string) (string, bool)
+	// Stderr takes the lines that are no part of the result (the SSH
+	// route's TLS warning). Nil writes none.
+	Stderr io.Writer
 
 	// Sink receives the rows of a command that streams them (internal/query's
 	// RowSink), made by Main from the output options before the handler runs.

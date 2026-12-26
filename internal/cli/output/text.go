@@ -35,6 +35,8 @@ import (
 //	ERROR_CODE: USAGE_ERROR  one block per error
 //	MESSAGE: …
 //	HINT: …
+//	REASON: …                SSH route only
+//	ATTEMPT: …
 //
 // Every value is one line: a line break or tab inside it prints as a space,
 // so no value can forge a header or marker line. A Verbatim field is the one
@@ -146,6 +148,12 @@ func textSections(r *Result, o Options, set func(n int, s Set) []string, verbati
 		b = append(b, keyValue("MESSAGE", e.Message))
 		if e.Hint != "" {
 			b = append(b, keyValue("HINT", e.Hint))
+		}
+		if e.Reason != "" {
+			b = append(b, keyValue("REASON", e.Reason))
+		}
+		if e.AttemptID != "" {
+			b = append(b, keyValue("ATTEMPT", e.AttemptID))
 		}
 		sections = append(sections, b)
 	}

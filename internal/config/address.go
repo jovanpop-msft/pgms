@@ -76,5 +76,40 @@ func IsSocketDir(host string) bool {
 // (the catalog is filtered by privileges) and saved OE filters. The database
 // is left out; a per-database cache appends its own.
 func (c Connection) IdentityKey() string {
-	return InstanceKey(c.Host, c.Port) + "\x00" + c.User + "\x00" + c.Service
+	return InstanceKey(c.Host, c.Port) + "\x00" + c.User + "\x00" + c.Service + c.sshKey()
+}
+
+// InstanceKey is the package InstanceKey of c's host and port, plus the SSH
+// user and endpoint for an SSH profile: the same cluster name reached through
+// another bastion is another cluster.
+func (c Connection) InstanceKey() string {
+	return InstanceKey(c.Host, c.Port) + c.sshKey()
+}
+
+// sshKey is the SSH part of c's keys: "" for a direct connection, else NUL,
+// the SSH user, "@" and the endpoint as known_hosts spells it, lowercased.
+func (c Connection) sshKey() string {
+	if c.SSH == nil {
+		return ""
+	}
+	s := *c.SSH
+	if s.Port == 0 {
+		s.Port = 22
+	}
+	c.SSH = &s
+	return "\x00" + s.User + "@" + strings.ToLower(RouteOf(&c).SSHToken)
+}
+
+// sshEndpoint is c's SSH user and endpoint as a generated name shows them:
+// "user@host", with the port off 22, an IPv6 address bracketed before it.
+func (c Connection) sshEndpoint() string {
+	host := c.SSH.Host
+	if p := c.SSH.Port; p != 0 && p != 22 {
+		if ip, err := netip.ParseAddr(host); err == nil && ip.Is6() {
+			host = net.JoinHostPort(host, strconv.Itoa(p))
+		} else {
+			host += ":" + strconv.Itoa(p)
+		}
+	}
+	return c.SSH.User + "@" + host
 }
