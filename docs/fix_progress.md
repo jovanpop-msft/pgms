@@ -144,6 +144,17 @@ Restarted 2026-12-26 on branch `fix/open_thread` of both.
     in the views' listings too: 30,000 tables on pg15 and pg18 went from 5.1 s to
     0.8 s, every row the same. By name the parents stay a subquery.
 
+23. **Ticking one option of a membership another role granted turned on others**
+    (pgms, Member Of and Members, PostgreSQL 16+). With `INHERIT FALSE, SET FALSE`
+    from another grantor, ticking Admin sent `GRANT … WITH ADMIN TRUE`: a second
+    grant, whose options left out take the defaults, so the member could inherit
+    and `SET ROLE` too. Those shown off are written `FALSE` now, and turning one
+    off is `REVOKE … OPTION FOR`, which adds no grant. *Decision:* turning off an
+    option only another grantor gave changes nothing, and the server's warning
+    says so. The CLI's `add-member` keeps `GRANT`'s own meaning; its warning says a
+    grant may be added now. Every change is round-tripped live by
+    `TestLiveRoleMembershipRoundTrip` (pg15, pg16, pg18).
+
 ## Needs the author
 
 Nothing open.
@@ -200,6 +211,11 @@ Nothing open.
 - Seven fuzz targets of pgms, 150 s each: nothing found.
 - The race detector over both repos, and pgms's unit tests on Windows, at
   `45a7683` (2026-12-26).
+- `data import` and `export` of non-ASCII in a LATIN1 database, CSV and JSON
+  Lines, one character it lacks among them.
+- The `job` commands (pg15, pg18) and the job's menu, Properties and Delete in
+  the TUI (pg18) as a role with only USAGE on `cron`. One granted EXECUTE on
+  `cron.alter_job` was not tried: that is a grant on the lab's own extension.
 - The other CLI reads against 30,000 tables: nothing else is compiled; sizes cost
   the server its file reads.
 
@@ -207,8 +223,5 @@ Nothing open.
 
 Left:
 
-- Changing, disabling and deleting a pg_cron job in the TUI as a role that is
-  not a superuser; `job set`, `history` and `delete` as one.
-- `data import` of non-ASCII into a database that is not UTF-8.
-- The role membership grid's and the tablespace pages' round trips.
+- The tablespace pages' round trips.
 - Whether gossms drops a typed list name as fix 2 describes.

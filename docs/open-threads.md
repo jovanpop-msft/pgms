@@ -74,13 +74,12 @@ Offline tests pass; Browser is live-tested on Azure PostgreSQL and MSIT Fabric.
 
 ## Not driven live
 
-- **pg_cron jobs as a non-superuser**: change, disable and delete in the TUI;
-  `job set`, `history` and `delete`.
+- **pg_cron jobs as a non-superuser with EXECUTE on `cron.alter_job`**: change
+  and disable.
 - **As a role without `pg_read_all_stats`**: the replication dashboard's note.
 - **New Tablespace** past the server's refusal; New dialogs on relations other
   than Index and Policy on pg15.
-- **Round trips** of the role membership grid and the tablespace Properties pages.
-- **`data import`** of non-ASCII into a database that is not UTF-8.
+- **Round trips** of the tablespace Properties pages.
 - **Query window plans** in the TUI on pg15–17.
 - **A grown Hash** ("Batches: 4 (originally 1)") in a live plan.
 - **Drag onto the editor** (tmux sends no mouse events).

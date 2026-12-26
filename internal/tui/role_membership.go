@@ -225,9 +225,14 @@ type membershipWrite struct {
 
 // membershipWrites is what turning was into now takes for one pair: a revoke,
 // a grant with the options that differ from a new grant's defaults, or on an
-// existing membership the options changed — from 16 a GRANT … WITH carrying
-// them, on 15 (which has only ADMIN) WITH ADMIN OPTION or REVOKE ADMIN OPTION
-// FOR.
+// existing membership the options changed: REVOKE … OPTION FOR each one turned
+// off, then one GRANT … WITH those turned on.
+//
+// The membership may be another grantor's, and then that GRANT makes a second
+// one, whose options left out take a new grant's defaults: INHERIT and SET shown
+// off are written FALSE, or ticking Admin would turn them on too. A GRANT … WITH
+// SET FALSE would make one as well, taking nothing away; the REVOKE changes
+// nothing there, and the server says so in a warning.
 func membershipWrites(granted, member string, was, now membershipState, inheritDefault, v16 bool) []membershipWrite {
 	if !v16 {
 		// 15 has no INHERIT or SET option: what the grid does not show cannot change.
@@ -253,25 +258,40 @@ func membershipWrites(granted, member string, was, now membershipState, inheritD
 		}
 		w.add = &o
 		return []membershipWrite{w}
-	case v16:
-		var o pgmo.MembershipOptions
-		if now.admin != was.admin {
-			o.Admin = new(now.admin)
-		}
-		if now.inherit != was.inherit {
-			o.Inherit = new(now.inherit)
-		}
-		if now.set != was.set {
-			o.Set = new(now.set)
-		}
-		w.add = &o
-		return []membershipWrite{w}
-	case now.admin:
-		w.add = &pgmo.MembershipOptions{Admin: new(true)}
-	default:
-		w.remove = &pgmo.RevokeMembershipOptions{Option: pgmo.MembershipAdmin}
 	}
-	return []membershipWrite{w}
+	var writes []membershipWrite
+	var on pgmo.MembershipOptions
+	changed := false
+	for _, o := range []struct {
+		option   pgmo.MembershipOption
+		was, now bool
+		grant    **bool
+	}{
+		{pgmo.MembershipAdmin, was.admin, now.admin, &on.Admin},
+		{pgmo.MembershipInherit, was.inherit, now.inherit, &on.Inherit},
+		{pgmo.MembershipSet, was.set, now.set, &on.Set},
+	} {
+		switch {
+		case o.was && !o.now:
+			off := w
+			off.remove = &pgmo.RevokeMembershipOptions{Option: o.option}
+			writes = append(writes, off)
+		case !o.was && o.now:
+			*o.grant = new(true)
+			changed = true
+		}
+	}
+	if !changed {
+		return writes
+	}
+	if v16 && !now.inherit {
+		on.Inherit = new(false)
+	}
+	if v16 && !now.set {
+		on.Set = new(false)
+	}
+	w.add = &on
+	return append(writes, w)
 }
 
 func (w membershipWrite) run(ctx context.Context, s *pgmo.Server) error {
