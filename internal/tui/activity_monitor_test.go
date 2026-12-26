@@ -469,6 +469,24 @@ func TestActivityMonitorCollectorStoppedKeepsAReportedError(t *testing.T) {
 	}
 }
 
+// A failure shows whatever its length: dropped where it did not fit, it left
+// frozen charts looking live. The history has it whole.
+func TestActivityMonitorShowsALongFailure(t *testing.T) {
+	long := "db1:5432 (10.0.0.1): failed to receive message: read tcp 10.0.0.2:34914->10.0.0.1:5432: read: connection reset by peer"
+	for _, w := range []int{60, 100, 200} {
+		am := hostedActivityMonitor(t, w, 30)
+		am.act.runner, am.act.started, am.act.collecting = activity.NewCollector(nil, nil, nil), true, true
+		am.feedError(&am.act, errors.New(long))
+		if rows := amRender(am, w, 30); !amRowsContain(rows, "db1:5432 (10.0.") || amRowsContain(rows, "Stale") {
+			t.Errorf("%d columns, no sample yet:\n%s", w, strings.Join(rows[:6], "\n"))
+		}
+		am.act.setSampleTime(time.Now())
+		if rows := amRender(am, w, 30); !amRowsContain(rows, "Stale: db1:5432") || !amRowsContain(rows, "Pause") && w >= 100 {
+			t.Errorf("%d columns:\n%s", w, strings.Join(rows[:6], "\n"))
+		}
+	}
+}
+
 // After Retry, the old goroutine's stopped-callback must not mark the new
 // collector stopped.
 func TestActivityMonitorStaleStoppedCallbackIgnored(t *testing.T) {

@@ -483,6 +483,10 @@ func (am *ActivityMonitor) feedError(f *amFeed, err error) {
 	if !am.app.panelHosted(am) {
 		return
 	}
+	if f.status == "" || f.status == noSamplesStatus {
+		// The first of a row of failures: the header cuts it short.
+		am.app.logStatus("Activity Monitor [%s]: %v", am.conn.Label(), err)
+	}
 	f.status = errorLine(err.Error())
 	am.syncLoading()
 }
