@@ -82,6 +82,12 @@ type App struct {
 	toolbar     *controls.Toolbar
 	contextMenu *controls.ContextMenu
 
+	// clipboardMenuTarget is the field an open right-click clipboard menu is
+	// bound to, clipboardMenuItems that menu's items (showClipboardMenu); both
+	// nil once it closes.
+	clipboardMenuTarget clipboardTarget
+	clipboardMenuItems  []controls.MenuItem
+
 	// statusText is the status line's message.
 	statusText string
 
@@ -120,6 +126,12 @@ type App struct {
 	// Act.Plan), off at startup and never saved: Execute runs each statement
 	// EXPLAIN takes under EXPLAIN ANALYZE, rolled back (query_panel_plan.go).
 	actualPlanEnabled bool
+
+	// metaEnabled is Query > Output Column Metadata (the toolbar's Meta), off
+	// at startup and never saved: a run's Messages list each result set's
+	// columns and types (column_meta.go). QueryPanel.setResult reads it on the
+	// UI goroutine once the run returns.
+	metaEnabled bool
 
 	// wordWrap is Edit > Word Wrap (Alt+Z), off at startup and never saved:
 	// display-only soft wrapping of every query editor and of Details'

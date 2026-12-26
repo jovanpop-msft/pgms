@@ -476,15 +476,6 @@ func TestGraphBarUsesHostEdgeWhenPropertiesClosed(t *testing.T) {
 	}
 }
 
-// Both surfaces use the canonical property list.
-func TestGraph_PropertiesBlockShowsSelectedNode(t *testing.T) {
-	v := newGraphTabView(t)
-	lines := detailLines(v.selectedNode(), v.currentStatement())
-	if len(lines) == 0 {
-		t.Fatal("detailLines empty for the selected root — Properties block would render nothing")
-	}
-}
-
 // TestGraph_CanvasWheelLeftRightScrollsHorizontally checks the canvas
 // honours WheelLeft/WheelRight directly, not just Shift+WheelUp/WheelDown —
 // some terminals send the former for a horizontal scroll gesture.

@@ -1,6 +1,10 @@
 package query
 
-import "github.com/jackc/pgx/v5/pgtype"
+import (
+	"fmt"
+
+	"github.com/jackc/pgx/v5/pgtype"
+)
 
 // builtinTypes is pgx's names of the built-in types.
 var builtinTypes = pgtype.NewMap()
@@ -101,4 +105,57 @@ func BuiltinTypeName(oid uint32) string {
 		return t.Name
 	}
 	return moreBuiltinTypes[oid]
+}
+
+// builtinModifier is modifier mod of the built-in type oid, or of an array of
+// it, as it follows the type's name: "(10,2)", "(50)", " year to month"; ""
+// for none. It is each type's typmodout, but for the " with time zone" the
+// timetz and timestamptz names already say. Decoded here, so that no query is
+// sent for a varchar(50).
+func builtinModifier(oid uint32, mod int32) string {
+	if mod < 0 {
+		return ""
+	}
+	const header = 4 // VARHDRSZ, which these two count in
+	switch oid {
+	case pgtype.BPCharOID, pgtype.BPCharArrayOID, pgtype.VarcharOID, pgtype.VarcharArrayOID:
+		if mod > header {
+			return fmt.Sprintf("(%d)", mod-header)
+		}
+	case pgtype.NumericOID, pgtype.NumericArrayOID:
+		if mod >= header {
+			mod -= header
+			// The scale is 11 bits, signed.
+			return fmt.Sprintf("(%d,%d)", mod>>16&0xffff, (mod&0x7ff^0x400)-0x400)
+		}
+	case pgtype.BitOID, pgtype.BitArrayOID, pgtype.VarbitOID, pgtype.VarbitArrayOID,
+		pgtype.TimeOID, pgtype.TimeArrayOID, pgtype.TimetzOID, pgtype.TimetzArrayOID,
+		pgtype.TimestampOID, pgtype.TimestampArrayOID, pgtype.TimestamptzOID, pgtype.TimestamptzArrayOID:
+		return fmt.Sprintf("(%d)", mod)
+	case pgtype.IntervalOID, pgtype.IntervalArrayOID:
+		fields := intervalFields[mod>>16&0x7fff]
+		if precision := mod & 0xffff; precision != 0xffff {
+			fields += fmt.Sprintf("(%d)", precision)
+		}
+		return fields
+	}
+	return ""
+}
+
+// intervalFields are the field sets an interval can be limited to, by the
+// mask in its modifier (PostgreSQL's INTERVAL_MASK); every field is none.
+var intervalFields = map[int32]string{
+	1 << 2:                       " year",
+	1 << 1:                       " month",
+	1 << 3:                       " day",
+	1 << 10:                      " hour",
+	1 << 11:                      " minute",
+	1 << 12:                      " second",
+	1<<2 | 1<<1:                  " year to month",
+	1<<3 | 1<<10:                 " day to hour",
+	1<<3 | 1<<10 | 1<<11:         " day to minute",
+	1<<3 | 1<<10 | 1<<11 | 1<<12: " day to second",
+	1<<10 | 1<<11:                " hour to minute",
+	1<<10 | 1<<11 | 1<<12:        " hour to second",
+	1<<11 | 1<<12:                " minute to second",
 }

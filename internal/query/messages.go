@@ -47,10 +47,12 @@ func errorMessage(pe *pgconn.PgError, st sqltext.Statement, origin Origin) Messa
 	}
 	writeFields(&b, pe.Detail, pe.Hint)
 	if pe.InternalQuery != "" {
-		b.WriteString("\nQUERY:  " + pe.InternalQuery)
+		b.WriteString("\nQUERY:  ")
+		b.WriteString(pe.InternalQuery)
 	}
 	if pe.Where != "" {
-		b.WriteString("\nCONTEXT:  " + pe.Where)
+		b.WriteString("\nCONTEXT:  ")
+		b.WriteString(pe.Where)
 	}
 	m.Text = b.String()
 	return m
@@ -60,8 +62,12 @@ func errorMessage(pe *pgconn.PgError, st sqltext.Statement, origin Origin) Messa
 // character col.
 func writeCaret(b *strings.Builder, n int, text string, col int) {
 	label := "LINE " + strconv.Itoa(n) + ": "
-	b.WriteString("\n" + label + text)
-	b.WriteString("\n" + strings.Repeat(" ", len(label)+col) + "^")
+	b.WriteString("\n")
+	b.WriteString(label)
+	b.WriteString(text)
+	b.WriteString("\n")
+	b.WriteString(strings.Repeat(" ", len(label)+col))
+	b.WriteString("^")
 }
 
 // noticeMessage is the Messages entry for the server's notice n (RAISE
@@ -96,9 +102,11 @@ func writeHeader(b *strings.Builder, severity, code, text string) {
 	if severity == "" {
 		severity = "ERROR"
 	}
-	b.WriteString(severity + ":  ")
+	b.WriteString(severity)
+	b.WriteString(":  ")
 	if code != "" {
-		b.WriteString(code + ": ")
+		b.WriteString(code)
+		b.WriteString(": ")
 	}
 	b.WriteString(text)
 }
@@ -106,10 +114,12 @@ func writeHeader(b *strings.Builder, severity, code, text string) {
 // writeFields writes the DETAIL and HINT lines that are set.
 func writeFields(b *strings.Builder, detail, hint string) {
 	if detail != "" {
-		b.WriteString("\nDETAIL:  " + detail)
+		b.WriteString("\nDETAIL:  ")
+		b.WriteString(detail)
 	}
 	if hint != "" {
-		b.WriteString("\nHINT:  " + hint)
+		b.WriteString("\nHINT:  ")
+		b.WriteString(hint)
 	}
 }
 

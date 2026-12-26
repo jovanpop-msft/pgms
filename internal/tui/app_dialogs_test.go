@@ -69,6 +69,15 @@ func everyDialog(a *App) []Dialog {
 	}
 }
 
+// newAppWithEveryDialog is an App with every dialog built and registered, for
+// a test that walks a.modals.Registered().
+func newAppWithEveryDialog() *App {
+	a := &App{cfg: &config.Config{}}
+	a.buildUI()
+	everyDialog(a)
+	return a
+}
+
 // A dialog missing from everyDialog escapes every test that walks all of them,
 // so the list is checked against the accessors app_dialogs.go declares. Two
 // accessors of one type would share a slot, and so one dialog: also checked.
@@ -97,8 +106,7 @@ func TestEveryDialogAccessorIsInEveryDialog(t *testing.T) {
 		t.Fatal("found no dialogOf accessor in app_dialogs.go — this test has stopped checking anything")
 	}
 
-	a := &App{cfg: &config.Config{}}
-	a.buildUI()
+	a := newAppWithEveryDialog()
 	all := everyDialog(a)
 	if got := len(all) - 1; got != accessors { // - statusHistoryDialog
 		t.Errorf("everyDialog lists %d accessors, app_dialogs.go declares %d", got, accessors)

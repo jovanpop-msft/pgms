@@ -23,6 +23,11 @@ const summaryDataRowY = 2
 
 // rightClickSummary opens the summary grid's context menu the way a user
 // would — a right-click on one of its rows, routed through PlanView.
+//
+// PlanView must report an open summary popup to its host, which is what
+// gets it drawn at all: nothing called DrawOverlay on this grid, so a menu
+// opened here would have been invisible and then silently swallowed every
+// later key and mouse event.
 func rightClickSummary(t *testing.T, v *PlanView) {
 	t.Helper()
 	r := v.summarySt.grid.Bounds()
@@ -31,18 +36,6 @@ func rightClickSummary(t *testing.T, v *PlanView) {
 	if !v.OverlayActive() {
 		t.Fatal("right-click on an Operator Summary row did not open the grid's context menu")
 	}
-}
-
-// PlanView must report an open summary popup to its host, which is what
-// gets it drawn at all: nothing called DrawOverlay on this grid, so a menu
-// opened here would have been invisible and then silently swallowed every
-// later key and mouse event.
-func TestSummaryContextMenuIsReportedAsAnActiveOverlay(t *testing.T) {
-	v := newSummaryTabView(t)
-	if v.OverlayActive() {
-		t.Fatal("OverlayActive should be false before anything is opened")
-	}
-	rightClickSummary(t, v)
 }
 
 // An open overlay gets first refusal, without activating background commands.

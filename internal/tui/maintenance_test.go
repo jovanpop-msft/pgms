@@ -88,7 +88,7 @@ func TestMaintenanceMenuPosition(t *testing.T) {
 // permits both; a database no one may connect to withholds everything.
 func TestMaintenanceGated(t *testing.T) {
 	a := newTestApp()
-	underDB := func(sc any, dbOwner string, d nodeData) *explorerNode {
+	underDB := func(dbOwner string, d nodeData) *explorerNode {
 		dbNode := &explorerNode{data: nodeData{Type: NodeDatabase, Name: "d", DBName: "d", Owner: dbOwner}}
 		folder := &explorerNode{data: nodeData{Type: NodeTables, DBName: "d"}}
 		folder.Parent = dbNode
@@ -106,21 +106,21 @@ func TestMaintenanceGated(t *testing.T) {
 
 	sc15 := probedConn(t, pgmo.PostgreSQL15)
 	other := nodeData{Type: NodeTable, Schema: "app", Name: "t", DBName: "d", Owner: "other", conn: sc15}
-	check("table of other in app's database", underDB(sc15, "app", other), "Vacuum...", true, "")
-	check("table of other in app's database", underDB(sc15, "app", other), "Reindex...", false, "needs ownership")
-	check("table of other in other's database", underDB(sc15, "other", other), "Analyze...", false, "needs ownership")
+	check("table of other in app's database", underDB("app", other), "Vacuum...", true, "")
+	check("table of other in app's database", underDB("app", other), "Reindex...", false, "needs ownership")
+	check("table of other in other's database", underDB("other", other), "Analyze...", false, "needs ownership")
 	owned := other
 	owned.Owner = "grp"
-	check("table of grp", underDB(sc15, "other", owned), "Reindex Concurrently...", true, "")
+	check("table of grp", underDB("other", owned), "Reindex Concurrently...", true, "")
 
 	sc18 := probedConn(t, pgmo.PostgreSQL18)
 	granted := other
 	granted.conn = sc18
 	granted.Grants = []pgmo.PrivilegeGrant{{Grantee: "app", Privilege: pgmo.PrivilegeMaintain}}
-	check("table granting MAINTAIN on 18", underDB(sc18, "other", granted), "Vacuum Full...", true, "")
-	check("table granting MAINTAIN on 18", underDB(sc18, "other", granted), "Reindex...", true, "")
+	check("table granting MAINTAIN on 18", underDB("other", granted), "Vacuum Full...", true, "")
+	check("table granting MAINTAIN on 18", underDB("other", granted), "Reindex...", true, "")
 	idx := nodeData{Type: NodeIndex, Schema: "app", Name: "i", Table: "t", Relation: NodeTable, DBName: "d", Owner: "other", conn: sc18}
-	check("index of other's table on 18", underDB(sc18, "app", idx), "Cluster on This Index...", false, "needs ownership")
+	check("index of other's table on 18", underDB("app", idx), "Cluster on This Index...", false, "needs ownership")
 
 	// Every command names its object, so needs USAGE on the schema as well, the
 	// owner too; nil is a schema not read.
@@ -139,12 +139,12 @@ func TestMaintenanceGated(t *testing.T) {
 		inDB, own, ownIdx := other, owned, idx
 		ownIdx.Owner = "app"
 		inDB.SchemaGrants, own.SchemaGrants, ownIdx.SchemaGrants = c.grants, c.grants, c.grants
-		check(c.name+", database's owner", underDB(sc15, "app", inDB), "Vacuum...", c.want, "needs USAGE on the schema")
-		check(c.name+", database's owner", underDB(sc15, "app", inDB), "Analyze...", c.want, "needs USAGE on the schema")
-		check(c.name+", table's owner", underDB(sc15, "other", own), "Reindex...", c.want, "needs USAGE on the schema")
-		check(c.name+", index", underDB(sc18, "other", ownIdx), "Cluster on This Index...", c.want, "needs USAGE on the schema")
+		check(c.name+", database's owner", underDB("app", inDB), "Vacuum...", c.want, "needs USAGE on the schema")
+		check(c.name+", database's owner", underDB("app", inDB), "Analyze...", c.want, "needs USAGE on the schema")
+		check(c.name+", table's owner", underDB("other", own), "Reindex...", c.want, "needs USAGE on the schema")
+		check(c.name+", index", underDB("other", ownIdx), "Cluster on This Index...", c.want, "needs USAGE on the schema")
 		target, _ := maintenanceTarget(inDB)
-		if got := maintenanceAllowed(underDB(sc15, "app", inDB), maintenance.Op{Command: maintenance.Vacuum, Target: target}); got != c.want {
+		if got := maintenanceAllowed(underDB("app", inDB), maintenance.Op{Command: maintenance.Vacuum, Target: target}); got != c.want {
 			t.Errorf("%s: maintenanceAllowed %v, want %v", c.name, got, c.want)
 		}
 	}
@@ -162,15 +162,15 @@ func TestMaintenanceGated(t *testing.T) {
 		{pgmo.Index{Method: "btree"}, "an invalid index"},
 	} {
 		idx.NoCluster = clusterRefusal(&c.ix)
-		check("index CLUSTER may refuse", underDB(sc18, "app", idx), "Cluster on This Index...", c.want == "", c.want)
-		check("index CLUSTER may refuse", underDB(sc18, "app", idx), "Reindex...", true, "")
+		check("index CLUSTER may refuse", underDB("app", idx), "Cluster on This Index...", c.want == "", c.want)
+		check("index CLUSTER may refuse", underDB("app", idx), "Reindex...", true, "")
 	}
 
 	// CONCURRENTLY refuses an exclusion constraint's index, though REINDEX TABLE
 	// CONCURRENTLY only skips it, and a view it has no key for.
 	idx.NoConcurrent = "an exclusion constraint's index"
-	check("exclusion index", underDB(sc18, "app", idx), "Reindex Concurrently...", false, idx.NoConcurrent)
-	check("exclusion index", underDB(sc18, "app", idx), "Reindex...", true, "")
+	check("exclusion index", underDB("app", idx), "Reindex Concurrently...", false, idx.NoConcurrent)
+	check("exclusion index", underDB("app", idx), "Reindex...", true, "")
 	for _, c := range []struct {
 		v    pgmo.MaterializedView
 		want string
@@ -181,9 +181,9 @@ func TestMaintenanceGated(t *testing.T) {
 	} {
 		mv := nodeData{Type: NodeMaterializedView, Schema: "app", Name: "m", DBName: "d", Owner: "app", conn: sc18,
 			NoConcurrent: concurrentRefreshRefusal(&c.v)}
-		check("view", underDB(sc18, "app", mv), "Refresh Data Concurrently...", c.want == "", c.want)
-		check("view", underDB(sc18, "app", mv), "Refresh Data...", true, "")
-		check("view", underDB(sc18, "app", mv), "Reindex Concurrently...", true, "")
+		check("view", underDB("app", mv), "Refresh Data Concurrently...", c.want == "", c.want)
+		check("view", underDB("app", mv), "Refresh Data...", true, "")
+		check("view", underDB("app", mv), "Reindex Concurrently...", true, "")
 	}
 
 	db := nodeData{Type: NodeDatabase, Name: "d", DBName: "d", Owner: "other", conn: sc15}

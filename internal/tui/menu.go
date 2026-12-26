@@ -158,8 +158,8 @@ func (a *App) reportDisabledShortcut(path []string, note string) {
 }
 
 // helpMenu is the Help menu. Check for Updates is left out of a Microsoft
-// Store install, whose updates the Store owns (Store policy 10.2, gossms
-// docs/release/windows_store.md § 7; P15.2.5).
+// Store install, whose updates the Store owns (Store policy 10.2,
+// ~/go/gossms/docs/release/windows_store.md § 7; P15.2.5).
 func (a *App) helpMenu() controls.Menu {
 	items := []controls.MenuItem{
 		{Label: "Help", Shortcut: "F1", Global: true, Action: func() { a.helpDialog().Show() }},

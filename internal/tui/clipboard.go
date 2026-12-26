@@ -48,9 +48,9 @@ func (a *App) clip() *clipboard.Dispatcher {
 }
 
 // activeClipboardTarget resolves which widget Copy/Cut/Paste acts on now: the
-// focused field in the frontmost open dialog, or what the active panel names
-// as a core.ClipboardHost (a query panel: its editor, grid or Messages). nil
-// when nothing focused can participate.
+// focused field in the frontmost open dialog, or, while the panels have the
+// keyboard, what the active one names as a core.ClipboardHost (a query panel:
+// its editor, grid or Messages). nil when nothing focused can participate.
 func (a *App) activeClipboardTarget() clipboardTarget {
 	if a.screenTooSmall() {
 		return nil
@@ -62,11 +62,13 @@ func (a *App) activeClipboardTarget() clipboardTarget {
 	if target, owned := a.modals.ClipboardTarget(); owned {
 		return target
 	}
-	if p, ok := a.panels.ActivePanel().(core.ClipboardHost); ok {
-		// A panel names its focused copyable widget, or an explicit nil.
-		return p.FocusedClipboardTarget()
+	// With Object Explorer focused the panel behind it is not a target, or
+	// Ctrl+X there would cut the query's current line. A panel's open popup owns
+	// the keyboard whichever side has the focus (handleKey).
+	if !a.panels.Focused() && !a.panels.OverlayActive() {
+		return nil
 	}
-	return nil
+	return a.panels.FocusedClipboardTarget()
 }
 
 // copySelection runs Copy (Ctrl+C / Edit > Copy) using the target's native
@@ -171,16 +173,62 @@ func (a *App) selectAllInTarget() {
 // (x,y) — Cut, Copy, Paste and Select All, or Copy and Select All on a read-only
 // one (controls.ClipboardMenuItems) — wired to the same App-level actions as
 // the shortcuts and the Edit menu, so each acts on activeClipboardTarget.
+//
+// target is the field right-clicked, passed rather than resolved: an editor
+// fires OnRightClick before its panel moves the focus to it. Each action runs
+// only if target still is the active one, and in a property sheet, one target
+// for all its rows, still on the same row (clipboardTargetToken): a load that
+// lands under the open menu can replace the field or move the focus, and Cut
+// would take another's text (gossms 8a3071a).
 func (a *App) showClipboardMenu(target clipboardTarget, x, y int) {
 	if target == nil {
 		return
 	}
-	a.contextMenu.Show(x, y, controls.ClipboardMenuItems(target, controls.ClipboardActions{
-		Cut:       a.cutSelection,
-		Copy:      a.copySelection,
-		Paste:     a.pasteFromClipboard,
-		SelectAll: a.selectAllInTarget,
-	}))
+	token := clipboardTargetToken(a.modals.Top())
+	guard := func(action func()) func() {
+		return func() {
+			if a.activeClipboardTarget() == target && clipboardTargetToken(a.modals.Top()) == token {
+				action()
+			}
+		}
+	}
+	items := controls.ClipboardMenuItems(target, controls.ClipboardActions{
+		Cut:       guard(a.cutSelection),
+		Copy:      guard(a.copySelection),
+		Paste:     guard(a.pasteFromClipboard),
+		SelectAll: guard(a.selectAllInTarget),
+	})
+	a.clipboardMenuTarget, a.clipboardMenuItems = target, items
+	a.contextMenu.Show(x, y, items)
+}
+
+// ownsClipboardMenu reports whether the shared context menu still holds the
+// items showClipboardMenu built, not a later menu shown over them.
+func (a *App) ownsClipboardMenu() bool {
+	items := a.contextMenu.Items()
+	return len(items) > 0 && len(a.clipboardMenuItems) > 0 &&
+		&items[0] == &a.clipboardMenuItems[0]
+}
+
+// clearClipboardMenu closes a clipboard menu bound to target, for an owner
+// about to be disposed. The menu is reset rather than hidden: Hide keeps the
+// items, whose guarded actions would hold the disposed target alive.
+func (a *App) clearClipboardMenu(target clipboardTarget) {
+	if target == nil || a.clipboardMenuTarget != target {
+		return
+	}
+	if a.ownsClipboardMenu() {
+		*a.contextMenu = controls.ContextMenu{}
+	}
+	a.clipboardMenuTarget, a.clipboardMenuItems = nil, nil
+}
+
+// releaseClipboardMenu forgets the clipboard menu's target once the menu has
+// closed or been replaced; handleKey and handleMouse defer it.
+func (a *App) releaseClipboardMenu() {
+	if a.clipboardMenuTarget != nil && (!a.contextMenu.OverlayActive() || !a.ownsClipboardMenu()) {
+		a.clearClipboardMenu(a.clipboardMenuTarget)
+	}
 }
 
 // openDialogClipboardMenu is a right-click on a dialog's text field: the

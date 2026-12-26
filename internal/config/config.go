@@ -382,8 +382,8 @@ func configPath() string {
 // Explorer or an editor opening the %AppData% path finds nothing (or an older
 // copy). pgms itself keeps reading and writing the %AppData% path, which
 // also lets a Store install read a zip install's existing config through the
-// redirection (gossms docs/release/windows_store.md § 7). Use it for paths
-// shown to the user, never for file I/O.
+// redirection (~/go/gossms/docs/release/windows_store.md § 7). Use it for
+// paths shown to the user, never for file I/O.
 func OnDiskPath(path string) string {
 	roaming, err1 := os.UserConfigDir()
 	local, err2 := os.UserCacheDir() // %LocalAppData% on Windows

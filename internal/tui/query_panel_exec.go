@@ -499,6 +499,16 @@ func (p *QueryPanel) execPanicked() {
 // setResult installs a finished run: the first grid is active, or Messages
 // when there is none or the run had errors (as SSMS does).
 func (p *QueryPanel) setResult(res *query.Result, cancelled bool) {
+	// Added to res.Messages once here, not when Messages is drawn, which
+	// happens again on every tab switch.
+	if p.app.metaEnabled {
+		if meta := columnMetaMessages(res.Sets); len(meta) > 0 {
+			if len(res.Messages) > 0 {
+				res.Messages = append(res.Messages, query.Message{})
+			}
+			res.Messages = append(res.Messages, meta...)
+		}
+	}
 	p.result = res
 	p.showResultsPane()
 	p.setResultPlan(res)

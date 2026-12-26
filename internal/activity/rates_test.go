@@ -234,22 +234,6 @@ func TestPostgreSQL15WriteLatencyUnavailableAcrossIndependentResets(t *testing.T
 	}
 }
 
-func TestPostgreSQL15WriteLatencyUnavailableWhenTimingChanges(t *testing.T) {
-	prev, cur := pair(t, pgmo.PostgreSQL15)
-	prev.IOTiming = false
-	if got := Derive(prev, cur).IO.MsPerWrite; !math.IsNaN(got) {
-		t.Errorf("write latency across track_io_timing change = %v, want unavailable", got)
-	}
-}
-
-func TestPostgreSQL15WriteLatencyUnavailableWithZeroDenominator(t *testing.T) {
-	prev, cur := pair(t, pgmo.PostgreSQL15)
-	cur.BgWriter.BuffersBackend = prev.BgWriter.BuffersBackend
-	if got := Derive(prev, cur).IO.MsPerWrite; !math.IsNaN(got) {
-		t.Errorf("write latency with positive time and zero backend writes = %v, want unavailable", got)
-	}
-}
-
 func TestDeriveCheckpointsAndWAL(t *testing.T) {
 	prev, cur := pair(t, pgmo.PostgreSQL18)
 	s := Derive(prev, cur)

@@ -7,7 +7,7 @@ being done, or is blocked.
 ## Open work
 
 - [ ] W48 [pgms] Tag tuikit `main` (pgms calls its new editor methods, e.g. `SelectionText`, `CursorColumn`, `CopyLine` and `SetWordRune`) and gokit (with `slicex` and `textenc.Windows1252`), then bump `go.mod`. v0.1.0 needs both; v0.3.0 and v0.0.3 are too old.
-- [ ] P4.13.5 [pgmo] Writes for the remaining families (e.g. FDW — pgmo `OPEN-THREADS.md`).
+- [ ] P4.13.5 [pgmo] Writes for the remaining families (e.g. FDW — `~/go/pgmo/OPEN-THREADS.md`).
 - [ ] P16.2 [both] Managed PostgreSQL: AWS IAM, Cloud SQL, managed-service detection, non-superuser layouts, Entra persistence (profiles/history).
 - [ ] P16.3 [both] GSSAPI auth, `LISTEN/NOTIFY` viewer, deadlock reports from the log, `pgaudit`, writes for logical replication.
 
@@ -88,7 +88,6 @@ Offline tests pass; Browser is live-tested on Azure PostgreSQL and MSIT Fabric.
 - The TUI on Windows (its unit tests pass there). The unit tests on Windows and
   the race detector have not run since the Privileges grid's PUBLIC change
   (`6b93659`).
-- **gossms**: whether it drops a list name typed and never added, as pgMS did.
 
 ## Connect dialog and status bar
 
@@ -182,7 +181,7 @@ Offline tests pass; Browser is live-tested on Azure PostgreSQL and MSIT Fabric.
 
 - Every row is kept in memory up to Max fetch rows.
 - A Max fetch cut inside a transaction runs without parallel workers.
-- Column type names are shown nowhere; the CLI's `type` is null for user types.
+- The CLI's `type` is null for user types and leaves out modifiers.
 - A meta-command inside a statement (`SELECT 1 \gx`) reaches the server.
 - `bytea_output = escape` cells are not sniffed for pictures.
 - Results To Text escapes unlike psql.

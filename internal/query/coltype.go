@@ -2,7 +2,6 @@ package query
 
 import (
 	"context"
-	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -112,50 +111,75 @@ func ExportKinds(oids []uint32) []export.Kind {
 	return slicex.Map(oids, func(oid uint32) export.Kind { return KindOf(oid).ExportKind() })
 }
 
-// typeNamesQuery names types by OID, without a typmod (a column's
-// numeric(10,2) is not told from numeric, as in pgx's names).
-const typeNamesQuery = "SELECT t.oid, pg_catalog.format_type(t.oid, NULL) FROM pg_catalog.pg_type t " +
-	"WHERE t.oid = ANY($1::pg_catalog.oid[])"
+// typeRef is a column's type as RowDescription gives it: its OID and its
+// modifier, -1 for none.
+type typeRef struct {
+	oid uint32
+	mod int32
+}
 
-// nameTypes fills in the ColumnTypes of user types, read on the session's
-// own connection: a type its open transaction created is visible nowhere
-// else. The caller holds busy. Nothing is asked when every type is known, nor
-// of a lost session or a failed transaction, and a failed read leaves the
-// names empty.
-func (s *Session) nameTypes(sets []ResultSet) {
-	var unknown []uint32
+// typeNamesQuery names types by OID and modifier. ROWS FROM pairs the two
+// arrays: unnest takes both only when it is not schema-qualified.
+const typeNamesQuery = "SELECT c.oid, c.mod, pg_catalog.format_type(c.oid, c.mod) " +
+	"FROM ROWS FROM (pg_catalog.unnest($1::pg_catalog.oid[]), pg_catalog.unnest($2::pg_catalog.int4[])) AS c(oid, mod) " +
+	"JOIN pg_catalog.pg_type t ON t.oid = c.oid"
+
+// nameTypes fills in the ColumnTypes of user types in sets, the statement
+// just run's, read on the session's own connection: a type its open
+// transaction created is visible nowhere else. The caller holds busy. A name
+// is asked for once a run (run.typeNames), and nothing is asked when every
+// type is known, nor of a lost session or a failed transaction; a failed read
+// leaves the names empty. ok is false when the read failed the user's open
+// transaction despite its savepoint.
+func (s *Session) nameTypes(r *run, sets []ResultSet) (ok bool) {
+	var oids []uint32
+	var mods []int32
+	asked := map[typeRef]bool{}
 	for _, rs := range sets {
 		for i, name := range rs.ColumnTypes {
-			if name == "" && !slices.Contains(unknown, rs.ColumnOIDs[i]) {
-				unknown = append(unknown, rs.ColumnOIDs[i])
+			ref := typeRef{rs.ColumnOIDs[i], rs.columnMods[i]}
+			if _, known := r.typeNames[ref]; name == "" && !known && !asked[ref] {
+				asked[ref] = true
+				oids, mods = append(oids, ref.oid), append(mods, ref.mod)
 			}
 		}
 	}
-	if len(unknown) == 0 || s.lost.Load() || TxStatus(s.conn.PgConn().TxStatus()) == TxFailed {
-		return
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), settingsTimeout)
-	defer cancel()
-	names := map[uint32]string{}
-	rows, err := s.conn.Query(ctx, typeNamesQuery, unprepared, unknown)
-	if err == nil {
-		var oid uint32
-		var name string
-		_, err = pgx.ForEachRow(rows, []any{&oid, &name}, func() error { names[oid] = name; return nil })
-	}
-	if err != nil {
-		if s.conn.PgConn().IsClosed() {
+	pc := s.conn.PgConn()
+	before := TxStatus(pc.TxStatus())
+	if len(oids) > 0 && !s.lost.Load() && !pc.IsClosed() && before != TxFailed {
+		_ = s.guarded(func() error { return s.readTypeNames(r, oids, mods) })
+		if pc.IsClosed() {
 			s.lost.Store(true)
+		} else if before == TxActive && TxStatus(pc.TxStatus()) == TxFailed {
+			return false
 		}
-		return
 	}
 	for _, rs := range sets {
 		for i, name := range rs.ColumnTypes {
 			if name == "" {
-				rs.ColumnTypes[i] = names[rs.ColumnOIDs[i]]
+				rs.ColumnTypes[i] = r.typeNames[typeRef{rs.ColumnOIDs[i], rs.columnMods[i]}]
 			}
 		}
 	}
+	return true
+}
+
+// readTypeNames adds the names of the types oids, with the modifiers mods,
+// to r.typeNames.
+func (s *Session) readTypeNames(r *run, oids []uint32, mods []int32) error {
+	ctx, cancel := context.WithTimeout(context.Background(), settingsTimeout)
+	defer cancel()
+	rows, err := s.conn.Query(ctx, typeNamesQuery, unprepared, oids, mods)
+	if err != nil {
+		return err
+	}
+	if r.typeNames == nil {
+		r.typeNames = map[typeRef]string{}
+	}
+	var ref typeRef
+	var name string
+	_, err = pgx.ForEachRow(rows, []any{&ref.oid, &ref.mod, &name}, func() error { r.typeNames[ref] = name; return nil })
+	return err
 }
 
 // KindOfName is the kind of a column whose type is named t: pgx's name for a

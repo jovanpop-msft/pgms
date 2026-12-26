@@ -9,6 +9,7 @@ import (
 
 // handleKey processes keyboard events; returns true to quit.
 func (a *App) handleKey(ev *tcell.EventKey) (quit bool) {
+	defer a.releaseClipboardMenu()
 	// A key ends an Object Explorer drag, even if what it opens is closed again
 	// before the button is released (gossms e1059aa).
 	a.drag.Cancel()
@@ -241,6 +242,7 @@ func (a *App) handleGlobalKey(ev *tcell.EventKey) (handled, quit bool) {
 }
 
 func (a *App) handleMouse(ev *tcell.EventMouse) {
+	defer a.releaseClipboardMenu()
 	// As handleKey: log first, since what the terminal delivered is what this
 	// dialog shows.
 	if kd, ok := builtDialog[*dialogs.KeyDiagnosticsDialog](a); ok && kd.Visible() {

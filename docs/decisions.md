@@ -875,9 +875,17 @@ protocol.
     differs from the cancel: an `INSERT … RETURNING` cut at the cap has done
     all its work, where a cancelled one is undone; and the server launches no
     parallel workers.
-- **A user type's name is read on the tab's own session**, after the run
-  (`format_type`): the pool would not see a type the open transaction
-  created. Asked only when a set has a type pgx does not name.
+- **A user type's name is read on the tab's own session**, right after the
+  statement that returned it (`format_type`): the pool would not see a type
+  the open transaction created, and a later statement may drop it. Asked once
+  a run, only when a set has a type pgx does not name, under a savepoint in a
+  transaction block.
+- **A built-in type's modifier is decoded here** (`builtinModifier`), or every
+  `varchar(50)` column would cost a query; a live test holds it to the
+  server's `typmodout`. A user type's comes with its name.
+- **Output Column Metadata is gossms's Meta toggle**: off at startup, read
+  when a run ends, and for retained sets only — `Result.Sets` is empty under
+  Results To File. Names go through `QuoteIdent`; types are `ColumnTypes`.
 - **Results To Text is psql's aligned format** (border 1): centred
   headers, numbers right, the last column unpadded, `+` where a cell's
   line break goes on, `(n rows)` — a golden test holds it to psql -X's
