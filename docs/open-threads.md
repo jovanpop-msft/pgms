@@ -7,7 +7,7 @@ being done, or is blocked.
 ## Open work
 
 - [ ] W48 [pgms] Tag tuikit `main` (pgms calls its new editor methods, e.g. `SelectionText`, `CursorColumn`, `CopyLine` and `SetWordRune`) and gokit (with `slicex` and `textenc.Windows1252`), then bump `go.mod`. v0.1.0 needs both; v0.3.0 and v0.0.3 are too old.
-- [ ] P4.13.5 [pgmo] Writes for the remaining families (e.g. FDW — pgmo `OPEN-THREADS.md`).
+- [ ] P4.13.5 [pgmo] Writes for the remaining families (e.g. FDW — `~/go/pgmo/OPEN-THREADS.md`).
 - [ ] P16.2 [both] Managed PostgreSQL: AWS IAM, Cloud SQL, managed-service detection, non-superuser layouts, Entra persistence (profiles/history).
 - [ ] P16.3 [both] GSSAPI auth, `LISTEN/NOTIFY` viewer, deadlock reports from the log, `pgaudit`, writes for logical replication.
 

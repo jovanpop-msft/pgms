@@ -85,7 +85,7 @@ func Runtime() string {
 // StoreInstall reports whether this process runs from a Microsoft Store (MSIX)
 // install, whose updates the Store owns: Help > Check for Updates must not send
 // such a user to GitHub for a download (Store policy 10.2,
-// gossms docs/release/windows_store.md § 7). Evaluated once.
+// ~/go/gossms/docs/release/windows_store.md § 7). Evaluated once.
 var StoreInstall = sync.OnceValue(func() bool {
 	return packageDir() != ""
 })
@@ -94,7 +94,7 @@ var StoreInstall = sync.OnceValue(func() bool {
 // of a Store install, or "" when StoreInstall is false or the install folder's
 // name does not parse. The family name locates the package's private data
 // folder, where Windows redirects the app's %AppData% writes
-// (config.OnDiskPath, gossms docs/release/windows_store.md § 7). Evaluated once.
+// (config.OnDiskPath, ~/go/gossms/docs/release/windows_store.md § 7). Evaluated once.
 var PackageFamilyName = sync.OnceValue(func() string {
 	dir := packageDir()
 	if dir == "" {
