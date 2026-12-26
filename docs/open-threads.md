@@ -85,9 +85,7 @@ Offline tests pass; Browser is live-tested on Azure PostgreSQL and MSIT Fabric.
 - **A grown Hash** ("Batches: 4 (originally 1)") in a live plan.
 - **Drag onto the editor** (tmux sends no mouse events).
 - **Latency charts**: coverage and scale contraction after an outlier leaves.
-- The TUI on Windows (its unit tests pass there). The unit tests on Windows and
-  the race detector have not run since the Privileges grid's PUBLIC change
-  (`6b93659`).
+- The TUI on Windows (its unit tests pass there).
 
 ## Connect dialog and status bar
 
@@ -110,11 +108,6 @@ Offline tests pass; Browser is live-tested on Azure PostgreSQL and MSIT Fabric.
   part reads take no `ObjectFilter`). No Extension Member filter row.
 - A dropped routine inserts its name without its signature.
 - Sizes only in folder lists and a database's record. Row counts are estimates.
-- Listing thousands of tables is slow: past `jit_above_cost` (from some 3,000)
-  the server compiles the Tables read (30,000 tables: 5.5 s, 2.5 s of it JIT).
-  Its extension and inheritance subqueries would have to become grouped joins,
-  as `routineArguments` did; `jit=off` on pgmo's connections would show in the
-  Settings pages.
 - Multi-line values are flattened to one line.
 - Used by lists only what `pg_depend` records, not function bodies, and follows
   only pgMS's own writes.

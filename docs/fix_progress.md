@@ -138,6 +138,12 @@ Restarted 2026-12-26 on branch `fix/open_thread` of both.
     quotes; it compares the candidate's last part now. A regression of
     2026-12-26, found in review.
 
+22. **Listing thousands of tables was slow** (pgmo), the first of § Not checked
+    yet: the extension, comment and parents were read in subqueries per table,
+    which took the planner's estimate past `jit_above_cost`. They are joins now,
+    in the views' listings too: 30,000 tables on pg15 and pg18 went from 5.1 s to
+    0.8 s, every row the same. By name the parents stay a subquery.
+
 ## Needs the author
 
 Nothing open.
@@ -192,19 +198,17 @@ Nothing open.
 - `query run` of odd values and column names in text, JSON, CSV, Markdown and
   JSON Lines.
 - Seven fuzz targets of pgms, 150 s each: nothing found.
+- The race detector over both repos, and pgms's unit tests on Windows, at
+  `45a7683` (2026-12-26).
+- The other CLI reads against 30,000 tables: nothing else is compiled; sizes cost
+  the server its file reads.
 
 ## Not checked yet
 
-Stopped by the author after the last fix above. Left:
+Left:
 
-- **Listing thousands of tables**: the Tables read is compiled by the server
-  (JIT) once its estimate passes `jit_above_cost`, from some 3,000 tables: at
-  30,000, 5.5 s of which 2.5 s is that. Its extension and inheritance subqueries
-  would have to become grouped joins, as `routineArguments` did. Turning `jit`
-  off on pgmo's connections is no way out: the Settings pages would show it off.
 - Changing, disabling and deleting a pg_cron job in the TUI as a role that is
   not a superuser; `job set`, `history` and `delete` as one.
 - `data import` of non-ASCII into a database that is not UTF-8.
 - The role membership grid's and the tablespace pages' round trips.
-- Items 14 to the last: the race detector, and the tests on Windows.
 - Whether gossms drops a typed list name as fix 2 describes.
