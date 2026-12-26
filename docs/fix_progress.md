@@ -173,6 +173,12 @@ Restarted 2026-12-26 on branch `fix/open_thread` of both.
     the server lets it read. Decision: what the same search showed missing as a
     feature (system columns, output names in `ORDER BY`, `old.`/`new.`) is in
     `open-threads.md`, not added.
+27. **A commit cut off by a lost connection was called rolled back** (pgms).
+    `query run --transaction commit` answered `rolled-back`, and closing a query
+    window "the server rolled the transaction back", with the row committed on
+    pg18. It is `unknown` now, exit 3, and the window says to check the data. An
+    unwrapped script's hint said "Run the script again", what it had committed
+    or not; it says to check first.
 
 ## Needs the author
 

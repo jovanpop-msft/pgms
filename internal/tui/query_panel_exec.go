@@ -216,11 +216,16 @@ func (p *QueryPanel) endTransaction(commit bool, then func()) {
 			case err != nil && commit && lost:
 				p.closeConnection()
 				p.app.setStatus(p.lostConnectionGuidance())
-				message := fmt.Sprintf("The transaction in %s could not be committed: %v\n\nThe connection to the server was lost, and the server rolled the transaction back. The window was left open; use Query > Reconnect to start a new session.", p.Title(), err)
-				if p.conn != nil && p.conn.IsEntra() {
-					message = fmt.Sprintf("The transaction in %s could not be committed: %v\n\n%s", p.Title(), err, p.lostSessionGuidance())
+				title, fate := "Commit Failed", "and the server rolled the transaction back."
+				if errors.Is(err, query.ErrCommitUnknown) {
+					title, fate = "Commit Not Confirmed", "so the transaction may have been committed or rolled back: check the data."
 				}
-				p.app.alertDialog().ShowAlert("Commit Failed", message)
+				next := "The window was left open; use Query > Reconnect to start a new session."
+				if p.conn != nil && p.conn.IsEntra() {
+					next = entraRecoveryMessage
+				}
+				p.app.alertDialog().ShowAlert(title, fmt.Sprintf("The transaction in %s could not be committed: %v\n\nThe connection to the server was lost, %s %s",
+					p.Title(), err, fate, next))
 				return
 			case err != nil && commit:
 				p.app.setStatus("Commit failed — " + p.Title() + " was left open")
@@ -432,8 +437,9 @@ func (p *QueryPanel) launch(what, status string, prog *query.Progress,
 	})
 }
 
-// sessionLostMessage closes the Messages of a run that lost its session.
-const sessionLostMessage = "The connection to the server was lost. This session's temporary tables, " +
+// sessionLostMessage closes the Messages of a run that lost its session. The
+// statement in flight, a COMMIT too, may have ended unheard.
+const sessionLostMessage = "The connection to the server was lost; the statement that was running may have finished. This session's temporary tables, " +
 	"settings and any open transaction are gone; use Query > Reconnect to start a new session."
 
 func (p *QueryPanel) lostConnectionGuidance() string {
