@@ -155,6 +155,10 @@ Restarted 2026-12-26 on branch `fix/open_thread` of both.
     grant may be added now. Every change is round-tripped live by
     `TestLiveRoleMembershipRoundTrip` (pg15, pg16, pg18).
 
+24. **A function's `COST 0.1` read as `0.10000000149011612`** (pgmo; Function
+    Properties and Details in pgms). `procost` and `prorows` are `real`, widened
+    by the read; they are the numbers they were written as now.
+
 ## Needs the author
 
 Nothing open.
