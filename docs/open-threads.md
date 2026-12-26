@@ -105,7 +105,8 @@ Offline tests pass; Browser is live-tested on Azure PostgreSQL and MSIT Fabric.
 - A relation's folders take no filter and re-read the whole part list (pgmo's
   part reads take no `ObjectFilter`). No Extension Member filter row.
 - A dropped routine inserts its name without its signature.
-- Sizes only in folder lists and a database's record. Row counts are estimates.
+- Sizes are in folder lists, a database's record, the table pane and a table's
+  or materialized view's Properties only. Row counts are estimates.
 - Multi-line values are flattened to one line.
 - Used by lists only what `pg_depend` records, not function bodies, and follows
   only pgMS's own writes.
@@ -186,8 +187,8 @@ Offline tests pass; Browser is live-tested on Azure PostgreSQL and MSIT Fabric.
   sort as text.
 - Session settings: no Reset to default; a script's `SET` is not re-applied on
   reconnect; Autocommit off is not saved. In a transaction block that has run
-  no query yet, a new temporary table or `search_path` reaches completion only
-  after one.
+  no query yet, a new `search_path` reaches completion, and a new temporary
+  table the unknown-name marks, only after one.
 
 ## Scripting and maintenance
 

@@ -133,9 +133,7 @@ EXTENSION`, and dropping a member alone is refused — so pgMS marks or hides
 members through their own flag (`ObjectFilter.ExtensionMember`) rather than
 folding them into "system". A member installed into `pg_catalog` (`plpgsql`)
 has both flags set. The session's own `pg_temp_N` objects are system by the
-schema rule. So temporary tables and views are listed in the System folders;
-families with none list their temporary objects with the rest (§ Object
-Explorer layout).
+schema rule (§ Object Explorer layout).
 
 ## Routines are three types; their bodies are read on demand
 
@@ -1002,9 +1000,9 @@ protocol.
   and a relation's constraint, index, trigger, policy, rule and statistics
   object, foreign server and user mapping); a cast, operator, collation,
   text search object or language has a pgmo script but no tree node yet.
-- **ALTER is CREATE OR REPLACE**, offered only where PostgreSQL has it
-  (view, function, procedure, aggregate, trigger, rule); for any other
-  family pgmo's ALTER would write the CREATE again.
+- **ALTER is offered only where pgmo's is CREATE OR REPLACE** (§ Scripter)
+  — view, function, procedure, aggregate, trigger, rule; for any other
+  family it would write the CREATE again.
 - **The templates are gosmo's, added to pgmo** (`scripter_dml.go`):
   SELECT/INSERT/UPDATE/DELETE with `<name, type,>` placeholders that do not
   parse (42601), so an unfilled template fails rather than writes a guess.
@@ -1148,8 +1146,8 @@ protocol.
 - **gossms's panel and dashboards, ported**: History (the store's 30
   minutes) and Sample (its newest sample) as fixed-size canvases through a
   viewport, one collector feeding both, rate/Pause/Retry, a History click
-  pinning the column's values. The plan's four dashboards (Overview, I/O,
-  Waits, Checkpoints/WAL) are the four sections each tab draws, as
+  pinning the column's values. Overview, I/O, Waits and Checkpoints/WAL are
+  four sections each tab draws, as
   gossms's are Activity, Waits, Memory and Database IO, rather than four
   tabs: a tab per dashboard would split one instant over four screens.
 - **Sections**: Server Activity (sessions by state stacked, transactions,
@@ -1730,7 +1728,7 @@ menu, File > Save Execution Plan As.... What differs is PostgreSQL's:
   Backup History is new: globals belong to no database, so nothing else
   lists them.
 
-## Replication: read only, a database's folders and one dashboard
+## Replication: read only, a database's folders, a dashboard and a topology
 
 D4 keeps v1 read only.
 
@@ -1741,7 +1739,7 @@ D4 keeps v1 read only.
   after Settings, holds Replication Slots (gossms hangs Replication after
   Server Objects). A slot whose WAL is lost or that was invalidated is
   dimmed; a disabled subscription is dimmed and marked "(Disabled)".
-- **One dashboard per connection, the cluster's**, opened by Show Dashboard
+- **One Replication Dashboard per connection, the cluster's**, opened by Show Dashboard
   (SSMS's label) on any replication node: every view it reads is cluster-wide.
   gossms's Always On dashboard ported — its refresh loop, rates, pause,
   deferred readings, gestures and Tab rule — with a section per PostgreSQL
@@ -1760,6 +1758,11 @@ D4 keeps v1 read only.
   and the TABLES IN SCHEMA schemas), Filter Rows and Published Tables (the
   server's expansion); a subscription's General and Tables (sync state).
   No child folders: the members are not catalog objects of their own.
+- **Replication Topology spans connections** (Tools menu,
+  `docs/replication-topology.md`): one read-only panel over the open
+  connections the user chooses, which it borrows; no discovered endpoint is
+  connected. Its links are inferred from matching route or slot evidence,
+  and an unmatched peer stays unresolved.
 
 ## Foreign servers and user mappings nest under their wrapper
 
@@ -1768,8 +1771,8 @@ D4 keeps v1 read only.
   folder lists through Details with columns and a batch Delete, and the
   object's own record lists its folder first. A server belongs to one
   wrapper, so there is no flat Foreign Servers folder of the database.
-- **A user mapping has no name**: its node's Name is the role, `""` for
-  PUBLIC, and Table its server (both in nodeKey); the label, Details and
+- **A user mapping has no name** (§ User mappings): its node's Name is the
+  role, `""` for PUBLIC, and Table its server (both in nodeKey); the label, Details and
   dialogs say `PUBLIC` or the quoted role, the drag and the Delete dialog
   pgmo's `FOR role SERVER server`. No Rename; Delete has no CASCADE, as
   DROP USER MAPPING has none.
@@ -1830,10 +1833,10 @@ After gossms's Index Properties Fragmentation page.
   `default_transaction_read_only=on` as a startup parameter
   (`db.RoleCLIRead`), not a `SET`, which `RESET ALL` would undo. It follows
   the *allowed* class, not the script's: `--allow write` is how a write the
-  classifier cannot see is run on purpose. The whole connection has it, so no
-  pgmo API was needed. `target_session_attrs` `read-write`/`read-only` test
-  this very setting (one would refuse every server, the other take any), so
-  they become `primary`/`standby` for such a run.
+  classifier cannot see is run on purpose. The whole connection has it.
+  `target_session_attrs` `read-write`/`read-only` test this very setting (one
+  would refuse every server, the other take any), so they become
+  `primary`/`standby` for such a run.
 - **Utility statements:** VACUUM, ANALYZE, CLUSTER, REINDEX, TRUNCATE,
   REFRESH are `ddl` (gossms's UPDATE STATISTICS and TRUNCATE TABLE);
   extensions, roles, databases, tablespaces, replication, foreign servers,
@@ -1915,8 +1918,8 @@ gossms's `server log` over pgmo's server log reader (`docs/cli.md`
 § Server log), sharing the Server Log viewer's choices (§ Server Log
 viewer).
 
-- **Read and filtered here, to the file's last 16 MB with a warning**, as
-  the viewer (§ Server Log viewer). So `--search` is not capped at two strings
+- **Read and filtered as the viewer does** (§ Server Log viewer), a file cut
+  short said as a warning. So `--search` is not capped at two strings
   (every one given must match, as gossms's two), and it looks where the
   viewer's Filter looks.
 - **`--log-format` takes `--agent`'s place**: the collector writes the same
@@ -2284,9 +2287,9 @@ gossms's rule, over tuikit's `Editor.SetTabExpansion` (the author).
   rather than appended to: a dump file holds one backup.
 - **History is the TUI's `backup_history.json`**, kept by cluster; the
   command line records its backups there.
-- **Restore into an existing database needs `--confirm`** (§ Command line:
-  what the writing commands share) whatever the switches; a missing one is
-  created, since the caller named it.
+- **A missing database is created**, since the caller named it; an existing
+  one takes `--confirm` whatever the switches (§ Command line: what the
+  writing commands share).
 
 ## Command line: data import
 
