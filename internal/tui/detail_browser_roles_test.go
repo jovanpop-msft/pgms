@@ -97,7 +97,8 @@ func roleNode(sc *dbconn.ServerConn) *explorerNode {
 func pageText(r *detailResult) string {
 	var b strings.Builder
 	for _, row := range r.rows {
-		b.WriteString(strings.Join(row, "|") + "\n")
+		b.WriteString(strings.Join(row, "|"))
+		b.WriteString("\n")
 	}
 	return b.String()
 }

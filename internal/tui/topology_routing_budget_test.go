@@ -3,14 +3,9 @@ package tui
 import (
 	"fmt"
 	"github.com/gdamore/tcell/v3"
-	"os"
 	"reflect"
-	"runtime"
-	"runtime/metrics"
 	"strings"
-	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/radix29/pgms/internal/topology"
 	"github.com/radix29/pgms/internal/tui/topoview"
@@ -123,83 +118,6 @@ func TestScopedRoutingKeepsNormalAppearance(t *testing.T) {
 	for _, edge := range d.graphLayout.edges {
 		if len(edge.Path) < 2 {
 			t.Fatal("normal physical tree lost a route")
-		}
-	}
-}
-
-func TestScopedLayoutMeasurements(t *testing.T) {
-	if os.Getenv("C5_SCOPED_BENCH") != "1" {
-		t.Skip("explicit performance measurement")
-	}
-	for _, n := range []int{10, 20, 50, 100, 250} {
-		for _, shape := range []string{"sparse", "dense", "disconnected", "cyclic", "pathological"} {
-			t.Run(fmt.Sprintf("%d/%s", n, shape), func(t *testing.T) {
-				d := scopedDashboard(n, shape)
-				runtime.GC()
-				var before, after, retained runtime.MemStats
-				runtime.ReadMemStats(&before)
-				start := time.Now()
-				d.rebuildTopologyGraph()
-				elapsed := time.Since(start)
-				runtime.ReadMemStats(&after)
-				runtime.GC()
-				runtime.ReadMemStats(&retained)
-				cumulative := after.TotalAlloc - before.TotalAlloc
-				retainedDelta := int64(retained.HeapAlloc) - int64(before.HeapAlloc)
-				for range 2 {
-					d.graphPlaced = nil
-					d.rebuildTopologyGraph()
-					runtime.GC()
-					runtime.ReadMemStats(&retained)
-					retainedDelta = max(retainedDelta, int64(retained.HeapAlloc)-int64(before.HeapAlloc))
-				}
-				// Separate peak heap sampling from the latency/allocations run.
-				d.graphLayout, d.graphPlaced = nil, nil
-				runtime.GC()
-				runtime.ReadMemStats(&before)
-				var peak atomic.Uint64
-				peak.Store(before.HeapAlloc)
-				done, stopped := make(chan struct{}), make(chan struct{})
-				go func() {
-					defer close(stopped)
-					samples := []metrics.Sample{{Name: "/memory/classes/heap/objects:bytes"}}
-					ticker := time.NewTicker(time.Millisecond)
-					defer ticker.Stop()
-					for {
-						select {
-						case <-done:
-							return
-						case <-ticker.C:
-							metrics.Read(samples)
-							peak.Store(max(peak.Load(), samples[0].Value.Uint64()))
-						}
-					}
-				}()
-				d.rebuildTopologyGraph()
-				close(done)
-				<-stopped
-				var end runtime.MemStats
-				runtime.ReadMemStats(&end)
-				peakDelta := int64(max(peak.Load(), end.HeapAlloc)) - int64(before.HeapAlloc)
-				unrouted := 0
-				for _, edge := range d.graphLayout.edges {
-					if len(edge.Path) < 2 {
-						unrouted++
-					}
-				}
-				a := newFrameApp(160, 46)
-				screen := screenOf(a)
-				start = time.Now()
-				for range 5 {
-					d.handleSemanticKey(tcell.NewEventKey(tcell.KeyTab, "", tcell.ModNone))
-					d.handleSemanticKey(tcell.NewEventKey(tcell.KeyDown, "", tcell.ModNone))
-					d.drawTopologyGraph(screen)
-				}
-				interaction := time.Since(start) / 5
-				t.Logf("nodes=%d shape=%s edges=%d simplified=%t ledger_only=%d layout_ms=%.3f cumulative_bytes=%d peak_heap_delta_bytes=%d peak_post_gc_retained_delta_bytes=%d interaction_ms=%.3f",
-					n, shape, len(d.graphLayout.edges), d.graphLayout.simplified, unrouted, float64(elapsed)/float64(time.Millisecond), cumulative, peakDelta, retainedDelta, float64(interaction)/float64(time.Millisecond))
-				runtime.KeepAlive(d)
-			})
 		}
 	}
 }

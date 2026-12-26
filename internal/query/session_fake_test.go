@@ -250,7 +250,8 @@ func TestFetchCapInATransaction(t *testing.T) {
 func messageText(res *Result) string {
 	var b strings.Builder
 	for _, m := range res.Messages {
-		b.WriteString(m.Text + "\n")
+		b.WriteString(m.Text)
+		b.WriteString("\n")
 	}
 	return b.String()
 }

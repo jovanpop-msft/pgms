@@ -159,7 +159,8 @@ func qualifiedStarNames(pos *completionPosition, inv *completionInventory, path 
 	}
 	var qualifier strings.Builder
 	for _, p := range parts {
-		qualifier.WriteString(string(pos.buf[p.Start:p.End]) + ".")
+		qualifier.WriteString(string(pos.buf[p.Start:p.End]))
+		qualifier.WriteString(".")
 	}
 	var names []string
 	for _, col := range cols {

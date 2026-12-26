@@ -223,7 +223,8 @@ func (t *textTable) writeRow(cells []string, header bool) {
 			}
 			switch {
 			case !last:
-				sb.WriteString(marker + "|")
+				sb.WriteString(marker)
+				sb.WriteString("|")
 			case more || header:
 				sb.WriteString(marker)
 			}

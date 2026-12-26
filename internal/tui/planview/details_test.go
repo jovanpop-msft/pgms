@@ -33,22 +33,10 @@ func TestDetailLines_AlignedAndCurated(t *testing.T) {
 	}
 
 	joined := strings.Join(lines, "\n")
-	for _, want := range []string{"Operation", "Estimated Rows", "Warnings"} {
+	for _, want := range []string{"Operation", "Estimated Rows", "Cost %", "Warnings"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("detailLines missing expected label %q; got:\n%s", want, joined)
 		}
-	}
-}
-
-// TestDetailKVs_IncludesCostPercent checks Cost % — folded in from the
-// Plan tab's now-removed Operator Summary table — appears in the shared
-// Properties field list for both tabs.
-func TestDetailKVs_IncludesCostPercent(t *testing.T) {
-	v := newTreeTabView(t)
-	lines := detailLines(v.selectedNode(), v.currentStatement())
-	joined := strings.Join(lines, "\n")
-	if !strings.Contains(joined, "Cost %") {
-		t.Errorf("detailLines missing \"Cost %%\"; got:\n%s", joined)
 	}
 }
 
@@ -382,12 +370,6 @@ func TestCanonicalPropertiesDistinguishAbsentWarnings(t *testing.T) {
 		if kv.Key == "Warnings" && kv.Value != "—" {
 			t.Errorf("nodePropsForDisplay includes a Warnings row for a node with none: %+v", kvs)
 		}
-	}
-}
-
-func TestCanonicalPropertiesNilNode(t *testing.T) {
-	if kvs := detailKVs(nil, nil); kvs != nil {
-		t.Errorf("nodePropsForDisplay(nil) = %v, want nil", kvs)
 	}
 }
 

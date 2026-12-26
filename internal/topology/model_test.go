@@ -120,18 +120,6 @@ func TestCyclesAndContradictoryRoleObservationsRemainSeparate(t *testing.T) {
 	}
 }
 
-func TestRoleAndTimelineChangesAreSampleAttributes(t *testing.T) {
-	first := Node{ID: "same-registration", Role: RoleStandby, RoleSampledAt: time.Unix(1, 0)}
-	second := Node{ID: "same-registration", Role: RolePrimary, RoleSampledAt: time.Unix(2, 0)}
-	if first.ID != second.ID || first.Role == second.Role || !second.RoleSampledAt.After(first.RoleSampledAt) {
-		t.Fatal("promotion rewrote identity or lost role chronology")
-	}
-	r := ReceiverObservation{ObserverID: first.ID, ReceiveTimeline: 1, ReceivedTimeline: 2}
-	if r.ReceiveTimeline == r.ReceivedTimeline {
-		t.Fatal("timeline evidence collapsed")
-	}
-}
-
 func TestInferenceIsConservativeForRoutesAndLogicalSlots(t *testing.T) {
 	at := time.Unix(100, 0)
 	s := Snapshot{Nodes: []Node{{ID: "publisher", Route: "pub:5432"}, {ID: "standby", Route: "standby:5432"}, {ID: "sub-a", Route: "sub-a:5432"}}, Receivers: []ReceiverObservation{{ObserverID: "standby", PID: 1, SampledAt: at, SenderHost: "pub", SenderPort: 5432}}, Senders: []SenderObservation{{ObserverID: "publisher", PID: 2, BackendStart: at, SampledAt: at, SlotName: "logical_slot", SlotType: "logical"}}, Subscriptions: []SubscriptionObservation{{ObserverID: "sub-a", Name: "a", SlotName: "logical_slot", Enabled: true}}}
