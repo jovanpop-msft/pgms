@@ -24,7 +24,7 @@ any decision taken; what could not be decided is under § Needs the author.
    New dialogs' lists. OK, Apply and Script Changes refuse it now, naming it:
    "press Add, or clear the name". *Decision:* refused, not added in its place:
    an item added blind has no value or type yet. Done in pgms; gossms, on the
-   same tuikit editor, was not checked.
+   same tuikit editor, has it since `08958ab`.
 3. **The query window refused a COPY to or from a server file that names
    anything `stdin` or `stdout`** (pgms), such as `COPY (SELECT a FROM stdin) TO
    '/tmp/x'`. Only the word after COPY's own FROM or TO counts now. The server
@@ -273,9 +273,12 @@ Nothing open.
 - The link cut, refused or hung through a proxy, pg18: `query run`, a query tab
   (Reconnect works), Object Explorer (gives up at 30 s, F5 recovers), Activity
   Monitor; items 27 to 29 came of it.
+- gossms has fix 2 since `08958ab`. The two cases it adds (a value typed with
+  nothing selected, a new name typed over the selected item's) cannot arise in
+  pgms: the value is locked without a selection, and a new name has its own field.
+- gosmo's three commits after the baseline (`b2a9dbd`, `6e7fbb5`, `c36ada7`):
+  their fixes are of go-mssqldb's message stream and SQL Server's modules.
 
 ## Not checked yet
 
-Left:
-
-- Whether gossms drops a typed list name as fix 2 describes.
+Nothing left of what was listed.
