@@ -380,6 +380,13 @@ Added as code lands.
   focus**, unless the panel's popup is open and owns the keyboard:
   `activeClipboardTarget` asks before naming one, or Ctrl+X in the tree cuts
   the query's line (W100, `TestClipboardActsOnlyOnTheFocusedSide`).
+- **A right-click clipboard menu acts on its own field or on nothing**
+  (gossms `8a3071a`): each action of `showClipboardMenu` first checks that
+  the field, and in a property sheet the row, is still the target. A script
+  landing in a new query under the open menu lost its first line to Cut
+  (W102). An owner that drops a field it opened the menu on calls
+  `clearClipboardMenu`, as Details does for its definition
+  (`clipboard_menu_test.go`).
 - **Ctrl+Insert, Shift+Delete and Shift+Insert are Ctrl+C/X/V** (gossms
   `e7d8b25`), handled beside them in `App.handleKey`, on exactly those
   modifiers. Shift+Delete with nothing selected stays a plain Delete.

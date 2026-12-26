@@ -252,6 +252,9 @@ func (db *DetailBrowser) prepareObjectPane(app *App, node *explorerNode) {
 		_, paneHeld := p.gesture.Owner()
 		held = held || paneHeld
 		p.cancelDrill()
+		if p.definition != nil {
+			p.app.clearClipboardMenu(p.definition)
+		}
 		p.child.close()
 	}
 	db.discardMouseGesture = db.discardMouseGesture || held

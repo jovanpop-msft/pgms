@@ -82,6 +82,12 @@ type App struct {
 	toolbar     *controls.Toolbar
 	contextMenu *controls.ContextMenu
 
+	// clipboardMenuTarget is the field an open right-click clipboard menu is
+	// bound to, clipboardMenuItems that menu's items (showClipboardMenu); both
+	// nil once it closes.
+	clipboardMenuTarget clipboardTarget
+	clipboardMenuItems  []controls.MenuItem
+
 	// statusText is the status line's message.
 	statusText string
 
