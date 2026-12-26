@@ -15,13 +15,18 @@ type ResultSet struct {
 	Rows    [][]string
 
 	// ColumnOIDs is each column's type OID, parallel to Columns; ColumnTypes
-	// its name: pgx's for a built-in type ("int4"), format_type's for any
-	// other (an enum, a composite, an extension's; qualified when the
-	// session's search_path does not find it), "" when it could not be read.
+	// its name with its modifier: pg_type's for a built-in type ("int4",
+	// "numeric(10,2)"), format_type's for any other (an enum, a composite, an
+	// extension's; qualified when the session's search_path does not find
+	// it), "" when it could not be read.
 	// Cells are the server's text output for every type; the OID decides
 	// alignment, Show Value and export typing (coltype.go).
 	ColumnOIDs  []uint32
 	ColumnTypes []string
+
+	// columnMods is each column's type modifier as the server sent it, -1
+	// for none (nameTypes).
+	columnMods []int32
 
 	// Truncated reports that the statement had more rows than WithMaxRows
 	// allowed: Rows holds the first max, and the statement was stopped.

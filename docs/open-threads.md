@@ -88,7 +88,6 @@ Offline tests pass; Browser is live-tested on Azure PostgreSQL and MSIT Fabric.
 - The TUI on Windows (its unit tests pass there). The unit tests on Windows and
   the race detector have not run since the Privileges grid's PUBLIC change
   (`6b93659`).
-- **gossms**: whether it drops a list name typed and never added, as pgMS did.
 
 ## Connect dialog and status bar
 
@@ -182,7 +181,7 @@ Offline tests pass; Browser is live-tested on Azure PostgreSQL and MSIT Fabric.
 
 - Every row is kept in memory up to Max fetch rows.
 - A Max fetch cut inside a transaction runs without parallel workers.
-- Column type names are shown nowhere; the CLI's `type` is null for user types.
+- The CLI's `type` is null for user types and leaves out modifiers.
 - A meta-command inside a statement (`SELECT 1 \gx`) reaches the server.
 - `bytea_output = escape` cells are not sniffed for pictures.
 - Results To Text escapes unlike psql.

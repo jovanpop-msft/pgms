@@ -3,7 +3,6 @@ package tui
 import (
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/tuikit/propsheet"
@@ -140,7 +139,7 @@ func newItemList[E any](spec itemListSpec[E]) (*itemList[E], *propsheet.Form) {
 	}
 	// Add and Remove under the grid, above the detail rows: a constraint's
 	// thirteen rows pushed them off a 40-line screen (found driving it).
-	rows = append(rows, addRemoveRows(l.list, spec.noun)...)
+	rows = append(rows, l.list.AddRemoveRows()...)
 	if len(spec.detail) > 0 {
 		rows = append(rows, propsheet.Section(spec.detailHeading))
 		rows = append(rows, spec.detail...)
@@ -149,24 +148,6 @@ func newItemList[E any](spec itemListSpec[E]) (*itemList[E], *propsheet.Form) {
 		rows = append(rows, propsheet.Note(spec.note))
 	}
 	return l, l.list.NewForm(rows...)
-}
-
-// addRemoveRows is list's Add and Remove rows, the name field refusing to be
-// saved over: a name typed and never added would be dropped without a word by an
-// OK that reports success.
-func addRemoveRows[E comparable](list *propsheet.ListEditor[E], noun string) []propsheet.Row {
-	rows := list.AddRemoveRows()
-	for _, r := range rows {
-		if name, ok := r.(*propsheet.TextRow); ok {
-			name.SetValidate(func(v string) error {
-				if v = strings.TrimSpace(v); v != "" {
-					return fmt.Errorf("the %s %s is typed but not added: press Add, or clear the name", noun, v)
-				}
-				return nil
-			})
-		}
-	}
-	return rows
 }
 
 // onDetailEdit runs fn after the user changes any of rows; setting one from

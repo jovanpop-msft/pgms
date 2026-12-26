@@ -101,6 +101,10 @@ type RowSink interface {
 	EndSet(rows int) error
 }
 
+// readFailedBlock reports a read of pgMS's own that failed the user's open
+// transaction despite its savepoint (guarded).
+const readFailedBlock = "Reading the session's settings or column types failed the open transaction: ROLLBACK to continue."
+
 // CancelledMessage ends the Messages of a cancelled run.
 const CancelledMessage = "Query was cancelled by user."
 
@@ -119,6 +123,9 @@ type run struct {
 	// the plans they hold: rules can give a statement none, or several.
 	plans     []planDoc
 	planCount int
+
+	// typeNames are the user types' names read so far (nameTypes).
+	typeNames map[typeRef]string
 }
 
 // stmtOutcome is how runStatement left the script.
@@ -190,6 +197,7 @@ func (s *Session) execute(ctx context.Context, script string, sink RowSink, opts
 			break
 		}
 		res.Statements++
+		sets := len(res.Sets)
 		var out stmtOutcome
 		if explain {
 			out = s.explainStatement(r, i+1, st)
@@ -198,6 +206,12 @@ func (s *Session) execute(ctx context.Context, script string, sink RowSink, opts
 		}
 		s.noteStatement(st.Text)
 		s.keepEncoding(res)
+		// Now, not after the run: a later statement may drop the type, or
+		// roll back its creation.
+		if !s.nameTypes(r, res.Sets[sets:]) {
+			res.addError(readFailedBlock)
+			out = stmtFailed
+		}
 		s.flushNotified()
 		if out == stmtDone {
 			continue
@@ -220,7 +234,6 @@ func (s *Session) execute(ctx context.Context, script string, sink RowSink, opts
 	// Read back on every run but a failed transaction's: a script's own
 	// SET changes them as the toolbar does.
 	res.Settings, res.SettingsRead = s.readSettings()
-	_ = s.guarded(func() error { s.nameTypes(res.Sets); return nil })
 	s.flushNotified()
 	res.SessionLost = s.lost.Load()
 	// After the reads, not before: they are guarded by a savepoint, but should
@@ -228,7 +241,7 @@ func (s *Session) execute(ctx context.Context, script string, sink RowSink, opts
 	// it.
 	res.Tx = TxStatus(pc.TxStatus())
 	if ran == TxActive && res.Tx == TxFailed && !res.SessionLost {
-		res.addError("Reading the session's settings and column types after the run failed the open transaction: ROLLBACK to continue.")
+		res.addError(readFailedBlock)
 	}
 	return res
 }
@@ -317,17 +330,20 @@ func (r *run) noteCut() {
 	r.res.addNote(fmt.Sprintf("Result set %d: only the first %d rows were fetched (Max fetch rows).", r.sets, r.opts.maxRows))
 }
 
-// describe is a set's column names, type OIDs and the built-in types'
-// names, "" for a user's (nameTypes).
-func (s *Session) describe(fields []pgconn.FieldDescription) (names []string, oids []uint32, types []string) {
+// describe is a set's column names, type OIDs and type modifiers, and the
+// built-in types' names, "" for a user's (nameTypes).
+func (s *Session) describe(fields []pgconn.FieldDescription) (names []string, oids []uint32, mods []int32, types []string) {
 	n := len(fields)
-	names, oids, types = make([]string, n), make([]uint32, n), make([]string, n)
+	names, oids, mods, types = make([]string, n), make([]uint32, n), make([]int32, n), make([]string, n)
 	for i, f := range fields {
 		names[i] = f.Name
 		oids[i] = f.DataTypeOID
-		types[i] = BuiltinTypeName(f.DataTypeOID)
+		mods[i] = f.TypeModifier
+		if types[i] = BuiltinTypeName(f.DataTypeOID); types[i] != "" {
+			types[i] += builtinModifier(f.DataTypeOID, f.TypeModifier)
+		}
 	}
-	return names, oids, types
+	return names, oids, mods, types
 }
 
 // readSet reads the rows of the statement rr is running into a ResultSet,
@@ -337,7 +353,7 @@ func (s *Session) describe(fields []pgconn.FieldDescription) (names []string, oi
 // keeps the rows before it; rr.Close reports the failure.
 func (s *Session) readSet(rr *pgconn.ResultReader, fields []pgconn.FieldDescription, o runOptions) ResultSet {
 	var rs ResultSet
-	rs.Columns, rs.ColumnOIDs, rs.ColumnTypes = s.describe(fields)
+	rs.Columns, rs.ColumnOIDs, rs.columnMods, rs.ColumnTypes = s.describe(fields)
 	n := len(fields)
 	a := &cellArena{}
 	for rr.NextRow() {
@@ -366,7 +382,7 @@ func (s *Session) readSet(rr *pgconn.ResultReader, fields []pgconn.FieldDescript
 // maxRows, as readSet's Truncated; err a sink failure, which leaves the rest
 // unread for runStatement to cancel.
 func (s *Session) streamSet(rr *pgconn.ResultReader, fields []pgconn.FieldDescription, r *run) (n int, cut bool, err error) {
-	names, oids, _ := s.describe(fields)
+	names, oids, _, _ := s.describe(fields)
 	// Paired with BeginSet on every exit, so a failed set still closes;
 	// EndSet's own error surfaces only when nothing else failed.
 	defer func() {

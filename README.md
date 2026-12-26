@@ -42,8 +42,8 @@ installer, client libraries or separate drivers.
   `search_path`, `statement_timeout`, Autocommit off; the active tab's
   database marked in Object Explorer, Use Database on a database node
   to move it there), Find and Replace, Go to Line, Word Wrap, Format Document, results to
-  grid, text or file, notices and errors with SQLSTATE, and Show Value for JSON,
-  arrays and pictures in `bytea` cells.
+  grid, text or file, notices and errors with SQLSTATE, optionally each result
+  column's type, and Show Value for JSON, arrays and pictures in `bytea` cells.
 - **Script As** and Generate Scripts for every object family.
 - **Maintenance**: VACUUM (plain, ANALYZE, FREEZE, FULL), ANALYZE, REINDEX
   (and CONCURRENTLY), CLUSTER and REFRESH MATERIALIZED VIEW from Object

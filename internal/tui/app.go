@@ -127,6 +127,12 @@ type App struct {
 	// EXPLAIN takes under EXPLAIN ANALYZE, rolled back (query_panel_plan.go).
 	actualPlanEnabled bool
 
+	// metaEnabled is Query > Output Column Metadata (the toolbar's Meta), off
+	// at startup and never saved: a run's Messages list each result set's
+	// columns and types (column_meta.go). QueryPanel.setResult reads it on the
+	// UI goroutine once the run returns.
+	metaEnabled bool
+
 	// wordWrap is Edit > Word Wrap (Alt+Z), off at startup and never saved:
 	// display-only soft wrapping of every query editor and of Details'
 	// definition, applied to the open ones by toggleWordWrap and to new ones

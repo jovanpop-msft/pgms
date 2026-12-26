@@ -1,6 +1,7 @@
 package query
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net"
@@ -22,7 +23,9 @@ type fakeBackend struct {
 	settingsErr *pgproto3.ErrorResponse
 	// savepointErr fails SAVEPOINT, and with it the transaction.
 	savepointErr *pgproto3.ErrorResponse
-	tx           byte
+	// typeOID is the type of a SELECT's column, 0 for text.
+	typeOID uint32
+	tx      byte
 }
 
 // noWatch ignores context ends, so a cancelled statement is read to its end.
@@ -130,7 +133,7 @@ func (b *fakeBackend) serve(raw net.Conn) {
 			switch {
 			case skip:
 			case strings.HasPrefix(sql, "SELECT"):
-				be.Send(&pgproto3.RowDescription{Fields: []pgproto3.FieldDescription{{Name: []byte("n"), DataTypeOID: 25}}})
+				be.Send(&pgproto3.RowDescription{Fields: []pgproto3.FieldDescription{{Name: []byte("n"), DataTypeOID: cmp.Or(b.typeOID, 25), TypeModifier: -1}}})
 			default:
 				be.Send(&pgproto3.NoData{})
 			}
@@ -282,5 +285,25 @@ func TestFailedSavepointIsNoSettingsRead(t *testing.T) {
 	}
 	if s.last.SearchPath != "public" {
 		t.Errorf("the last settings became %+v", s.last)
+	}
+}
+
+// A user type's name is read between statements: a savepoint that fails there
+// fails the user's block, so the script stops and says why, once.
+func TestTypeNameReadFailingTheBlockStopsTheScript(t *testing.T) {
+	denied := &pgproto3.ErrorResponse{Severity: "ERROR", Code: "57014", Message: "no savepoint"}
+	s := fakeSession(t, &fakeBackend{rows: 1, savepointErr: denied, typeOID: 99999})
+	res := s.Execute(t.Context(), "BEGIN; SELECT 1; SELECT 2")
+	if res.Statements != 2 || !res.Stopped || res.Tx != TxFailed || len(res.Sets) != 1 {
+		t.Fatalf("statements %d, stopped %v, tx %v, sets %d", res.Statements, res.Stopped, res.Tx, len(res.Sets))
+	}
+	n := 0
+	for _, m := range res.Messages {
+		if m.Text == readFailedBlock {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Errorf("told %d times: %+v", n, res.Messages)
 	}
 }

@@ -478,7 +478,7 @@ func (a *App) activePanelIsSQL() bool {
 }
 
 // queryMenu is the Query menu (gossms's, less what has no PostgreSQL
-// counterpart: Live Query Statistics, Output Column Metadata).
+// counterpart: Live Query Statistics).
 func (a *App) queryMenu() controls.Menu {
 	anyPanel := func() bool { return a.activeQueryPanel() != nil }
 	return controls.Menu{Label: "Query", Items: append(append([]controls.MenuItem{
@@ -498,6 +498,8 @@ func (a *App) queryMenu() controls.Menu {
 		{Label: "Estimated Execution Plan", Action: a.showEstimatedExecutionPlan, Enabled: anyPanel},
 		{Label: "Actual Execution Plan", Action: a.toggleActualExecutionPlan,
 			Checked: func() bool { return a.actualPlanEnabled }},
+		{Label: "Output Column Metadata", Action: a.toggleOutputColumnMeta,
+			Checked: func() bool { return a.metaEnabled }},
 		{Divider: true},
 		{Label: "Compare Showplan...", Action: a.compareShowplan,
 			Enabled: func() bool { return a.activePlan() != nil }, Note: "no execution plan"},
@@ -519,8 +521,8 @@ func (a *App) resultsModeItem(label string, mode ResultsMode) controls.MenuItem 
 }
 
 // queryToolbar is the toolbar: gossms's buildToolbar's query buttons, its
-// plan buttons and Activity Monitor (P11.2). Narrowed, the plan buttons go
-// first (DropRank), each kept in the Query menu.
+// plan and Meta buttons and Activity Monitor (P11.2). Narrowed, Meta and the
+// plan buttons go first (DropRank), each kept in the Query menu.
 func (a *App) queryToolbar() []controls.ToolbarButton {
 	anyPanel := func() bool { return a.activeQueryPanel() != nil }
 	return []controls.ToolbarButton{
@@ -535,6 +537,8 @@ func (a *App) queryToolbar() []controls.ToolbarButton {
 			Enabled: anyPanel},
 		{Icon: "Act.Plan", Tooltip: "Include Actual Execution Plan", Action: a.toggleActualExecutionPlan, DropRank: 6,
 			On: func() bool { return a.actualPlanEnabled }},
+		{Icon: "Meta", Tooltip: "Show Output Column Metadata", Action: a.toggleOutputColumnMeta, DropRank: 7,
+			On: func() bool { return a.metaEnabled }},
 		{Divider: true, Icon: "|"},
 		{Icon: "📈", Tooltip: "Activity Monitor", Action: a.showActivityMonitor, DropRank: 4,
 			Enabled: a.activityMonitorEnabled},

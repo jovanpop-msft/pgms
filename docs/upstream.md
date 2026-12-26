@@ -15,7 +15,7 @@ anywhere under `~/go`. **"gotuikit" is `github.com/radix29/tuikit` at
 | Repo | Module | Path | Baseline commit | Commit date | Nearest tag |
 |---|---|---|---|---|---|
 | gosmo | `github.com/radix29/gosmo` | `~/go/gosmo` | `76f425cba04506b88115d1c268fae02fdebb5539` | 2026-12-25 11:13:30 +01:00 | `v0.6.2-67-g76f425c` |
-| gossms | `github.com/radix29/gossms` | `~/go/gossms` | `10f233091eba7645a38f17ac22b5a583cc0d10ef` | 2026-12-26 00:01:29 +01:00 | `v1.0.3-224-g10f2330` |
+| gossms | `github.com/radix29/gossms` | `~/go/gossms` | `9f3f133d91ab3e580d5c3f7e79ad0c124b3589ef` | 2026-12-26 00:58:24 +01:00 | `v1.0.3-225-g9f3f133` |
 | tuikit | `github.com/radix29/tuikit` | `~/go/tuikit` | `a02af6ea7c634698dc2024c0e648ae1ad7127297` | 2026-12-26 00:01:23 +01:00 | `v0.3.0-83-ga02af6e` |
 | gotuipic | `github.com/radix29/gotuipic` | `~/go/gotuipic` | `f552036a8246efc21015e3b1ff123491650bcf1a` | 2026-11-26 15:38:17 +01:00 | `v0.0.4-1-gf552036` (pgms and gossms require v0.0.4) |
 
@@ -29,7 +29,7 @@ Run periodically, and before each pgmo/pgms release:
 ```bash
 cd ~/go
 git -C gosmo  fetch -q && git -C gosmo  log --oneline --no-merges 76f425cba045..origin/main
-git -C gossms fetch -q && git -C gossms log --oneline --no-merges 10f233091eba..origin/main
+git -C gossms fetch -q && git -C gossms log --oneline --no-merges 9f3f133d91ab..origin/main
 git -C tuikit fetch -q && git -C tuikit log --oneline --no-merges a02af6ea7c63..origin/main
 git -C gotuipic fetch -q && git -C gotuipic log --oneline --no-merges f552036a8246..origin/main
 # detail for one commit, excluding tests and SQL Server-only files:
@@ -54,8 +54,9 @@ why, breaking or not, impact on gossms), then logged here until a tag holds it.
 
 | ID | Change | Why | Breaking? | Impact on gossms |
 |---|---|---|---|---|
+| T22 | `propsheet.ListEditor` refuses a name typed but never added; new `propsheet.NotAdded(noun, button)` is that validator, for a page's own Add field (`4c45ca0`) | OK dropped the name and reported success, in pgms and gossms alike; pgms's own wrapper is gone (W104) | No: additive, but a form with such a name now fails `Validate` | Fixes the same loss there (its plan's C20, done) |
 
-Changes through T21 are on tuikit `main`; the tag they wait for is W48
+Changes through T22 are on tuikit `main`; the tag they wait for is W48
 (`open-threads.md` § Open work).
 
 Stdlib-only helpers belong in `gokit` (`decisions.md` D11), not tuikit.
@@ -69,8 +70,7 @@ when the next full review is logged. A partial review says which commits it took
 
 | Date | Repo | Reviewed range | Ported | n/a | Notes |
 |---|---|---|---|---|---|
-| 2026-12-26 | gossms | `690f5eb..10f2330` (3 without merges) | `7de5e88` (File > Reopen as Windows-1252, a question before Save replaces undecodable bytes, the note in Messages when they are run, a double-click and Ctrl+F3 take a name whole, help texts) | `ca10865` (Programmability's place: pgms has no such folder), `7de5e88`'s `END` and `ELSE` cuts: PostgreSQL statements end at `;` | Already in pgms: completion opens on `_` |
-| 2026-12-26 | tuikit | `5da38c1..a02af6e` (1) | — | — | A dependency: `SetWordRune`, the caret stays in view when a pane opens below, Delete line (Ctrl+L) keeps the column, Enter trims stranded blanks, Replace All of `^` or `$`, "(wrapped)". With it, gokit `807fb22` (Windows-1252) |
-| 2026-12-25 | gosmo | `836a0a1..76f425c` (3) | — | distributed availability groups, the schema-bound dependents note | Already in pgmo: a newline after a trailing comment in caller SQL (`sqlText`), index scripting on a materialized view |
-| 2026-12-25 | gosmo | `e4651f1..836a0a1` (16) | `d61699e` (scan before returning the value) | SQL Server replication, hidden role members (any role reads `pg_auth_members`), its own duplicate helpers | `1fab197`, `db00be0` and `7940284` were already in pgmo |
+| 2026-12-26 | gossms | `10f2330..9f3f133` (1), and every file both programs share, compared as well | `9f3f133` (the SQL word rule in a property sheet's SQL boxes, W101); from before the baseline: `8a3071a` (a right-click menu acts only on the field it opened on, W102), the source-reading test guards (W103), Output Column Metadata (W105) | — | Already in pgms: `9f3f133` for the job command and New View editors. The comparison also found W100 (Ctrl+X in Object Explorer cut from the query) |
+| 2026-12-26 | gosmo | `76f425c`, nothing new | — | — | |
+| 2026-12-26 | tuikit | `a02af6e`, nothing new | — | — | T22 (W104) came after this review |
 | 2026-12-25 | gotuipic | `f552036`, nothing new | — | — | |
