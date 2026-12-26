@@ -186,8 +186,8 @@ Restarted 2026-12-26 on branch `fix/open_thread` of both.
 29. **Activity Monitor's charts froze without a word when the server went away**
     (pgms). The message beside the controls was drawn whole or not at all, and a
     connection's error never fits. It is cut to fit, `Stale:` ahead of it while
-    old samples show, and the status history has it whole. gossms has the same
-    line for its own charts (not changed there).
+    old samples show, and the status history has it whole. gossms is not affected:
+    a row of its own under the heading has the error.
 
 ## Needs the author
 
@@ -282,6 +282,8 @@ Nothing open.
   tests on Windows, both live suites on pg15 and pg18. Two of pgmo's live tests
   failed by their own fault and are fixed: a LATIN1 fixture written without
   `client_encoding`, and a log read from its start within 5 s.
+- gossms for items 21, 23 and 29: none applies. Enter after `[Order Lines]`, bare,
+  bracketed or qualified, breaks the line; a SQL Server membership has no options.
 
 ## Not checked yet
 
