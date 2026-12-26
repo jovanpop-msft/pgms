@@ -216,6 +216,8 @@ Nothing open.
 - The `job` commands (pg15, pg18) and the job's menu, Properties and Delete in
   the TUI (pg18) as a role with only USAGE on `cron`. One granted EXECUTE on
   `cron.alter_job` was not tried: that is a grant on the lab's own extension.
+- The tablespace Properties pages: options edited, applied and read back (pg15,
+  pg18).
 - The other CLI reads against 30,000 tables: nothing else is compiled; sizes cost
   the server its file reads.
 
@@ -223,5 +225,4 @@ Nothing open.
 
 Left:
 
-- The tablespace pages' round trips.
 - Whether gossms drops a typed list name as fix 2 describes.
