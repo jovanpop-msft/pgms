@@ -13,6 +13,8 @@ import "math"
 //     an UPDATE's, DELETE's or MERGE's target; a LATERAL query sees the same;
 //   - any other query in FROM, and one in WITH, sees only what the queries
 //     around this one offer it;
+//   - a MERGE's WHEN NOT MATCHED sees the source alone, its BY SOURCE (17) the
+//     target alone, both in the condition and in the action;
 //   - the left of a SET's '=' and an INSERT's column list take the target's
 //     columns alone;
 //   - a join's USING list takes the names both its sides have;
@@ -53,6 +55,38 @@ type onClause struct {
 	sides JoinSides
 }
 
+// mergeArm is one WHEN clause of a MERGE, up to the next or RETURNING, and
+// which side it cannot read.
+type mergeArm struct {
+	span
+	noTarget, noSource bool
+}
+
+// mergeArmAt reads the WHEN [NOT] MATCHED [BY SOURCE | BY TARGET] at toks[i].
+func mergeArmAt(toks []Token, i int) (arm mergeArm, ok bool) {
+	arm.span = span{toks[i].Start, openEnd}
+	i++
+	not := i < len(toks) && toks[i].Kind == TokenKeyword && toks[i].Text == "NOT"
+	if not {
+		i++
+	}
+	if i >= len(toks) || !identFold(toks[i], "matched") {
+		return arm, false
+	}
+	if not {
+		arm.noSource = i+2 < len(toks) && toks[i+1].Kind == TokenKeyword && toks[i+1].Text == "BY" && identFold(toks[i+2], "source")
+		arm.noTarget = !arm.noSource
+	}
+	return arm, true
+}
+
+// endArm ends the MERGE's WHEN clause still open, if any, at off.
+func (q *Query) endArm(off int) {
+	if n := len(q.arms); n > 0 && q.arms[n-1].end == openEnd {
+		q.arms[n-1].end = off
+	}
+}
+
 // refsAt is the relations an expression at off, in q's own text or a subquery
 // starting there, can read.
 func (q *Query) refsAt(off int) []FromRef {
@@ -61,6 +95,15 @@ func (q *Query) refsAt(off int) []FromRef {
 			continue
 		}
 		return q.refsBefore(a.refs)
+	}
+	for _, a := range q.arms {
+		switch {
+		case !a.contains(off):
+		case a.noTarget:
+			return q.refsBefore(len(q.From))
+		case a.noSource:
+			return q.From[q.Target : q.Target+1]
+		}
 	}
 	if q.conflictUpdate.contains(off) && q.Target >= 0 {
 		ex := q.From[q.Target]
@@ -117,6 +160,13 @@ func (q *Query) onAt(tokens []Token) *JoinSides {
 		}
 	}
 	return nil
+}
+
+// inWindow reports whether tokens (a query's, up to the cursor) end inside a
+// definition of its WINDOW clause: "WINDOW w AS (ORDER BY |".
+func inWindow(tokens []Token) bool {
+	i := firstOpen(tokens)
+	return i > 0 && tokens[i-1].Kind == TokenKeyword && tokens[i-1].Text == "AS" && topLevel(tokens[:i], "window") >= 0
 }
 
 // assignsTo reports whether tokens (a query's, up to the cursor) end where a

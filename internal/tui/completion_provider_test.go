@@ -244,6 +244,24 @@ func TestCompletionColumns(t *testing.T) {
 	if _, ok := hasLabel(items, "outr"); ok {
 		t.Error("a derived table without LATERAL was offered its sibling")
 	}
+	// An expression anywhere: a VALUES row's functions and DEFAULT, a window's
+	// columns, what a MERGE inserts from its source.
+	for _, c := range []struct{ text, want string }{
+		{"INSERT INTO app.items VALUES (no|)", "now"},
+		{"INSERT INTO app.items VALUES (1, def|)", "DEFAULT"},
+		{"SELECT count(*) OVER w FROM orders WINDOW w AS (ORDER BY cu|)", "customer"},
+		{"MERGE INTO app.items i USING orders o ON true WHEN NOT MATCHED THEN INSERT (id) VALUES (cu|)", "customer"},
+		{"MERGE INTO app.items i USING orders o ON true WHEN NOT MATCHED THEN INSERT (|", "all columns"},
+	} {
+		items, _ = complete(t, c.text)
+		if _, ok := hasLabel(items, c.want); !ok {
+			t.Errorf("%s: %q, want %s", c.text, itemRows(items), c.want)
+		}
+	}
+	items, _ = complete(t, "MERGE INTO app.items i USING orders o ON true WHEN NOT MATCHED THEN INSERT (id) VALUES (sk|)")
+	if _, ok := hasLabel(items, "sku"); ok {
+		t.Error("a MERGE's INSERT was offered its target's column as a value")
+	}
 	// An INSERT's column list: the target's columns only, all of them first.
 	items, _ = complete(t, "INSERT INTO app.items (|) SELECT * FROM orders")
 	if got := itemRows(items); !slices.Equal(got, []string{"all columns|3 columns", "id|integer, not null", "order_id|integer", "sku|text"}) {

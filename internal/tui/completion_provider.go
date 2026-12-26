@@ -426,7 +426,11 @@ func (c *sqlCompletion) nameItems(pos *completionPosition, inv *completionInvent
 		if sqlparse.ReadsVariables(pos.before) {
 			items = append(items, c.variableItems(pos, anyVariable)...)
 		}
-		items = append(c.keywordItems(expressionKeywords, cur.Prefix, false), sortItems(items, routines...)...)
+		words := expressionKeywords
+		if sqlparse.InRow(pos.before) {
+			words = rowKeywords
+		}
+		items = append(c.keywordItems(words, cur.Prefix, false), sortItems(items, routines...)...)
 		if pos.scope.On != nil {
 			items = append(c.joinItems(r, pos.scope.On, cur.Prefix), items...)
 		}

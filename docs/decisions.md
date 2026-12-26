@@ -664,7 +664,8 @@ inventory) over one pgmo read, `Database.Catalog`.
 - **A relation is offered only where the server reads it**
   (`sqlparse/position.go`): an INSERT's target not in the query it inserts
   from, `excluded` only from DO UPDATE SET up to RETURNING, a function's
-  arguments in FROM only the items before it. The left of a SET's `=`, in
+  arguments in FROM and a `LATERAL` query only the items before it, a MERGE's
+  `WHEN NOT MATCHED` only the source (`BY SOURCE`, the target). The left of a SET's `=`, in
   UPDATE and MERGE too, takes the target's columns alone; a join's USING list,
   each column both sides have, once.
 - **A join's ON offers its foreign keys' conditions first**

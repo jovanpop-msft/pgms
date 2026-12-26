@@ -166,6 +166,13 @@ Restarted 2026-12-26 on branch `fix/open_thread` of both.
     alias is offered too, not only its columns after `alias.`. Found by asking
     for every name of the regression suite's `select` and `join` queries by its
     first letter, 993 of them.
+26. **IntelliSense offered no names in a `VALUES` row, a `WINDOW` clause or what a
+    `MERGE` inserts** (pgms): `VALUES (no|)` not even `now()`. They take an
+    expression like any other place now, `DEFAULT` too in a row; a MERGE's
+    insert list completes as an INSERT's, and each `WHEN` offers only the side
+    the server lets it read. Decision: what the same search showed missing as a
+    feature (system columns, output names in `ORDER BY`, `old.`/`new.`) is in
+    `open-threads.md`, not added.
 
 ## Needs the author
 

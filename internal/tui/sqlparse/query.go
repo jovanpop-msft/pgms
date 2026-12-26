@@ -39,7 +39,8 @@ type Query struct {
 	StarUnread bool
 
 	// Where its names mean something else than From (position.go).
-	insertColumns  span        // an INSERT's "(a, b)" column list
+	insertColumns  []span      // an INSERT's "(a, b)" column list, or each of a MERGE's
+	arms           []mergeArm  // a MERGE's WHEN clauses
 	conflictUpdate span        // from an ON CONFLICT's SET to RETURNING
 	args           []argSpan   // argument lists of the functions in From
 	joinUsing      []usingSpan // its joins' USING lists
@@ -204,9 +205,9 @@ func ScopeAt(tokens []Token, upTo int) Scope {
 	before := tokensBefore(tokens, q, upTo)
 	s := Scope{Query: q, CTEs: f.ctes, Clause: CurrentClause(before), Outer: f.outer, Refs: q.refsAt(upTo), Using: q.joinAt(upTo),
 		On: q.onAt(before)}
-	s.InsertColumns = q.insertColumns.contains(upTo)
+	s.InsertColumns = slices.ContainsFunc(q.insertColumns, func(c span) bool { return c.contains(upTo) })
 	s.TargetColumns = s.InsertColumns || q.Target >= 0 && assignsTo(before)
-	if s.TargetColumns || s.Using != nil || q.inArgs(upTo) {
+	if s.TargetColumns || s.Using != nil || q.inArgs(upTo) || InRow(before) || inWindow(before) {
 		s.Clause = ClauseColumn
 	}
 	if IsCall(before) && openParen(before) >= 0 {
@@ -430,6 +431,7 @@ func (p *queryParser) parseBranch(source bool) *Query {
 			if q.conflictUpdate.end == openEnd {
 				q.conflictUpdate.end = t.Start
 			}
+			q.endArm(t.Start)
 			q.Select = p.parseSelectList(q, true)
 		case "VALUES":
 			p.i++
@@ -475,7 +477,7 @@ func (p *queryParser) parseBranch(source bool) *Query {
 				p.parseTarget(q, false)
 				q.insert = q.Target >= 0
 				if p.at(TokenParenOpen) && !p.atSource() {
-					q.insertColumns = p.skipParenGroup()
+					q.insertColumns = append(q.insertColumns, p.skipParenGroup())
 				}
 			case p.i >= 2 && p.toks[p.i-2].Kind == TokenKeyword && p.toks[p.i-2].Text == "MERGE":
 				p.parseTarget(q, true)
@@ -497,6 +499,17 @@ func (p *queryParser) parseBranch(source bool) *Query {
 			calls := len(q.args)
 			p.parseFromRefs(q)
 			q.args = q.args[:calls] // "CREATE TABLE t (" calls nothing
+		case "WHEN":
+			if arm, ok := mergeArmAt(p.toks, p.i); ok && q.Merge {
+				q.endArm(t.Start)
+				q.arms = append(q.arms, arm)
+			}
+			p.i++
+		case "INSERT":
+			p.i++
+			if q.Merge && p.at(TokenParenOpen) {
+				q.insertColumns = append(q.insertColumns, p.skipParenGroup())
+			}
 		case "SET":
 			p.i++
 			// INSERT ... ON CONFLICT ... DO UPDATE SET reads the row proposed

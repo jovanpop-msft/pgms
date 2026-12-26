@@ -160,6 +160,9 @@ Offline tests pass; Browser is live-tested on Azure PostgreSQL and MSIT Fabric.
   modes; in DDL, names of indexes, sequences, roles, databases, extensions,
   languages, access methods, triggers, policies, attributes, domain
   constraints, and columns ahead of their table.
+- Not offered either: system columns (`ctid`, `tableoid`), a select list's own
+  names in `ORDER BY` and `GROUP BY`, `old.` and `new.` in `RETURNING` (18), and
+  an outer query's columns without its alias.
 - Parameters: none for a routine's `SET`, `GRANT SET ON PARAMETER`, string
   values, `SET TRANSACTION`, or extensions loaded only in the tab's session.
 - `*` expansion gives up on NATURAL joins, aliased parenthesised joins,

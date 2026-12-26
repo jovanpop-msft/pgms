@@ -402,6 +402,37 @@ func TestParenthesisedJoin(t *testing.T) {
 	}
 }
 
+// Every expression takes columns, of the relations the server reads there: a
+// VALUES row, a WINDOW's definition, a MERGE's WHEN clauses.
+func TestExpressionPlaces(t *testing.T) {
+	const merge = "MERGE INTO t USING s ON t.a = s.c "
+	for _, c := range []struct {
+		text   string
+		refs   []string
+		clause Clause
+		target bool
+	}{
+		{"INSERT INTO t VALUES (|)", nil, ClauseColumn, false},
+		{"INSERT INTO t VALUES (1, 2), (f(1, |))", nil, ClauseColumn, false},
+		{"INSERT INTO t VALUES (1) |", nil, ClauseUnknown, false},
+		{"SELECT count(*) OVER w FROM t WINDOW w AS (ORDER BY |)", []string{"t"}, ClauseColumn, false},
+		{"SELECT 1 FROM t WINDOW w AS (ORDER BY a), w2 AS (PARTITION BY |", []string{"t"}, ClauseColumn, false},
+		{"SELECT 1 FROM t WINDOW w AS (ORDER BY a) |", []string{"t"}, ClauseUnknown, false},
+		{merge + "WHEN NOT MATCHED THEN INSERT (|) VALUES (1)", []string{"s"}, ClauseColumn, true},
+		{merge + "WHEN NOT MATCHED THEN INSERT (a) VALUES (|)", []string{"s"}, ClauseColumn, false},
+		{merge + "WHEN NOT MATCHED BY TARGET AND | THEN DO NOTHING", []string{"s"}, ClauseColumn, false},
+		{merge + "WHEN NOT MATCHED BY SOURCE AND | THEN DELETE", []string{"t"}, ClauseColumn, false},
+		{merge + "WHEN NOT MATCHED THEN DO NOTHING WHEN MATCHED AND | THEN DELETE", []string{"t", "s"}, ClauseColumn, false},
+		{merge + "WHEN NOT MATCHED THEN DO NOTHING RETURNING |", []string{"t", "s"}, ClauseColumn, false},
+	} {
+		_, s := at(t, c.text)
+		got := refNames(s.Refs)
+		if len(got)+len(c.refs) > 0 && !reflect.DeepEqual(got, c.refs) || s.Clause != c.clause || s.TargetColumns != c.target {
+			t.Errorf("%s: refs %q, clause %d, target %v; want %q, %d, %v", c.text, got, s.Clause, s.TargetColumns, c.refs, c.clause, c.target)
+		}
+	}
+}
+
 func TestOuterRefs(t *testing.T) {
 	const upsert = "INSERT INTO t VALUES (1) ON CONFLICT (a) DO UPDATE SET a = "
 	for _, c := range []struct {
@@ -412,6 +443,7 @@ func TestOuterRefs(t *testing.T) {
 		{upsert + "1 RETURNING (SELECT |)", []string{"t"}},
 		{"SELECT * FROM a, f((SELECT |)), b", []string{"a"}},
 		{"SELECT * FROM a, LATERAL (SELECT |) s, b", []string{"a"}},
+		{"MERGE INTO t USING s ON true WHEN NOT MATCHED THEN INSERT VALUES ((SELECT |))", []string{"s"}},
 		{"SELECT * FROM (a JOIN b ON EXISTS (SELECT |))", []string{"a", "b"}},
 		{"SELECT * FROM a, (b JOIN LATERAL (SELECT |) s ON true)", []string{"a", "b"}},
 		{"SELECT * FROM a, LATERAL (SELECT 1 UNION ALL SELECT |) s", []string{"a"}},
