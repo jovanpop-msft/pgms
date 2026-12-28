@@ -46,6 +46,9 @@ func (c *sqlCompletion) ddlItems(pos *completionPosition, inv *completionInvento
 			if kind == sqlparse.DDLTrigger {
 				return append(items, c.triggerItems(pos, inv, path, d, names)...)
 			}
+			if d.Table != nil {
+				return append(items, c.tableIndexItems(pos, inv, path, d, names)...)
+			}
 		}
 		return append(items, c.ddlObjectItems(pos, inv, path, d)...)
 	case sqlparse.DDLRelationColumn:

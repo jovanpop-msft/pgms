@@ -85,6 +85,7 @@ type DDL struct {
 	System bool
 	// Table is the relation or routine the position is about, nil when none.
 	// COMMENT ON CONSTRAINT and DROP TRIGGER name theirs past the cursor (OnTable).
+	// An index's limits the place to those of the table.
 	Table *FromRef
 	// Constraints is what a DDLConstraint's statement does with it.
 	Constraints ConstraintUse
@@ -402,26 +403,23 @@ func DDLAt(tokens []Token) (d DDL, ok bool) {
 	case "copy":
 		return r.list(DDL{Kinds: ddlTables | DDLForeignTable, System: true}, "FROM", "TO")
 	case "analyze", "vacuum":
-		if !r.done() && toks[1].Kind == TokenParenOpen {
-			r.i++
-			if r.i += groupLen(r.rest()); firstOpen(toks) == 1 {
-				return d, true
-			}
+		if r.inOptions() {
+			return d, true
 		}
 		r.skipAny("full", "freeze", "verbose", "analyze")
 		return r.list(DDL{Kinds: ddlTables | DDLMaterializedView | DDLForeignTable, System: true, Keywords: []string{"VERBOSE"}})
 	case "cluster":
+		if r.inOptions() {
+			return d, true
+		}
 		r.skip("verbose")
-		return r.list(DDL{Kinds: ddlTables | DDLMaterializedView}, "USING")
+		return r.ordered(DDL{Kinds: ddlTables | DDLMaterializedView}, "using"), true
 	case "repack":
 		// One table, its options in parentheses only; no foreign table.
-		if !r.done() && toks[1].Kind == TokenParenOpen {
-			r.i++
-			if r.i += groupLen(r.rest()); firstOpen(toks) == 1 {
-				return d, true
-			}
+		if r.inOptions() {
+			return d, true
 		}
-		return r.list(DDL{Kinds: ddlTables | DDLMaterializedView, Keywords: []string{"USING INDEX"}}, "USING INDEX")
+		return r.ordered(DDL{Kinds: ddlTables | DDLMaterializedView, Keywords: []string{"USING INDEX"}}, "using", "index"), true
 	case "reindex":
 		return r.reindex(), true
 	case "reassign":
@@ -435,6 +433,17 @@ func DDLAt(tokens []Token) (d DDL, ok bool) {
 		return r.roles(DDLOwned, ddlRoleWords, []string{"TO"}), true
 	}
 	return d, false
+}
+
+// inOptions passes a statement's options, "(VERBOSE, ...)" after its first word.
+// It is true with the cursor in them.
+func (r *ddlReader) inOptions() bool {
+	if r.done() || r.toks[r.i].Kind != TokenParenOpen {
+		return false
+	}
+	r.i++
+	r.i += groupLen(r.rest())
+	return firstOpen(r.toks) == 1
 }
 
 // list is names with nothing known past the list: options of the statement's.
@@ -758,6 +767,9 @@ func alterRelation(toks []Token, table *FromRef) DDL {
 		if r.done() {
 			return DDL{Keywords: append([]string{"COLUMN"}, ddlConstraints...)}
 		}
+		if d, ok := r.addUsingIndex(table); ok {
+			return d
+		}
 		if ddlStartsConstraint(r.rest()) {
 			return definition(r.rest(), table, nil)
 		}
@@ -781,6 +793,16 @@ func alterRelation(toks []Token, table *FromRef) DDL {
 		if r.done() {
 			return DDL{Place: DDLType}
 		}
+	case "cluster":
+		return r.usingIndex(tableIndex(table, DDLClusterOn), "on")
+	case "replica":
+		if r.skip("identity") && r.done() {
+			return DDL{Keywords: []string{"USING INDEX", "DEFAULT", "FULL", "NOTHING"}}
+		}
+		if len(act) == 1 {
+			return DDL{Keywords: []string{"IDENTITY"}}
+		}
+		return r.usingIndex(tableIndex(table, DDLIdentity), "using", "index")
 	case "enable", "disable":
 		return r.switchTrigger(verb == "enable", table)
 	case "set":

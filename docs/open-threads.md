@@ -177,8 +177,7 @@ Offline tests pass; Browser is live-tested on Azure and MSIT Fabric.
   names, `%ROWTYPE`.
 - Not offered: FROM sequences; `BEGIN` modes; DDL names of languages, policies,
   rules, publications, foreign servers, collations, attributes, domain
-  constraints, extensions to create, access methods, columns before their table;
-  indexes after `USING INDEX`, `CLUSTER … USING`/`ON`.
+  constraints, extensions to create, access methods, columns before their table.
 - No option lists for publications, subscriptions, FDW `OPTIONS`, `CHECKPOINT`,
   extension access methods, nested lists.
 - Nor system columns, select aliases in `ORDER BY`/`GROUP BY`, `old.`/`new.` in

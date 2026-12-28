@@ -1,5 +1,7 @@
 package sqlparse
 
+import "strings"
+
 // ddl_names.go is what a statement takes where it names an object no query
 // does: an index, a sequence, a trigger, a role, a database, a tablespace, an
 // extension or an index's access method. ddl.go reads the statements; here are
@@ -8,16 +10,21 @@ package sqlparse
 
 // DDLUse is what a statement does with an object it names: the server refuses
 // some to each but DDLNamed, whatever the role's rights.
-type DDLUse uint8
+type DDLUse uint16
 
 const (
-	DDLNamed   DDLUse = 0         // COMMENT, GRANT ... ON, REINDEX, OWNER TO, SET ROLE
-	DDLDropped DDLUse = 1 << iota // DROP
-	DDLAltered                    // ALTER
-	DDLMember                     // GRANT role TO role, either side; CREATE ROLE's IN ROLE, ROLE, ADMIN
-	DDLOwned                      // DROP OWNED BY, REASSIGN OWNED BY
-	DDLStored                     // SET TABLESPACE and the like: relations go there
-	DDLCurrent                    // REINDEX DATABASE: the database connected to
+	DDLNamed      DDLUse = 0         // COMMENT, GRANT ... ON, REINDEX, OWNER TO, SET ROLE
+	DDLDropped    DDLUse = 1 << iota // DROP
+	DDLAltered                       // ALTER
+	DDLMember                        // GRANT role TO role, either side; CREATE ROLE's IN ROLE, ROLE, ADMIN
+	DDLOwned                         // DROP OWNED BY, REASSIGN OWNED BY
+	DDLStored                        // SET TABLESPACE and the like: relations go there
+	DDLCurrent                       // REINDEX DATABASE: the database connected to
+	DDLClusterBy                     // CLUSTER t USING, REPACK t USING INDEX
+	DDLClusterOn                     // ALTER TABLE t CLUSTER ON
+	DDLIdentity                      // ALTER TABLE t REPLICA IDENTITY USING INDEX
+	DDLUnique                        // ALTER TABLE t ADD UNIQUE USING INDEX
+	DDLPrimaryKey                    // ALTER TABLE t ADD PRIMARY KEY USING INDEX
 )
 
 var (
@@ -303,6 +310,69 @@ func (r *ddlReader) reindex() DDL {
 		return DDL{}
 	}
 	return d
+}
+
+// tableIndex is an index of table, which takes no schema.
+func tableIndex(table *FromRef, use DDLUse) DDL {
+	return DDL{Place: DDLObject, Kinds: DDLIndex, Use: use, Table: table}
+}
+
+// ordered reads what a CLUSTER or REPACK takes past its options: d's one
+// relation, then an index of it after the words by, the last of tail.
+func (r *ddlReader) ordered(d DDL, by ...string) DDL {
+	at, table, ok := r.names(d, []string{strings.ToUpper(strings.Join(by, " "))})
+	switch {
+	case topLevelComma(r.toks):
+		return DDL{}
+	case ok:
+		return at
+	case table != nil:
+		return r.usingIndex(tableIndex(table, DDLClusterBy), by...)
+	}
+	return DDL{}
+}
+
+// usingIndex is d right after words, and the rest of them within them.
+func (r *ddlReader) usingIndex(d DDL, words ...string) DDL {
+	for i, w := range words {
+		if r.done() {
+			return DDL{Keywords: []string{strings.ToUpper(strings.Join(words[i:], " "))}}
+		}
+		if !r.skip(w) {
+			return DDL{}
+		}
+	}
+	if r.done() {
+		return d
+	}
+	return DDL{}
+}
+
+// addUsingIndex reads an ALTER TABLE's ADD [CONSTRAINT c] UNIQUE or PRIMARY KEY
+// USING INDEX, past ADD. ok is false in any other constraint.
+func (r *ddlReader) addUsingIndex(table *FromRef) (d DDL, ok bool) {
+	at := &ddlReader{toks: r.toks, i: r.i}
+	if at.skip("constraint") {
+		at.i++
+	}
+	var use DDLUse
+	switch {
+	case at.skip("unique"):
+		use = DDLUnique
+	case at.skip("primary", "key"):
+		use = DDLPrimaryKey
+	default:
+		return d, false
+	}
+	switch rest := at.rest(); {
+	case len(rest) == 0:
+		return DDL{Keywords: []string{"USING INDEX"}}, true
+	case ddlWord(rest[0]) != "using":
+		return d, false
+	case startsWith(rest, "using", "index") && len(rest) > 2:
+		return DDL{Keywords: ddlDeferrable}, true
+	}
+	return at.usingIndex(tableIndex(table, use), "using", "index"), true
 }
 
 // tablespace is where a relation or a database goes.

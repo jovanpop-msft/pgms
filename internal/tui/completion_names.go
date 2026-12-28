@@ -192,7 +192,12 @@ func readCompletionNames(ctx context.Context, sc *db.ServerConn, database string
 		list, err := d.IndexNames(ctx)
 		return slicex.Map(list, func(x pgmo.CatalogIndex) completionName {
 			return completionName{name: x.Name, table: x.Table, method: x.Method, partitioned: x.Partitioned,
-				refused: refusedIf(x.Constraint || x.Attached, sqlparse.DDLDropped)}
+				refused: refusedIf(x.Constraint || x.Attached, sqlparse.DDLDropped) |
+					refusedIf(!x.Clusterable, sqlparse.DDLClusterBy|sqlparse.DDLClusterOn) |
+					refusedIf(x.Partitioned, sqlparse.DDLClusterOn) |
+					refusedIf(!x.Identity, sqlparse.DDLIdentity) |
+					refusedIf(!x.Constrainable, sqlparse.DDLUnique|sqlparse.DDLPrimaryKey) |
+					refusedIf(x.NullsNotDistinct, sqlparse.DDLPrimaryKey)}
 		}), err
 	case sqlparse.DDLTrigger:
 		list, err := d.TriggerNames(ctx)

@@ -34,9 +34,11 @@ func namesInventory() *completionInventory {
 	inv.names = completionNameSet{
 		sqlparse.DDLIndex: list(
 			completionName{name: "x_app", table: table("app", "x_table"), method: "gin"},
-			completionName{name: "x_part_i", table: table("public", "x_part"), method: "btree", partitioned: true},
-			completionName{name: "x_bloom", table: table("public", "x_table"), method: "bloom"},
-			completionName{name: "x_pkey", table: table("public", "x_table"), method: "btree", refused: dropped},
+			completionName{name: "x_part_i", table: table("public", "x_part"), method: "btree", partitioned: true, refused: sqlparse.DDLClusterOn},
+			completionName{name: "x_bloom", table: table("public", "x_table"), method: "bloom",
+				refused: sqlparse.DDLClusterBy | sqlparse.DDLClusterOn | sqlparse.DDLIdentity | sqlparse.DDLUnique | sqlparse.DDLPrimaryKey},
+			completionName{name: "x_pkey", table: table("public", "x_table"), method: "btree", refused: dropped | sqlparse.DDLUnique | sqlparse.DDLPrimaryKey},
+			completionName{name: "X uq", table: table("public", "x_table"), method: "btree", refused: sqlparse.DDLIdentity | sqlparse.DDLPrimaryKey},
 			completionName{name: "x_gist", table: table("sales", "x_leads"), method: "gist"},
 			completionName{name: "x_sys", table: table("pg_catalog", "x_system"), method: "btree"}),
 		sqlparse.DDLTrigger: list(
@@ -67,7 +69,7 @@ func TestCompletionDDLNames(t *testing.T) {
 		members  = "x_boot x_me x_role x_sysrole"
 		dbs      = "x_db x_other x_tpl"
 		spaces   = "x_default x_fast"
-		indexes  = "x_app x_bloom x_part_i x_pkey sales.x_gist"
+		indexes  = "X_uq x_app x_bloom x_part_i x_pkey sales.x_gist"
 		seqs     = "app.x_seq x_ident x_seq sales.x_off"
 	)
 	for _, tc := range []struct{ text, want string }{
@@ -156,9 +158,9 @@ func TestCompletionDDLNames(t *testing.T) {
 		{"CREATE EXTENSION x|", ""},
 		{"CREATE INDEX ON x_table USING b|", "brin btree"},
 		// Indexes and sequences, in their schemas.
-		{"DROP INDEX x|", "x_app x_bloom x_part_i sales.x_gist"},
-		{"DROP INDEX CONCURRENTLY IF EXISTS a, x|", "x_app x_bloom x_part_i sales.x_gist"},
-		{"DROP INDEX public.x|", "x_bloom x_part_i"},
+		{"DROP INDEX x|", "X_uq x_app x_bloom x_part_i sales.x_gist"},
+		{"DROP INDEX CONCURRENTLY IF EXISTS a, x|", "X_uq x_app x_bloom x_part_i sales.x_gist"},
+		{"DROP INDEX public.x|", "X_uq x_bloom x_part_i"},
 		{"ALTER INDEX x|", indexes},
 		{"ALTER INDEX x_part_i ATTACH PARTITION x|", indexes},
 		{"COMMENT ON INDEX x|", indexes},
@@ -168,6 +170,28 @@ func TestCompletionDDLNames(t *testing.T) {
 		{"ALTER SEQUENCE IF EXISTS x|", seqs},
 		{"GRANT USAGE ON SEQUENCE x|", seqs},
 		{"DROP SEQUENCE app.x|", "x_seq"},
+		// The indexes of a table, by what the statement does with one.
+		{"CLUSTER x_table USING x|", "X_uq x_pkey"},
+		{"CLUSTER VERBOSE public.x_table USING x|", "X_uq x_pkey"},
+		{"CLUSTER (VERBOSE) app.x_table USING x|", "x_app"},
+		{"CLUSTER (VERBOSE) x_l|", "sales.x_leads"},
+		{"CLUSTER x_part USING x|", "x_part_i"},
+		{"CLUSTER nowhere USING x|", ""},
+		{"CLUSTER x_table USING public.x|", ""},
+		{"CLUSTER x_table USING x_pkey x|", ""},
+		{"CLUSTER x_table, x|", ""},
+		{"REPACK x_table USING INDEX x|", "X_uq x_pkey"},
+		{"REPACK (VERBOSE) x_part USING INDEX x|", "x_part_i"},
+		{"REPACK USING INDEX x|", ""},
+		{"ALTER TABLE x_table CLUSTER ON x|", "X_uq x_pkey"},
+		{"ALTER TABLE x_part CLUSTER ON x|", ""},
+		{"ALTER TABLE x_table DROP COLUMN n, CLUSTER ON x|", "X_uq x_pkey"},
+		{"ALTER TABLE ONLY x_table REPLICA IDENTITY USING INDEX x|", "x_pkey"},
+		{"ALTER TABLE x_table ADD UNIQUE USING INDEX x|", "X_uq"},
+		{"ALTER TABLE app.x_table ADD CONSTRAINT c PRIMARY KEY USING INDEX x|", "x_app"},
+		{"ALTER TABLE x_table ADD PRIMARY KEY USING INDEX x|", ""},
+		{"ALTER TABLE x_table ADD UNIQUE USING INDEX x_uq x|", ""},
+		{"ALTER TABLE x_table ADD COLUMN c int UNIQUE USING INDEX x|", ""},
 		// Triggers: each with its table, or its table's.
 		{"DROP TRIGGER x|", "x_tg_ON_app.x_table X_tg_ON_x_table x_tg_ON_sales.x_leads"},
 		{"DROP TRIGGER IF EXISTS x| ON x_table", "X_tg_ON_x_table"},
@@ -219,6 +243,15 @@ func TestCompletionDDLNameInserts(t *testing.T) {
 		{"DROP DATABASE d w|", "WITH (FORCE)", "WITH (FORCE)"},
 		{"ALTER SEQUENCE x_seq r|", "RESTART", "RESTART"},
 		{"REINDEX i|", "INDEX", "INDEX"},
+		{"CLUSTER x_table USING |", "X uq", `"X uq"`},
+		{"CLUSTER x_table u|", "USING", "USING"},
+		{"REPACK x_table USING i|", "INDEX", "INDEX"},
+		{"ALTER TABLE x_table CLUSTER o|", "ON", "ON"},
+		{"ALTER TABLE x_table REPLICA i|", "IDENTITY", "IDENTITY"},
+		{"ALTER TABLE x_table REPLICA IDENTITY f|", "FULL", "FULL"},
+		{"ALTER TABLE x_table REPLICA IDENTITY USING i|", "INDEX", "INDEX"},
+		{"ALTER TABLE x_table ADD UNIQUE u|", "USING INDEX", "USING INDEX"},
+		{"ALTER TABLE x_table ADD CONSTRAINT c UNIQUE USING INDEX i d|", "DEFERRABLE", "DEFERRABLE"},
 	} {
 		items, _ := completeIn(t, namesInventory(), tc.text)
 		if it, ok := hasLabel(items, tc.label); !ok || it.Text != tc.insert {
