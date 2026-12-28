@@ -20,7 +20,7 @@
 //     and ClickedStatementAt, a mouse pick's
 //   - body.go      — BodyHead and BodyAt: which dollar quotes are a routine's
 //     body, and in which language
-//   - head.go      — FirstKeyword, HasWord and ObjectType: what statement a
+//   - head.go      — FirstKeyword, QueryWrites and ObjectType: what statement a
 //     text is
 //   - fragment.go — OpenToken and HasSemicolon: whether a typed condition can
 //     be spliced into a statement

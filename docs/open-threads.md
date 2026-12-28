@@ -246,8 +246,8 @@ Offline tests pass; Browser is live-tested on Azure and MSIT Fabric.
 - psql aligned output does not open as a plan.
 - Text tab names a trigger's relation only with a second one; estimated Seq Scans
   are judged by expected rows; no statement text for EXPLAIN of several.
-- Writes are told by keyword (writing functions do not prompt; a column `insert`
-  does). Sequences, dblink and notices are not undone. No generic plan in the
+- Writes are told by the statement's text: writing functions do not prompt.
+  Sequences, dblink and notices are not undone. No generic plan in the
   query window.
 - Comparison pairs greedily by order, ignores times, no side-by-side graph. A
   `.json` plan cannot be opened as text.
