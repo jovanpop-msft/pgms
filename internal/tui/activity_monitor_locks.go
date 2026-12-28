@@ -170,9 +170,17 @@ func lockRows(locks []*pgmo.Lock, sessions []*pgmo.Session, names relNames, wait
 		if l.TransactionID != 0 {
 			row[12] = strconv.FormatUint(uint64(l.TransactionID), 10)
 		}
-		if l.LockType == "object" || l.LockType == "advisory" {
+		// pgmo has 0 for a NULL, which only the lock types that always set the
+		// column tell from a 0.
+		object := l.LockType == "object" || l.LockType == "advisory"
+		apply := l.LockType == "applytransaction"
+		if object || l.ClassID != 0 {
 			row[13] = strconv.FormatUint(uint64(l.ClassID), 10)
+		}
+		if object || apply || l.ObjID != 0 {
 			row[14] = strconv.FormatUint(uint64(l.ObjID), 10)
+		}
+		if object || apply || l.ObjSubID != 0 {
 			row[15] = strconv.Itoa(l.ObjSubID)
 		}
 		row[16], row[17] = l.VirtualTransaction, boolText(l.FastPath)

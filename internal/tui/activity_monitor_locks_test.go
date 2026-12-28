@@ -89,6 +89,30 @@ func TestLockRows(t *testing.T) {
 	}
 }
 
+// A lock on neither an object nor an advisory key shows the object columns
+// pg_locks sets for it: a parallel apply worker's its subscription and which
+// of its two locks it is, a speculative insertion's its token (in classid on
+// PostgreSQL 15).
+func TestLockRowsObjectColumns(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		lock pgmo.Lock
+		want [3]string // classid, objid, objsubid
+	}{
+		{"object", pgmo.Lock{LockType: "object", ClassID: 2615, ObjID: 2200}, [3]string{"2615", "2200", "0"}},
+		{"apply, stream", pgmo.Lock{LockType: "applytransaction", TransactionID: 762, ObjID: 16402}, [3]string{"NULL", "16402", "0"}},
+		{"apply, transaction", pgmo.Lock{LockType: "applytransaction", TransactionID: 762, ObjID: 16402, ObjSubID: 1}, [3]string{"NULL", "16402", "1"}},
+		{"token", pgmo.Lock{LockType: "spectoken", TransactionID: 728, ObjID: 1}, [3]string{"NULL", "1", "NULL"}},
+		{"token on 15", pgmo.Lock{LockType: "spectoken", ClassID: 1}, [3]string{"1", "NULL", "NULL"}},
+		{"relation", pgmo.Lock{LockType: "relation", RelationOID: 16400}, [3]string{"NULL", "NULL", "NULL"}},
+	} {
+		r := lockRows([]*pgmo.Lock{&tc.lock}, nil, nil, false, amT0)
+		if got := [3]string{cell(t, r, 0, colClassID), cell(t, r, 0, colObjID), cell(t, r, 0, colObjSubID)}; got != tc.want {
+			t.Errorf("%s: classid, objid, objsubid %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
 // A held lock lists each process waiting for it, a prepared transaction's
 // too; not a worker of its own parallel query.
 func TestLockBlocks(t *testing.T) {
