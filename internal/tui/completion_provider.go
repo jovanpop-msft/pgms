@@ -17,7 +17,8 @@ import (
 // cursor against the database's completionInventory (completion_inventory.go)
 // through the search_path: relations and CTEs where a relation goes, the
 // columns of the statement's relations where an expression goes, a join's
-// condition after its ON (completion_joins.go), a call's parameters where an
+// condition after its ON (completion_joins.go), a select list's names in ORDER
+// BY, GROUP BY and DISTINCT ON (completion_output_names.go), a call's parameters where an
 // argument starts and procedures after CALL (completion_arguments.go), the
 // columns a "*" or an INSERT's list stands for (completion_expand.go), a
 // qualifier's members after a dot, types where a cast names one, what a DDL
@@ -427,9 +428,13 @@ func (c *sqlCompletion) nameItems(pos *completionPosition, inv *completionInvent
 		return sortItems(items)
 	case pos.scope.Clause == sqlparse.ClauseColumn:
 		r := resolver{inv: inv, path: path, ctes: pos.scope.CTEs}
+		if items, ok := c.resultItems(pos, r); ok {
+			return items
+		}
 		refs := r.scopeRefs(pos.scope.Refs)
 		var items, routines []editor.CompletionItem
 		items = append(items, c.columnItems(refs, cur.Prefix, len(refs) > 1)...)
+		items = append(items, c.aliasItems(pos, r, refs)...)
 		items = append(items, c.refItems(append(refs, outerRefs(pos.scope)...), cur.Prefix)...)
 		if cur.Prefix != "" {
 			routines = c.routineItems(inv, path, "", cur.Prefix, pos.next, pos.inQuote)

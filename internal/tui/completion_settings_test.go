@@ -99,7 +99,7 @@ func TestCompletionSettings(t *testing.T) {
 		{"ALTER DATABASE d SET tab|", "TABLESPACE"},
 		// Not a parameter.
 		{"SET ROLE |", ""},
-		{"SET TRANSACTION |", ""},
+		{"SET CONSTRAINTS |", ""},
 		{"ALTER DATABASE d SET TABLESPACE |", ""},
 		{"SHOW work_mem |", ""},
 		{"UPDATE orders SET |", "id customer total"},

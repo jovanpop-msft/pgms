@@ -48,7 +48,8 @@ var plpgsqlPlaceKeywords = map[sqlparse.PLPlace][]string{
 	sqlparse.PLArrayVariable: {"IN ARRAY", "SLICE"},
 	sqlparse.PLRaise:         {"NOTICE", "EXCEPTION", "WARNING", "INFO", "LOG", "DEBUG"},
 	sqlparse.PLExit:          {"WHEN"},
-	sqlparse.PLHandler:       {"OTHERS", "OR", "THEN"},
+	sqlparse.PLCondition:     {"OTHERS", "SQLSTATE"},
+	sqlparse.PLHandler:       {"OR", "THEN"},
 	sqlparse.PLEnd:           {"IF", "LOOP", "CASE"},
 }
 
@@ -95,6 +96,16 @@ func (c *sqlCompletion) plpgsqlItems(pos *completionPosition, inv *completionInv
 			// EXIT and END are whole without what may follow them.
 			all := place != sqlparse.PLExit && place != sqlparse.PLEnd && place != sqlparse.PLHandler
 			items = c.keywordItems(plpgsqlPlaceKeywords[place], cur.Prefix, all)
+			switch place {
+			case sqlparse.PLCondition:
+				items = append(items, conditionItems(inv, cur.Prefix)...)
+			case sqlparse.PLRaise, sqlparse.PLRaiseCondition:
+				// Mostly a format string follows: names only once one is started.
+				if cur.Prefix != "" {
+					items = append(items, c.keywordItems([]string{"SQLSTATE"}, cur.Prefix, false)...)
+					items = append(items, conditionItems(inv, cur.Prefix)...)
+				}
+			}
 		}
 	}
 	if cur.MemberAccess && (place == sqlparse.PLTarget || place == sqlparse.PLLoopTarget) {

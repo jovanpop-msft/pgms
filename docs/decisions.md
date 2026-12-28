@@ -752,6 +752,8 @@ pgMS's own (`internal/dataload`).
 
 - A load has its own session, so table creation or truncation rolls back with it.
 - Types are guessed from 100,000 rows, narrowest lossless; only ISO dates.
+  A later value the guess would change is refused, not rounded; a typed type is
+  the user's and is not checked.
 - New tables keep file column names. Matching is exact then by case (shown
   first); the CLI is exact only. Not gated in the menu.
 - Encoding is the BOM's or chosen, never guessed.

@@ -39,32 +39,50 @@ func TestFirstKeyword(t *testing.T) {
 	}
 }
 
-func TestHasWord(t *testing.T) {
+// Every statement here was run through EXPLAIN on 15 and 19 or differs from
+// one that was only in spelling.
+func TestQueryWrites(t *testing.T) {
 	for _, c := range []struct {
-		text, word string
-		want       bool
+		text string
+		want bool
 	}{
-		{"CREATE TABLE x as select 1", "AS", true},
-		{"select 1 Into t", "INTO", true},
-		{"select a.into", "INTO", true},
-		{"with x as(delete from t returning 1) table x", "DELETE", true},
-		{"select e'x'into t", "INTO", true},
-		{`CREATE TABLE t ("as" int, b text) -- as`, "AS", false},
-		{"select 'into' /* into */, $$into$$, $into$into$into$", "INTO", false},
-		{"create table alias (a int)", "AS", false},
-		// Digits and '$' continue a word.
-		{"select x2into from t", "INTO", false},
-		{"select a$into from t", "INTO", false},
-		{"select * from update1", "UPDATE", false},
-		{"create table t1as (a int)", "AS", false},
-		{"select into2", "INTO", false},
-		// Non-ASCII letters fold to nothing.
-		{"select \u0131nto from t", "INTO", false},
-		{"with x as (select 1) \u017felect", "\u017fELECT", true},
-		{"\u017felect 1", "SELECT", false},
+		{"with x as(delete from t returning 1) table x", true},
+		{"with x as not materialized (update t set a = 1 returning *) select * from x", true},
+		{"with x as (with y as (select 1) insert into t select * from y returning *) select * from x", true},
+		{"(with d as (delete from t returning *) select * from d)", true},
+		{"with x as (select 1) insert into t select * from x", true},
+		{"with x as (select 1), y as (select 2) update only (t) as u set a = 1", true},
+		{"with x as (select 1 a) merge into t using x on true when matched then delete", true},
+		{"with recursive x as (select 1 a) search depth first by a set s update t set a = 1", true},
+		{"with recursive x as (select 1 a) cycle a set c using p delete from t", true},
+		{`with recursive x as (select 1 a) cycle a set c using "p" delete from t`, true},
+		{"select 1 Into t", true},
+		{"select e'x'into t", true},
+		{"(select 1 into t)", true},
+		{"with x as (select 1 a) select a as into, x.a into t from x", true},
+
+		// The verbs as names.
+		{"with x as (select insert, delete, merge, update from t) select * from x order by update desc", false},
+		{"with x as (select count(*) update from t) select count(*) delete from x", false},
+		{"with insert as (select 1), update as (select 2 a) select update.a is null from insert, update", false},
+		{"with j as (select 1 v) select 1 from j, json_to_record(v) as (update int, insert int)", false},
+		{"with j as (select 'abc' delete) select substring(delete from 2) from j", false},
+		{`with x as (select "insert" from t) select 'delete from t' from x -- insert into t`, false},
+		// A row lock keeps nothing the rollback undoes.
+		{"with x as (select a from t for update) select * from x", false},
+		{"with x as (select a from t for no key update) select * from x", false},
+
+		{"select 1 as into", false},
+		{"select a.into", false},
+		{"select 'into' /* into */, $$into$$, $into$into$into$", false},
+		// Digits and '$' continue a word, and non-ASCII letters fold to nothing.
+		{"select x2into, a$into, into2 from t", false},
+		{"select \u0131nto from t", false},
+		{"", false},
+		{") delete", false},
 	} {
-		if got := HasWord(c.text, c.word); got != c.want {
-			t.Errorf("HasWord(%q, %q) = %v", c.text, c.word, got)
+		if got := QueryWrites(c.text); got != c.want {
+			t.Errorf("QueryWrites(%q) = %v", c.text, got)
 		}
 	}
 }

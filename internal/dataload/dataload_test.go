@@ -239,6 +239,61 @@ func TestReadSampleStopsAtItsLimit(t *testing.T) {
 	}
 }
 
+// A cell past the sample that its column's guessed type would change stops the
+// load at its line; one it keeps, and any cell of a type not guessed, loads.
+func TestReadRefusesWhatAGuessWouldChange(t *testing.T) {
+	for _, c := range []struct {
+		first, later string
+		guess        string
+		ok           bool
+	}{
+		{"1e300", "9007199254740993", "double precision", false},
+		{"1e300", "0.5", "double precision", true},
+		{"1", "00501", "integer", false},
+		{"1", "-7", "integer", true},
+		{"1.5", "1e5", "numeric", true},
+		{"1.5", "NaN", "numeric", true},
+		{"1.5", "007.5", "numeric", false},
+		{"2026-01-02", "2026-01-02 10:30", "date", false},
+		{"2026-01-02 10:30", "2026-01-02 10:30+05", "timestamp", false},
+		{"2026-01-02 10:30", "2026-01-03", "timestamp", true},
+		{"2026-01-02 10:30Z", "2026-01-02 10:30:00.1234567Z", "timestamp with time zone", false},
+		{`"{""a"":1}"`, "5", "jsonb", true},
+		{"x", "00501", "text", true},
+	} {
+		text := "c,x\n" + c.first + ",1\n,1\n" + c.later + ",1\n"
+		s := sample(t, "f.csv", text, 1)
+		if s.Guesses[0] != c.guess {
+			t.Errorf("%s: guessed %s, want %s", c.first, s.Guesses[0], c.guess)
+			continue
+		}
+		for _, guess := range []string{c.guess, ""} {
+			file, err := NewFile(strings.NewReader(text), CSV, Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			p := &Plan{}
+			p.Add("c", &pgmo.Column{Name: "renamed"}, "")
+			p.Add("x", &pgmo.Column{Name: "x"}, "")
+			p.Columns[0].Guess = guess
+			r := &Rows{}
+			err = nil
+			for _, e := range r.Read(p, file) {
+				err = e
+			}
+			if c.ok || guess == "" {
+				if err != nil || r.Count != 3 {
+					t.Errorf("%s then %s as %q: %d rows, %v", c.first, c.later, guess, r.Count, err)
+				}
+				continue
+			}
+			if fe, ok := errors.AsType[*FileError](err); !ok || fe.Line != 4 || fe.Column != "c" {
+				t.Errorf("%s then %s as %q: %v", c.first, c.later, guess, err)
+			}
+		}
+	}
+}
+
 // A .jsonl names its types itself, and an object reads before its column is
 // known to be json.
 func TestReadSampleOfJSONL(t *testing.T) {

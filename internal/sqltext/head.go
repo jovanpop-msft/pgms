@@ -6,7 +6,7 @@ import (
 )
 
 // head.go tells what statement a text is, from Next's tokens: its first
-// keyword, whether it holds one, and what a CREATE, ALTER or DROP acts on.
+// keyword, whether a query writes, and what a CREATE, ALTER or DROP acts on.
 
 // codeTokens yields buf's tokens without comments and line ends.
 func codeTokens(buf []rune) iter.Seq[Token] {
@@ -45,13 +45,88 @@ func FirstKeyword(text string) string {
 	return ""
 }
 
-// HasWord reports whether text holds word, in any ASCII case, as a word of
-// its own outside every literal, quoted identifier and comment.
-func HasWord(text, word string) bool {
+// QueryWrites reports whether text, a SELECT or a WITH statement, changes
+// data: an INSERT, UPDATE, DELETE or MERGE is its main statement or a WITH
+// query's, or a SELECT has an INTO. The four verbs are names too (a column
+// insert), so one counts only where the grammar starts a statement
+// (opensWrite); INTO is reserved, a name only after AS or a dot.
+func QueryWrites(text string) bool {
 	buf := []rune(text)
-	for t := range codeTokens(buf) {
-		if t.Kind == KindWord && EqualFoldASCII(string(buf[t.Start:t.End]), word) {
-			return true
+	toks := slices.Collect(codeTokens(buf))
+	words := make([]string, len(toks)) // a bare word upper-cased, a punctuation rune, else ""
+	for i, t := range toks {
+		if t.Kind == KindWord || t.Kind == KindPunct {
+			words[i] = UpperASCII(string(buf[t.Start:t.End]))
+		}
+	}
+	selects := []bool{false} // per open parenthesis: a SELECT was read at its level
+	for i, w := range words {
+		prev := ""
+		if i > 0 {
+			prev = words[i-1]
+		}
+		top := len(selects) - 1
+		switch w {
+		case "(":
+			selects = append(selects, false)
+		case ")":
+			if top > 0 {
+				selects = selects[:top]
+			}
+		case "SELECT":
+			if prev != "." && prev != "AS" {
+				selects[top] = true
+			}
+		case "INTO":
+			if prev != "." && prev != "AS" {
+				return true
+			}
+		case "INSERT", "UPDATE", "DELETE", "MERGE":
+			if !selects[top] && opensWrite(words, i) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// opensWrite reports whether the verb words[i] stands where a statement
+// starts — first, first in a WITH query's parentheses, or after the last
+// WITH query, its SEARCH … SET name or CYCLE … USING name included — and goes
+// on as one: INSERT INTO, MERGE INTO, DELETE FROM, UPDATE … SET.
+func opensWrite(words []string, i int) bool {
+	at := func(j int) string {
+		if j < 0 || j >= len(words) {
+			return ""
+		}
+		return words[j]
+	}
+	switch prev, before := at(i-1), at(i-2); {
+	case i == 0, prev == ")":
+	case prev == "(" && (before == "AS" || before == "MATERIALIZED"):
+	case before == "SET", before == "USING":
+	default:
+		return false
+	}
+	switch words[i] {
+	case "INSERT", "MERGE":
+		return at(i+1) == "INTO"
+	case "DELETE":
+		return at(i+1) == "FROM"
+	}
+	depth := 0
+	for _, w := range words[i+1:] {
+		switch w {
+		case "(":
+			depth++
+		case ")":
+			if depth--; depth < 0 {
+				return false
+			}
+		case "SET":
+			if depth == 0 {
+				return true
+			}
 		}
 	}
 	return false

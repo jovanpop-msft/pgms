@@ -2,6 +2,7 @@ package dataload
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"regexp"
 	"strconv"
@@ -24,6 +25,9 @@ type Sample struct {
 	// names one (.jsonl), else the narrowest every value read fits, text for a
 	// column with none.
 	Types []string
+	// Guesses are the Types guessed from the values, "" for one the file names:
+	// what a Column's Guess is.
+	Guesses []string
 	// Rows are the first PreviewRows rows, Nulls their NULL cells.
 	Rows  [][]string
 	Nulls [][]bool
@@ -42,7 +46,8 @@ func ReadSample(path string, f Format, o Options, limit int) (*Sample, error) {
 		return nil, err
 	}
 	defer closer.Close()
-	s := &Sample{Columns: file.Columns(), Types: make([]string, len(file.Columns()))}
+	s := &Sample{Columns: file.Columns(), Types: make([]string, len(file.Columns())),
+		Guesses: make([]string, len(file.Columns()))}
 	switch f := file.(type) {
 	case *csvImport:
 		s.Encoding = f.encoding
@@ -78,6 +83,7 @@ func ReadSample(path string, f Format, o Options, limit int) (*Sample, error) {
 	for i := range s.Types {
 		if s.Types[i] == "" {
 			s.Types[i] = guesses[i].typeName()
+			s.Guesses[i] = s.Types[i]
 		}
 	}
 	return s, nil
@@ -145,6 +151,30 @@ func (g *typeGuess) typeName() string {
 		}
 	}
 	return "text"
+}
+
+// checkGuess refuses a cell its column's guessed type does not fit, in a row
+// past those the type was guessed from. The server would store some of them
+// changed without a word: a number rounded, a leading zero, a time or a time
+// zone dropped. A uuid or jsonb column it keeps or refuses itself.
+func checkGuess(cell, guess string) error {
+	if guess == "uuid" || guess == "jsonb" {
+		return nil
+	}
+	known := false
+	for _, t := range guessed {
+		if t.name == guess {
+			if t.fits(cell) {
+				return nil
+			}
+			known = true
+		}
+	}
+	if !known {
+		return nil // text
+	}
+	return fmt.Errorf("%q would not be kept as written in %s, the type guessed from the file's first rows: "+
+		"give the column another type, such as text", cell, guess)
 }
 
 var (

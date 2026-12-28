@@ -87,6 +87,30 @@ func (c *sqlCompletion) sequenceAndIndexItems(inv *completionInventory, path []s
 	return items
 }
 
+// tableIndexItems is the indexes of d's table that its statement takes, by their
+// bare names: the server takes no schema there.
+func (c *sqlCompletion) tableIndexItems(pos *completionPosition, inv *completionInventory, path []string, d sqlparse.DDL, names *completionNames) []editor.CompletionItem {
+	if pos.cur.MemberAccess {
+		return nil
+	}
+	table := inv.relation(path, d.Table.Schema, d.Table.Name)
+	if table == nil {
+		return nil
+	}
+	pl := strings.ToLower(pos.cur.Prefix)
+	var items []editor.CompletionItem
+	for _, x := range names.list {
+		if x.refused&d.Use != 0 || x.table != (pgmo.ObjectName{Schema: table.Schema, Name: table.Name}) {
+			continue
+		}
+		if ok, partial := nameMatch(x.name, pl); ok {
+			items = append(items, editor.CompletionItem{Text: pgsql.QuoteIdent(x.name), Label: x.name, Detail: x.method + " index",
+				Icon: c.icon(NodeIndex), Partial: partial})
+		}
+	}
+	return sortItems(items)
+}
+
 // classVisible reports whether a bare name finds the sequence or index n
 // through path: relations, sequences and indexes share their names, and the
 // first schema holding one has the name.

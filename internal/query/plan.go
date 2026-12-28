@@ -281,28 +281,17 @@ func Explainable(text string) bool {
 	return kw == "(" || explainable[kw]
 }
 
-// writeKeywords are the statements whose purpose is to change data: under
-// Include Actual Execution Plan they run and are rolled back.
-var writeKeywords = []string{"INSERT", "UPDATE", "DELETE", "MERGE"}
-
 // Writes reports whether text, a statement EXPLAIN takes, changes data: an
-// INSERT, UPDATE, DELETE or MERGE (a WITH that holds one), a CREATE TABLE
-// or MATERIALIZED VIEW … AS, a SELECT … INTO, or an EXECUTE, whose
-// prepared statement may be any of them. A function a SELECT calls may
-// write too, which the text does not tell.
+// INSERT, UPDATE, DELETE or MERGE (a WITH that holds one, in parentheses or
+// not), a CREATE TABLE or MATERIALIZED VIEW … AS, a SELECT … INTO, or an
+// EXECUTE, whose prepared statement may be any of them. A function a SELECT
+// calls may write too, which the text does not tell.
 func Writes(text string) bool {
-	switch kw := sqltext.FirstKeyword(text); kw {
+	switch sqltext.FirstKeyword(text) {
 	case "INSERT", "UPDATE", "DELETE", "MERGE", "CREATE", "EXECUTE":
 		return true
-	case "WITH":
-		for _, w := range writeKeywords {
-			if sqltext.HasWord(text, w) {
-				return true
-			}
-		}
-		return sqltext.HasWord(text, "INTO")
-	case "SELECT", "(":
-		return sqltext.HasWord(text, "INTO")
+	case "WITH", "SELECT", "(":
+		return sqltext.QueryWrites(text)
 	}
 	return false
 }

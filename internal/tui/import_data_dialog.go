@@ -60,6 +60,7 @@ type importColumnItem struct {
 	// The column it makes, unless leave: a new table. name is as typed.
 	leave, notNull, primaryKey bool
 	name, dataType             string
+	guess                      string // dataType as guessed, "" for the file's own
 }
 
 // ImportDataDialog is the Import Data sheet.
@@ -332,7 +333,7 @@ func importItems(s *dataload.Sample, cols []*pgmo.Column, create, byPosition boo
 		}
 		switch {
 		case create:
-			it.name, it.dataType = pgsql.QuoteIdent(name), s.Types[i]
+			it.name, it.dataType, it.guess = pgsql.QuoteIdent(name), s.Types[i], s.Guesses[i]
 		case byPosition:
 			it.into = match("", func(string, string) bool { return true })
 		default:
@@ -551,6 +552,7 @@ func (d *ImportDataDialog) newTableColumns() *propsheet.Form {
 		},
 		[]propsheet.Row{load, name, dataType, notNull, pk},
 		"The types are the narrowest the values read fit; text where none does, a number with a leading zero included. "+
+			"A later value a guessed type would change stops the load. "+
 			"Primary key ticks make one key over the ticked columns, in the file's order.")
 }
 
@@ -578,6 +580,9 @@ func newTablePlan(items []*importColumnItem) (*dataload.Plan, *pgmo.CreateTableR
 			key = append(key, name)
 		}
 		plan.Add(it.file, &pgmo.Column{Name: name, Type: dataType}, "")
+		if dataType == it.guess {
+			plan.Columns[len(plan.Columns)-1].Guess = it.guess
+		}
 	}
 	if len(plan.Load) == 0 {
 		return nil, nil, errNoColumns

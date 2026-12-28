@@ -131,8 +131,8 @@ Offline tests pass; Browser is live-tested on Azure and MSIT Fabric.
   `.jsonl`).
 - No completion in Export Data's WHERE/ORDER BY.
 - Copy Table: one table, no view, indexes, other constraints, triggers or grants.
-- Guessed types cover sampled rows only: a later over-precise number is silently
-  rounded in a `double precision` column.
+- Guessed types cover sampled rows only: a later value one would change stops the
+  load.
 
 ## Properties, Server Settings and the gate
 
@@ -173,19 +173,17 @@ Offline tests pass; Browser is live-tested on Azure and MSIT Fabric.
 - In a New dialog editor Tab leaves; Ctrl+R reloads in the query panel only.
 - Unresolved: `U&"…"`, parenthesised join aliases, temporary tables.
 - Bodies: none in single-quoted or nested dollar quotes; no `sql` parameters,
-  `f.p_id`, record fields, `RAISE … USING`, `GET DIAGNOSTICS` items, condition
-  names, `%ROWTYPE`.
-- Not offered: FROM sequences; `BEGIN` modes; DDL names of languages, policies,
+  `f.p_id`, record fields, `RAISE … USING`, `GET DIAGNOSTICS` items,
+  `%ROWTYPE`.
+- Not offered: FROM sequences; DDL names of languages, policies,
   rules, publications, foreign servers, collations, attributes, domain
-  constraints, extensions to create, access methods, columns before their table;
-  indexes after `USING INDEX`, `CLUSTER … USING`/`ON`.
+  constraints, extensions to create, access methods, columns before their table.
 - No option lists for publications, subscriptions, FDW `OPTIONS`, `CHECKPOINT`,
   extension access methods, nested lists.
-- Nor system columns, select aliases in `ORDER BY`/`GROUP BY`, `old.`/`new.` in
-  `RETURNING`, unaliased outer columns, composite fields, words no catalog lists
-  (`ONLY`, `CURRENT_DATE`).
-- No parameters for routine `SET`, `GRANT SET ON PARAMETER`, string values, `SET
-  TRANSACTION`, session-loaded extensions.
+- Nor system columns, `old.`/`new.` in `RETURNING`, unaliased outer columns,
+  composite fields, words no catalog lists (`ONLY`, `CURRENT_DATE`).
+- No parameters for routine `SET`, `GRANT SET ON PARAMETER`, string values,
+  session-loaded extensions.
 - `*` expansion skips NATURAL, aliased parenthesised joins, `ROWS FROM`,
   `anyelement`, unnamed expressions.
 - Pairing: none around `;` in parentheses; `THEN`/`ELSE`/`EXCEPTION` unmarked;
@@ -248,8 +246,8 @@ Offline tests pass; Browser is live-tested on Azure and MSIT Fabric.
 - psql aligned output does not open as a plan.
 - Text tab names a trigger's relation only with a second one; estimated Seq Scans
   are judged by expected rows; no statement text for EXPLAIN of several.
-- Writes are told by keyword (writing functions do not prompt; a column `insert`
-  does). Sequences, dblink and notices are not undone. No generic plan in the
+- Writes are told by the statement's text: writing functions do not prompt.
+  Sequences, dblink and notices are not undone. No generic plan in the
   query window.
 - Comparison pairs greedily by order, ignores times, no side-by-side graph. A
   `.json` plan cannot be opened as text.

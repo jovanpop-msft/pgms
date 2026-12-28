@@ -24,6 +24,8 @@ func TestExplainableWrites(t *testing.T) {
 		{"VALUES (1)", true, false},
 		{"WITH x AS (SELECT 1) SELECT * FROM x", true, false},
 		{"WITH d AS (DELETE FROM t RETURNING *) SELECT * FROM d", true, true},
+		{"(WITH d AS (DELETE FROM t RETURNING *) SELECT * FROM d)", true, true},
+		{"WITH x AS (SELECT insert FROM t) SELECT * FROM x", true, false},
 		{"SELECT 'update' FROM t", true, false},
 		{`SELECT "insert" FROM t`, true, false},
 		{"SELECT * INTO t2 FROM t", true, true},
