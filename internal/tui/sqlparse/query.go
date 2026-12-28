@@ -77,6 +77,8 @@ type Query struct {
 	// the first's Subqueries, or an INSERT's source: not a correlated
 	// subquery, it reads nothing of the query it hangs off.
 	branch bool
+	// chained is the first branch of the set operation this is a later one of.
+	chained *Query
 
 	// tokStart/tokEnd bound this query's own tokens in the stream ScopeAt
 	// was handed, for the clause scan.
@@ -95,6 +97,9 @@ type SelectItem struct {
 	Alias string // AS alias, or a trailing bare identifier
 	// Guess reports an OutputName the server may not give the column.
 	Guess bool
+
+	// Start and End bound the item in the buffer, in runes, its alias included.
+	Start, End int
 }
 
 // OutputName is the name the item's result column is known by: its alias,
@@ -183,6 +188,9 @@ type Scope struct {
 	// On is set where a join's condition starts: right after its ON, or in
 	// parentheses opened there.
 	On *JoinSides
+	// Output is set where an ORDER BY's, GROUP BY's or DISTINCT ON's item starts,
+	// which may be a name of the select list's.
+	Output *OutputNames
 }
 
 // ScopeAt parses one statement's tokens into a Query tree and returns what is
@@ -204,7 +212,10 @@ func ScopeAt(tokens []Token, upTo int) Scope {
 	q := f.best
 	before := tokensBefore(tokens, q, upTo)
 	s := Scope{Query: q, CTEs: f.ctes, Clause: CurrentClause(before), Outer: f.outer, Refs: q.refsAt(upTo), Using: q.joinAt(upTo),
-		On: q.onAt(before)}
+		On: q.onAt(before), Output: q.outputAt(before)}
+	if s.Output != nil && len(s.Refs) == 0 {
+		s.Refs = s.Output.Query.From // "(SELECT ... FROM t) ORDER BY |"
+	}
 	s.InsertColumns = slices.ContainsFunc(q.insertColumns, func(c span) bool { return c.contains(upTo) })
 	s.TargetColumns = s.InsertColumns || q.Target >= 0 && assignsTo(before)
 	if s.TargetColumns || s.Using != nil || q.inArgs(upTo) || InRow(before) || inWindow(before) {
@@ -293,6 +304,11 @@ func (q *Query) contains(off int) bool {
 	return !q.bounded || off <= q.End
 }
 
+// InSubquery reports whether off is in a parenthesised query of q's.
+func (q *Query) InSubquery(off int) bool {
+	return slices.ContainsFunc(q.Subqueries, func(s *Query) bool { return !s.branch && s.contains(off) })
+}
+
 // tokensBefore is q's own tokens up to the cursor, less the word being typed.
 func tokensBefore(tokens []Token, q *Query, upTo int) []Token {
 	lo, hi := q.tokStart, q.tokEnd
@@ -361,7 +377,7 @@ func (p *queryParser) parseChain(source bool) *Query {
 			p.i++
 		}
 		if next := p.parseBranch(source); next != nil {
-			next.branch = true
+			next.branch, next.chained = true, head
 			head.Subqueries = append(head.Subqueries, next)
 			head.End, head.bounded = next.End, next.bounded
 		}
@@ -819,6 +835,7 @@ func (p *queryParser) parseSelectList(q *Query, returning bool) []SelectItem {
 	brackets := 0 // an array's or subscript's, whose commas separate no items
 	flush := func() {
 		if it, ok := classifySelectItem(item); ok {
+			it.Start, it.End = item[0].Start, item[len(item)-1].End
 			items = append(items, it)
 		}
 		item, brackets = item[:0], 0

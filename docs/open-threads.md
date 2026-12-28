@@ -180,9 +180,8 @@ Offline tests pass; Browser is live-tested on Azure and MSIT Fabric.
   constraints, extensions to create, access methods, columns before their table.
 - No option lists for publications, subscriptions, FDW `OPTIONS`, `CHECKPOINT`,
   extension access methods, nested lists.
-- Nor system columns, select aliases in `ORDER BY`/`GROUP BY`, `old.`/`new.` in
-  `RETURNING`, unaliased outer columns, composite fields, words no catalog lists
-  (`ONLY`, `CURRENT_DATE`).
+- Nor system columns, `old.`/`new.` in `RETURNING`, unaliased outer columns,
+  composite fields, words no catalog lists (`ONLY`, `CURRENT_DATE`).
 - No parameters for routine `SET`, `GRANT SET ON PARAMETER`, string values, `SET
   TRANSACTION`, session-loaded extensions.
 - `*` expansion skips NATURAL, aliased parenthesised joins, `ROWS FROM`,

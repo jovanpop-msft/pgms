@@ -61,6 +61,7 @@ func indexLowerASCII(name, pl string) (i int, ascii bool) {
 const (
 	detailSchema    = "schema"
 	detailCTE       = "CTE"
+	detailAlias     = "alias" // a select list's
 	detailReference = "reference"
 	detailKeyword   = "keyword"
 	detailValue     = "value"     // a configuration parameter's

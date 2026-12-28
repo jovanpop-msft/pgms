@@ -226,6 +226,7 @@ pgms/
 │       ├── completion_keywords.go # IntelliSense's keyword lists per position: a statement's first word, after a FROM item, beside an expression's columns
 │       ├── completion_names.go # those names' lists (completionNames), one per kind, a database's or its cluster's, each read on its first use; readCompletionNames marks what the server refuses (sqlparse.DDLUse)
 │       ├── completion_option_lists.go # the options in a list's parentheses (sqlparse.OptionListAt): EXPLAIN, VACUUM, COPY and the like, storage parameters by relation and access method, each from the version that has it
+│       ├── completion_output_names.go # a select list's aliases as an ORDER BY's, GROUP BY's or DISTINCT ON's item (not an aggregate's in GROUP BY), a set operation's result names in its ORDER BY (sqlparse.OutputNames)
 │       ├── completion_plpgsql.go # what a PL/pgSQL body adds to completion: its statements' first words by block, the words RETURN, FOR, RAISE and the like take, its own names and a row variable's fields
 │       ├── completion_provider.go # the SQL editor's completion provider (installCompletion): the cursor's statement and scope (sqlparse), then relations, columns, members, types or keywords by position
 │       ├── completion_relations.go # resolving a statement's references to columns: relations through the search_path, CTEs ahead of tables, derived tables' and CTE bodies' select lists, functions' result columns, alias column lists
