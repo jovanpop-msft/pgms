@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/radix29/pgmo"
 	"github.com/radix29/tuikit/controls/editor"
 )
 
@@ -162,6 +163,49 @@ func TestCompletionPLpgSQLExpressions(t *testing.T) {
 	checkOffers(t, inBody("DECLARE v CONSTANT in|"), "int4 integer", "")
 	checkOffers(t, inBody("DECLARE c CURSOR FOR |"), "SELECT", "")
 	checkOffers(t, inBody("DECLARE v int |"), "", "*")
+}
+
+// A handler's WHEN and OR take a condition, what follows one OR or THEN, and the
+// conditions are the server version's.
+func TestCompletionPLpgSQLConditions(t *testing.T) {
+	for _, tc := range []struct{ text, want, not string }{
+		{"WHEN |", "OTHERS SQLSTATE division_by_zero", "OR THEN"},
+		{"WHEN div|", "division_by_zero", ""},
+		{"WHEN DIV|", "division_by_zero", ""},
+		{"WHEN viol|", "unique_violation", ""},
+		{"WHEN \"div|", "division_by_zero", ""},
+		{"WHEN division_by_zero |", "", "*"},
+		{"WHEN division_by_zero o|", "OR", "OTHERS"},
+		{"WHEN division_by_zero t|", "THEN", "too_many_rows"},
+		{"WHEN division_by_zero OR uniq|", "unique_violation", ""},
+		{"WHEN SQLSTATE d|", "", "*"},
+		{"WHEN SQLSTATE '22012' t|", "THEN", "too_many_rows"},
+		{"WHEN no_d|", "no_data_found", "no_data"},
+		{"WHEN division_by_zero THEN div|", "", "division_by_zero"},
+		{"WHEN OTHERS THEN RAISE div|", "division_by_zero", ""},
+		{"WHEN OTHERS THEN RAISE n|", "NOTICE not_null_violation", "no_data"},
+		{"WHEN OTHERS THEN RAISE EXCEPTION uniq|", "unique_violation", ""},
+		{"WHEN OTHERS THEN RAISE EXCEPTION o|", "", "OTHERS"},
+		{"WHEN OTHERS THEN RAISE EXCEPTION sqls|", "SQLSTATE", ""},
+		{"WHEN OTHERS THEN RAISE unique_violation d|", "", "*"},
+	} {
+		checkLabels(t, inBody("BEGIN NULL; EXCEPTION "+tc.text), tc.want, tc.not, "~")
+	}
+	inv := testInventory()
+	for version, want := range map[pgmo.ServerVersion]string{
+		0:                 "snapshot_too_old transaction_timeout file_name_too_long",
+		pgmo.PostgreSQL16: "snapshot_too_old",
+		pgmo.PostgreSQL17: "transaction_timeout",
+		pgmo.PostgreSQL18: "transaction_timeout file_name_too_long",
+	} {
+		inv.version = version
+		items, _ := completeIn(t, inv, inBody("BEGIN NULL; EXCEPTION WHEN |"))
+		for _, name := range []string{"snapshot_too_old", "transaction_timeout", "file_name_too_long"} {
+			if _, ok := hasLabel(items, name); ok != slices.Contains(strings.Fields(want), name) {
+				t.Errorf("%v: %s offered = %v", version, name, ok)
+			}
+		}
+	}
 }
 
 // A "*" in a body is written out as anywhere else.

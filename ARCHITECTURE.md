@@ -217,6 +217,7 @@ pgms/
 │       ├── clipboard.go     # Copy/Cut/Paste/Select All over the active target (dialog field or panel host), the text-field right-click menu
 │       ├── completion_arguments.go # a call's parameters as `name => ` where an argument starts (the overloads that fit what is given), procedures after CALL
 │       ├── completion_candidates.go # IntelliSense's popup rows: relations, schemas, routines, types, columns, references (pgsql.QuoteIdent on every insert; a typed `"` is kept by completion_provider.go's finishItems), nameMatch, sortItems, softenExactMatches
+│       ├── completion_conditions.go # the exception conditions a PL/pgSQL handler's WHEN and a RAISE name, each for the versions that have it
 │       ├── completion_ddl.go # what DDL, GRANT, COPY and the maintenance statements take (sqlparse.DDLAt): objects of the kind named, routines with their argument types, a table's columns and the constraints each statement takes (takesConstraint; ON CONFLICT ON CONSTRAINT's too), types
 │       ├── completion_ddl_names.go # the objects only DDL names, without those the server refuses there: roles, databases, tablespaces, extensions, access methods, sequences, indexes (a table's own in CLUSTER and USING INDEX), and a trigger with its ON
 │       ├── completion_expand.go # a `*`'s or `o.*`'s columns written out, all columns of an INSERT's empty list; all of them or nothing

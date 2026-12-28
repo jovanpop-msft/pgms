@@ -173,8 +173,8 @@ Offline tests pass; Browser is live-tested on Azure and MSIT Fabric.
 - In a New dialog editor Tab leaves; Ctrl+R reloads in the query panel only.
 - Unresolved: `U&"…"`, parenthesised join aliases, temporary tables.
 - Bodies: none in single-quoted or nested dollar quotes; no `sql` parameters,
-  `f.p_id`, record fields, `RAISE … USING`, `GET DIAGNOSTICS` items, condition
-  names, `%ROWTYPE`.
+  `f.p_id`, record fields, `RAISE … USING`, `GET DIAGNOSTICS` items,
+  `%ROWTYPE`.
 - Not offered: FROM sequences; DDL names of languages, policies,
   rules, publications, foreign servers, collations, attributes, domain
   constraints, extensions to create, access methods, columns before their table.

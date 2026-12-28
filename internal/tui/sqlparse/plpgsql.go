@@ -245,22 +245,24 @@ type PLPlace uint8
 
 const (
 	// PLSQL is a place in SQL: PLReading.Tokens says which.
-	PLSQL           PLPlace = iota
-	PLNothing               // a name being declared, an option: nothing known here
-	PLTarget                // a variable to write: an assignment's, an INTO's, GET DIAGNOSTICS'
-	PLLoopTarget            // a FOR's variable, or a new one's name
-	PLCursor                // a cursor's name
-	PLStart                 // a statement's or declaration's first word
-	PLType                  // a declared variable's type
-	PLQuery                 // a query, or EXECUTE
-	PLReturn                // past RETURN: an expression, NEXT or QUERY
-	PLLoopSource            // past a FOR's IN: an expression, a query, EXECUTE or REVERSE
-	PLLoopVariable          // past a FOR's variable
-	PLArrayVariable         // past a FOREACH's variable
-	PLRaise                 // past RAISE: a level
-	PLExit                  // past EXIT or CONTINUE
-	PLHandler               // past an exception handler's WHEN
-	PLEnd                   // past END
+	PLSQL            PLPlace = iota
+	PLNothing                // a name being declared, an option: nothing known here
+	PLTarget                 // a variable to write: an assignment's, an INTO's, GET DIAGNOSTICS'
+	PLLoopTarget             // a FOR's variable, or a new one's name
+	PLCursor                 // a cursor's name
+	PLStart                  // a statement's or declaration's first word
+	PLType                   // a declared variable's type
+	PLQuery                  // a query, or EXECUTE
+	PLReturn                 // past RETURN: an expression, NEXT or QUERY
+	PLLoopSource             // past a FOR's IN: an expression, a query, EXECUTE or REVERSE
+	PLLoopVariable           // past a FOR's variable
+	PLArrayVariable          // past a FOREACH's variable
+	PLRaise                  // past RAISE: a level, or a condition
+	PLRaiseCondition         // past RAISE and its level: a condition, or a format string
+	PLExit                   // past EXIT or CONTINUE
+	PLCondition              // past an exception handler's WHEN or OR: a condition
+	PLHandler                // past a handler's condition: OR or THEN
+	PLEnd                    // past END
 )
 
 // PLReading is a PL/pgSQL statement read for the name typed at one offset.
@@ -381,6 +383,12 @@ func (s PLStatement) Read(buf []rune, toks []Token, typed int) PLReading {
 		return expr(0)
 	case "WHEN":
 		if s.Block == PLHandlers {
+			switch last := toks[n-1]; {
+			case n == 1 || last.Kind == TokenKeyword && last.Text == "OR":
+				return place(PLCondition)
+			case identFold(last, "sqlstate"):
+				return place(PLNothing) // its code, a string
+			}
 			return place(PLHandler)
 		}
 		return expr(0)
@@ -449,6 +457,9 @@ func (s PLStatement) Read(buf []rune, toks []Token, typed int) PLReading {
 		if n == 1 {
 			return place(PLRaise)
 		}
+		if n == 2 && toks[1].Kind == TokenIdent && !toks[1].Quoted && raiseLevels[toks[1].Text] {
+			return place(PLRaiseCondition)
+		}
 		if u := find(1, keyword("USING")); u >= 0 {
 			// option = expression [, ...]
 			at := u
@@ -504,6 +515,9 @@ func (s PLStatement) Read(buf []rune, toks []Token, typed int) PLReading {
 
 // fetchDirections are the words of a FETCH or MOVE the cursor's name may follow.
 var fetchDirections = map[string]bool{"next": true, "prior": true, "first": true, "last": true, "forward": true, "backward": true}
+
+// raiseLevels are the levels of a RAISE.
+var raiseLevels = map[string]bool{"debug": true, "log": true, "info": true, "notice": true, "warning": true, "exception": true}
 
 // startsQuery are the words a FOR's query starts with; EXECUTE is no keyword of
 // the tokenizer's.

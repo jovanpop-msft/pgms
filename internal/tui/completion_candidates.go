@@ -64,6 +64,7 @@ const (
 	detailAlias     = "alias" // a select list's
 	detailReference = "reference"
 	detailKeyword   = "keyword"
+	detailCondition = "condition" // a PL/pgSQL exception's
 	detailValue     = "value"     // a configuration parameter's
 	detailVariable  = "variable"  // its type after a colon
 	detailParameter = "parameter" // its type after a colon
