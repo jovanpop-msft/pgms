@@ -125,7 +125,9 @@ func (r *ddlReader) assignment(use SettingUse, words []string) Setting {
 			return Setting{Place: SettingWords, Keywords: []string{"LOCAL", "DEFAULT"}}
 		}
 		return Setting{}
-	case "role", "session", "authorization", "characteristics", "transaction", "constraints",
+	case "transaction", "characteristics":
+		return r.setTransaction()
+	case "role", "session", "authorization", "constraints",
 		"schema", "names", "catalog", "xml":
 		return Setting{} // not a parameter's name, or one with a syntax of its own
 	}
@@ -149,6 +151,34 @@ func (r *ddlReader) assignment(use SettingUse, words []string) Setting {
 		return Setting{}
 	}
 	return Setting{Place: SettingValue, Use: use, Name: strings.Join(parts, "."), Keywords: []string{"DEFAULT"}}
+}
+
+// setTransaction reads SET TRANSACTION and SET SESSION CHARACTERISTICS AS
+// TRANSACTION from that word on. A snapshot is the first's alone, and refused
+// after LOCAL.
+func (r *ddlReader) setTransaction() Setting {
+	if ddlWord(r.toks[0]) != "set" {
+		return Setting{} // no default of a database or role
+	}
+	snapshot := r.i == 1
+	switch {
+	case r.skip("transaction"), r.skip("characteristics", "as", "transaction"):
+	case r.skip("characteristics", "as") && r.done():
+		return Setting{Place: SettingWords, Keywords: []string{"TRANSACTION"}}
+	case r.skip("characteristics") && r.done():
+		return Setting{Place: SettingWords, Keywords: []string{"AS TRANSACTION"}}
+	default:
+		return Setting{}
+	}
+	snapshot = snapshot && r.done()
+	words, _, ok := r.transactionModes()
+	if !ok || len(words) == 0 {
+		return Setting{}
+	}
+	if snapshot {
+		words = append(words, "SNAPSHOT")
+	}
+	return Setting{Place: SettingWords, Keywords: words}
 }
 
 // leadsSetting reports whether toks are a statement SettingAt reads. No

@@ -131,8 +131,8 @@ Offline tests pass; Browser is live-tested on Azure and MSIT Fabric.
   `.jsonl`).
 - No completion in Export Data's WHERE/ORDER BY.
 - Copy Table: one table, no view, indexes, other constraints, triggers or grants.
-- Guessed types cover sampled rows only: a later over-precise number is silently
-  rounded in a `double precision` column.
+- Guessed types cover sampled rows only: a later value one would change stops the
+  load.
 
 ## Properties, Server Settings and the gate
 
@@ -175,15 +175,15 @@ Offline tests pass; Browser is live-tested on Azure and MSIT Fabric.
 - Bodies: none in single-quoted or nested dollar quotes; no `sql` parameters,
   `f.p_id`, record fields, `RAISE … USING`, `GET DIAGNOSTICS` items, condition
   names, `%ROWTYPE`.
-- Not offered: FROM sequences; `BEGIN` modes; DDL names of languages, policies,
+- Not offered: FROM sequences; DDL names of languages, policies,
   rules, publications, foreign servers, collations, attributes, domain
   constraints, extensions to create, access methods, columns before their table.
 - No option lists for publications, subscriptions, FDW `OPTIONS`, `CHECKPOINT`,
   extension access methods, nested lists.
 - Nor system columns, `old.`/`new.` in `RETURNING`, unaliased outer columns,
   composite fields, words no catalog lists (`ONLY`, `CURRENT_DATE`).
-- No parameters for routine `SET`, `GRANT SET ON PARAMETER`, string values, `SET
-  TRANSACTION`, session-loaded extensions.
+- No parameters for routine `SET`, `GRANT SET ON PARAMETER`, string values,
+  session-loaded extensions.
 - `*` expansion skips NATURAL, aliased parenthesised joins, `ROWS FROM`,
   `anyelement`, unnamed expressions.
 - Pairing: none around `;` in parentheses; `THEN`/`ELSE`/`EXCEPTION` unmarked;

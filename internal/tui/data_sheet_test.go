@@ -125,6 +125,35 @@ func TestImportNewTable(t *testing.T) {
 	}
 }
 
+// A type left as guessed is checked against the rows past the sample; one typed,
+// or named by the file, is not.
+func TestImportNewTableChecksGuessedTypes(t *testing.T) {
+	guess := func(d *ImportDataDialog) string {
+		t.Helper()
+		plan, _, err := newTablePlan(d.items)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return plan.Columns[0].Guess
+	}
+	d := openImport(t, "f.csv", "a,b\n1e300,x\n", nil)
+	if got := guess(d); got != "double precision" {
+		t.Errorf("as guessed: %q", got)
+	}
+	cols := d.forms[importColumnsPage]
+	selectGridRow(cols, 0)
+	text(t, cols, "Data type", "float8")
+	if got := guess(d); got != "" {
+		t.Errorf("a typed type: %q", got)
+	}
+	d = openImport(t, "f.jsonl", `{"_resultSet":{"columns":[{"name":"a","key":"a","type":"date"}]}}
+{"a":"2026-01-02"}
+`, nil)
+	if got := guess(d); got != "" {
+		t.Errorf("the file's own type: %q", got)
+	}
+}
+
 // The \copy a script gives reads money as pgMS does, and says so only then.
 func TestImportScriptSetsMoney(t *testing.T) {
 	const setting = "-- SET lc_monetary = 'C';\n-- \\copy "

@@ -31,7 +31,10 @@ var (
 // statementFinalWords end a statement, so nothing need follow them: fully
 // typed, Enter after them breaks the line instead of adding a space.
 var statementFinalWords = map[string]bool{"BEGIN": true, "END": true, "COMMIT": true, "ROLLBACK": true,
-	"CHAIN": true, "EXIT": true, "CONTINUE": true}
+	"CHAIN": true, "EXIT": true, "CONTINUE": true,
+	"TRANSACTION": true, "WORK": true, "SERIALIZABLE": true, "REPEATABLE READ": true, "READ": true,
+	"READ COMMITTED": true, "COMMITTED": true, "READ UNCOMMITTED": true, "UNCOMMITTED": true,
+	"READ ONLY": true, "ONLY": true, "READ WRITE": true, "WRITE": true, "DEFERRABLE": true, "NOT DEFERRABLE": true}
 
 // statementFollowChoices is the words that go after tokens, a statement's up to
 // the word being typed, when no name can. plpgsql leaves out what a PL/pgSQL
@@ -84,6 +87,14 @@ func statementFollowChoices(tokens []sqlparse.Token, prefix string, plpgsql bool
 		return []string{"MATERIALIZED VIEW"}, true
 	case n == 2 && wordIs(frame[0], "refresh") && wordIs(last, "materialized"):
 		return []string{"VIEW"}, true
+	}
+	if !plpgsql {
+		if words, whole, ok := sqlparse.TransactionModesAt(frame); ok {
+			if whole && prefix != "" {
+				words = append(words, statementKeywords...) // as after COMMIT
+			}
+			return words, true
+		}
 	}
 	if !wordIs(frame[0], "commit") && !wordIs(frame[0], "rollback") {
 		return nil, false

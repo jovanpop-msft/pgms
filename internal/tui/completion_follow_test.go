@@ -31,6 +31,7 @@ func TestCompletionWordsThatFollowAKeyword(t *testing.T) {
 	explain := append(slices.Clone(main), "WITH", "EXECUTE", "DECLARE", "CREATE TABLE", "CREATE MATERIALIZED VIEW",
 		"REFRESH MATERIALIZED VIEW")
 	sort := []string{"ASC", "DESC", "NULLS FIRST", "NULLS LAST"}
+	modes := []string{"ISOLATION LEVEL", "READ ONLY", "READ WRITE", "DEFERRABLE", "NOT DEFERRABLE"}
 	tail := []string{"LIMIT", "OFFSET", "FETCH FIRST", "FOR UPDATE"}
 	for _, tt := range []struct {
 		sql  string
@@ -73,6 +74,32 @@ func TestCompletionWordsThatFollowAKeyword(t *testing.T) {
 		{"COMMIT AND |", []string{"CHAIN", "NO CHAIN"}},
 		{"ROLLBACK |", []string{"AND CHAIN", "AND NO CHAIN", "PREPARED", "TO SAVEPOINT"}},
 		{"DO $$ BEGIN COMMIT |; END $$", []string{"AND CHAIN", "AND NO CHAIN"}},
+
+		{"BEGIN |", append([]string{"TRANSACTION", "WORK"}, modes...)},
+		{"BEGIN WORK |", modes},
+		{"BEGIN\nsel|", []string{"SELECT"}},
+		{"BEGIN READ ONLY\nupd|", []string{"UPDATE"}},
+		{"BEGIN ISOLATION |", []string{"LEVEL"}},
+		{"BEGIN ISOLATION LEVEL |", []string{"SERIALIZABLE", "REPEATABLE READ", "READ COMMITTED", "READ UNCOMMITTED"}},
+		{"BEGIN ISOLATION LEVEL READ |", []string{"COMMITTED", "UNCOMMITTED"}},
+		{"BEGIN ISOLATION LEVEL REPEATABLE |", []string{"READ"}},
+		{"BEGIN ISOLATION LEVEL REPEATABLE READ |", modes[1:]},
+		{"BEGIN READ |", []string{"ONLY", "WRITE"}},
+		{"BEGIN READ WRITE, |", []string{"ISOLATION LEVEL", "DEFERRABLE", "NOT DEFERRABLE"}},
+		{"BEGIN READ WRITE, s|", nil},
+		{"BEGIN NOT |", []string{"DEFERRABLE"}},
+		{"BEGIN READ ONLY NOT DEFERRABLE ISOLATION LEVEL SERIALIZABLE |", nil},
+		{"BEGIN , |", nil},
+		{"START |", []string{"TRANSACTION"}},
+		{"START TRANSACTION |", modes},
+		{"SET TRANSACTION |", append(slices.Clone(modes), "SNAPSHOT")},
+		{"SET TRANSACTION READ ONLY, |", []string{"ISOLATION LEVEL", "DEFERRABLE", "NOT DEFERRABLE"}},
+		{"SET TRANSACTION SNAPSHOT |", nil},
+		{"SET LOCAL TRANSACTION |", modes},
+		{"SET SESSION CHARACTERISTICS |", []string{"AS TRANSACTION"}},
+		{"SET SESSION CHARACTERISTICS AS TRANSACTION |", modes},
+		{"ALTER DATABASE d SET TRANSACTION |", nil},
+		{"DO $$ BEGIN COMMIT; SET TRANSACTION re|; END $$", []string{"READ ONLY", "READ WRITE"}},
 
 		{"SELECT id FROM orders ORDER BY id |", slices.Concat(sort, tail)},
 		{"SELECT id FROM orders ORDER BY id DESC |", slices.Concat(sort[2:], tail)},
@@ -130,6 +157,9 @@ func TestCompletionEnterAfterAStatementsLastWord(t *testing.T) {
 		{"", "commi", "COMMIT "},
 		{"COMMIT AND ", "CHAIN", "COMMIT AND CHAIN\n"},
 		{"", "rollback", "rollback\n"},
+		{"BEGIN ", "transaction", "BEGIN transaction\n"},
+		{"BEGIN READ ", "only", "BEGIN READ only\n"},
+		{"BEGIN ", "isolation", "BEGIN ISOLATION LEVEL "},
 		{"SELECT 1 ", "union", "SELECT 1 UNION "},
 	} {
 		ed := editor.NewEditor(nil)

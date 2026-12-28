@@ -40,6 +40,7 @@
 //   - ddl_names.go — DDLUse, OnTable: roles, databases, indexes and the other names only DDL takes
 //   - option_list.go — OptionList (OptionListAt): the options in a list's parentheses
 //   - setting.go — Setting (SettingAt): a configuration parameter's name or value
+//   - transaction.go — TransactionModesAt: the modes BEGIN, START TRANSACTION and SET TRANSACTION take
 //   - output_names.go — OutputNames: where ORDER BY, GROUP BY and DISTINCT ON take a select list's names
 //   - statement.go — NarrowToDMLStatement: statements with no ';' between them
 //   - plpgsql.go — PLStatementAt, PLStatement.Read: a PL/pgSQL body's statement as SQL

@@ -24,6 +24,10 @@ type Column struct {
 	File string
 	Col  *pgmo.Column // the table's column it names
 	Skip string       // why it is not loaded ("generated"); "" when it is
+	// Guess is the type of a column made for the file, when it is the one
+	// guessed from its first rows (Sample.Guesses): a later cell it does not
+	// fit is refused. "" checks none.
+	Guess string
 }
 
 // Plan is the file's columns mapped onto the table's.
@@ -107,6 +111,12 @@ func (r *Rows) Read(p *Plan, file File) iter.Seq2[[]any, error] {
 				}
 				if r.Money != nil && r.Money[i] {
 					if err := checkMoney(cells[fi]); err != nil {
+						yield(nil, &FileError{Line: line, Column: p.Columns[fi].File, Err: err})
+						return
+					}
+				}
+				if guess := p.Columns[fi].Guess; guess != "" {
+					if err := checkGuess(cells[fi], guess); err != nil {
 						yield(nil, &FileError{Line: line, Column: p.Columns[fi].File, Err: err})
 						return
 					}
