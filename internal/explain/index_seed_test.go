@@ -33,6 +33,9 @@ func TestConditionColumns(t *testing.T) {
 		{"(hashed SubPlan 1)", nil},
 		{"(id = (InitPlan 1).col1)", []string{"id"}},
 		{"(active = true)", []string{"active"}},
+		{"((EXTRACT(year FROM placed) = '2024'::numeric) AND (EXTRACT(epoch FROM (since - at)) > '5'::numeric))", []string{"placed", "since", "at"}},
+		{"(EXTRACT(year FROM year) = '2024'::numeric)", []string{"year"}},
+		{`(JSON_EXISTS(j, '$."a"' PASSING k AS z) AND (s = 'x'::text))`, []string{"s", "j", "k"}},
 		{"", nil},
 	} {
 		f, _ := json.Marshal(c.filter)

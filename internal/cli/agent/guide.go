@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/radix29/gokit/slicex"
+	"github.com/radix29/gokit/textutil"
 	"github.com/radix29/pgms/internal/cli/output"
 	"github.com/radix29/pgms/internal/cli/spec"
 )
@@ -319,6 +320,10 @@ const briefRows = 15
 // answer, its record as a list and each result set as a table, so the
 // section says what that command says. A failed answer is its error, so the
 // guide still prints with the reason the environment is missing.
+//
+// Every value is one line, as in text output: a database's name can hold line
+// breaks, and written as they are they would end its row and add headings and
+// text of their own to the instructions the agent reads.
 func Environment(res *output.Result, profile string, brief bool) Section {
 	s := Section{ID: EnvironmentID, Title: "Your environment"}
 	if profile != "" {
@@ -327,10 +332,10 @@ func Environment(res *output.Result, profile string, brief bool) Section {
 	var b strings.Builder
 	if len(res.Errors) > 0 {
 		e := res.Errors[0]
-		fmt.Fprintf(&b, "Not available: `%s` — %s", e.Code, e.Message)
+		fmt.Fprintf(&b, "Not available: `%s` — %s", e.Code, textutil.OneLine(e.Message))
 		if e.Hint != "" {
 			b.WriteString("\n\n")
-			b.WriteString(e.Hint)
+			b.WriteString(textutil.OneLine(e.Hint))
 		}
 		s.Body = b.String()
 		return s
@@ -343,7 +348,7 @@ func Environment(res *output.Result, profile string, brief bool) Section {
 		case v == "":
 			v = "(none)"
 		}
-		fmt.Fprintf(&b, "- %s: %s\n", f.Key, v)
+		fmt.Fprintf(&b, "- %s: %s\n", f.Key, textutil.OneLine(v))
 	}
 	for _, set := range res.Sets {
 		fmt.Fprintf(&b, "\n### %s\n\n", set.Name)
@@ -369,7 +374,7 @@ func Environment(res *output.Result, profile string, brief bool) Section {
 			for _, cell := range r {
 				v := "NULL"
 				if cell != nil {
-					v = escapeCell(*cell)
+					v = escapeCell(textutil.OneLine(*cell))
 				}
 				b.WriteString(" ")
 				b.WriteString(v)
@@ -385,7 +390,7 @@ func Environment(res *output.Result, profile string, brief bool) Section {
 		b.WriteString("\nWarnings:\n\n")
 		for _, w := range res.Warnings {
 			b.WriteString("- ")
-			b.WriteString(w)
+			b.WriteString(textutil.OneLine(w))
 			b.WriteString("\n")
 		}
 	}

@@ -223,7 +223,8 @@ func (a *App) runDeletes(sc *db.ServerConn, objs []nodeData, ops []*objectOp, ca
 			if len(objs) > 1 {
 				report(fmt.Sprintf("Deleting %d of %d: %s", i+1, len(objs), objectDataName(n)))
 			}
-			if err := ops[i].drop(ctx, sc, n, cascade); err != nil {
+			// An earlier drop's CASCADE may have taken this one: gone, as asked.
+			if err := ops[i].drop(ctx, sc, n, cascade); err != nil && !(cascade && i > 0 && objectGone(err)) {
 				failed = n
 				return err
 			}
@@ -277,6 +278,17 @@ func (a *App) runDeletes(sc *db.ServerConn, objs []nodeData, ops []*objectOp, ca
 			})
 		}
 	})
+}
+
+// objectGone reports whether a drop failed because its object does not exist:
+// the server's word (a column's code is one IsUndefinedObject leaves out), or
+// a routine's overload no longer listed.
+func objectGone(err error) bool {
+	if pgmo.IsUndefinedObject(err) || errors.Is(err, pgmo.ErrNotFound) {
+		return true
+	}
+	pe, ok := pgmo.AsPgError(err)
+	return ok && pe.Code == "42703"
 }
 
 // renameObject prompts for a new name and applies it. The name is typed as

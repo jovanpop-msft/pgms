@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/gdamore/tcell/v3"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/radix29/gokit/slicex"
 	"github.com/radix29/pgmo"
 	"github.com/radix29/pgmo/pgmotest"
@@ -82,6 +83,45 @@ func TestTheDetailPaneDeletesEverySelectedRow(t *testing.T) {
 	}
 	if a.statusText != "Deleted 2 objects" {
 		t.Errorf("status %q", a.statusText)
+	}
+}
+
+// A CASCADE that already took a later selected object does not stop the batch
+// there: the rest are still dropped. Without CASCADE, or for the first object,
+// one that does not exist is a failure.
+func TestADeleteGoesOnPastWhatItsCascadeTook(t *testing.T) {
+	gone := func(code string) pgmotest.Responder {
+		return pgmotest.Fail(&pgconn.PgError{Code: code, Message: "does not exist"})
+	}
+	for _, c := range []struct {
+		name, missing, code string
+		tick                bool
+		status              string
+		sent                int
+	}{
+		{"cascade", "sales.beta", "42P01", true, "Deleted 3 objects", 3},
+		{"cascade, a column's code", "sales.beta", "42703", true, "Deleted 3 objects", 3},
+		{"cascade, refused", "sales.beta", "42501", true, "Deleted 1 of 3 — sales.beta failed", 2},
+		{"cascade, the first", `app."Alpha"`, "42P01", true, `Deleted 0 of 3 — app."Alpha" failed`, 1},
+		{"no cascade", "sales.beta", "42P01", false, "Deleted 1 of 3 — sales.beta failed", 2},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			a := newTestApp()
+			sc, f := opFake(t)
+			f.OnExec("DROP TABLE "+c.missing, gone(c.code))
+			pane := newOpsPane(a, sc, paneTables())
+			selectPaneRows(pane, 0, 2)
+			_, _, _, run := paneDelete(t, a, pane)
+			run()
+			answerDelete(t, a, c.tick)
+			waitWrites(t, a, f, c.sent)
+			if got := writes(f); len(got) != c.sent {
+				t.Errorf("sent %q, want %d statements", got, c.sent)
+			}
+			if !strings.HasPrefix(a.statusText, c.status) {
+				t.Errorf("status %q, want %q", a.statusText, c.status)
+			}
+		})
 	}
 }
 

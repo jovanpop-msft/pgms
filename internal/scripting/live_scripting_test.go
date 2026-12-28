@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -311,23 +312,30 @@ func TestLiveScripting(t *testing.T) {
 		t.Errorf("DatabaseObjects into the empty database: %v", err)
 	}
 
-	// A subset holds its groups alone and, closed under what they need,
-	// replays too.
-	groups := []string{"Schemas", "Types", "Domains", "Functions", "Procedures", "Aggregates", "Sequences", "Tables", "Views"}
-	sub, err := DatabaseObjects(ctx, srv, src, DatabaseObjectsOptions{Groups: groups})
+	// Picked objects are scripted alone, each relation with what follows it
+	// (its index, trigger, policy), and closed under what they need, replay too.
+	list, err := SelectableObjects(ctx, srv, src)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(sub.Text, "-- Only Schemas, Types,") {
+	kinds := []pgmo.ScriptedKind{pgmo.ScriptedType, pgmo.ScriptedDomain, pgmo.ScriptedFunction, pgmo.ScriptedProcedure,
+		pgmo.ScriptedAggregate, pgmo.ScriptedSequence, pgmo.ScriptedTable, pgmo.ScriptedView}
+	picked := slices.DeleteFunc(list, func(o pgmo.ScriptedObject) bool { return !slices.Contains(kinds, o.Kind) })
+	sub, err := DatabaseObjects(ctx, srv, src, DatabaseObjectsOptions{Select: Selection(picked)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(sub.Text, DatabaseObjectsHeader+selectionHeader) {
 		t.Errorf("subset header missing:\n%.400s", sub.Text)
 	}
-	for _, absent := range []string{"CREATE INDEX", "CREATE TRIGGER", "CREATE EVENT TRIGGER", "CREATE POLICY",
-		"CREATE MATERIALIZED VIEW", "CREATE EXTENSION citext", "CREATE FOREIGN TABLE", "GRANT "} {
+	for _, absent := range []string{"CREATE SCHEMA s2", "CREATE EVENT TRIGGER", "CREATE UNIQUE INDEX", "CREATE MATERIALIZED VIEW",
+		"CREATE EXTENSION citext", "CREATE FOREIGN TABLE", "GRANT "} {
 		if strings.Contains(sub.Text, absent) {
 			t.Errorf("subset holds %s", absent)
 		}
 	}
-	for _, present := range []string{"CREATE TABLE app.t", "CREATE VIEW app.v", "CREATE SEQUENCE app.seq"} {
+	for _, present := range []string{"CREATE SCHEMA app", "CREATE TABLE app.t", "CREATE INDEX t_a_idx", "CREATE TRIGGER t_trg",
+		"CREATE POLICY t_pol", "CREATE VIEW app.v", "CREATE SEQUENCE app.seq"} {
 		if !strings.Contains(sub.Text, present) {
 			t.Errorf("subset lacks %s", present)
 		}

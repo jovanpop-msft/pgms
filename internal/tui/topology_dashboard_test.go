@@ -113,6 +113,35 @@ func TestTopologyDashboardFiltersByServerRoleTypeAndStatus(t *testing.T) {
 	}
 }
 
+// TestTopologyFilterTakesAnAddress: "host:port", what a server's label and its
+// details show, is one server's address, not a field and its value.
+func TestTopologyFilterTakesAnAddress(t *testing.T) {
+	rows := topologyDisplayRows(topology.Snapshot{Nodes: []topology.Node{
+		{ID: "registered:1", Label: "10.0.0.1:5432 (postgres, 18.7)", Route: "10.0.0.1:5432", Open: true, Role: topology.RolePrimary},
+		{ID: "registered:2", Label: "10.0.0.2:5432 (postgres, 18.7)", Route: "10.0.0.2:5432", Open: true, Role: topology.RoleStandby},
+		{ID: "registered:3", Label: "reports", Route: "[2001:db8::3]:5432", Open: true, Role: topology.RoleStandby},
+	}})
+	for filter, want := range map[string]string{
+		"10.0.0.1:5432":              "registered:1",
+		"10.0.0.2:5432 role:standby": "registered:2",
+		"[2001:DB8::3]:5432":         "registered:3",
+		"server:10.0.0.1:5432":       "registered:1",
+		"10.0.0.9:5432":              "",
+		"reports":                    "registered:3",
+		"role":                       "",
+	} {
+		var got []string
+		for _, row := range rows {
+			if topologyRowMatchesFilter(row, filter) {
+				got = append(got, row.node.ID)
+			}
+		}
+		if strings.Join(got, " ") != want {
+			t.Errorf("filter %q shows %q, want %q", filter, got, want)
+		}
+	}
+}
+
 func TestTopologyDashboardFilterKeyboardWorkflow(t *testing.T) {
 	a := newFrameApp(80, 24)
 	d := NewTopologyDashboard(a)

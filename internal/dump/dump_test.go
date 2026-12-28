@@ -367,4 +367,14 @@ func TestStripRestrict(t *testing.T) {
 	if got := StripRestrict(body); got != body {
 		t.Errorf("got %q", got)
 	}
+	// Nor is one that starts a line there: it has not pg_dump's key. The dump of
+	// an older pg_dump has no line of its own.
+	body = "CREATE FUNCTION f() RETURNS text LANGUAGE sql AS $$ SELECT '\n\\restrict k\n\\unrestrict k\n' $$;\n"
+	head := "--\n-- PostgreSQL database dump\n--\n\n"
+	if got, want := StripRestrict(head+"\\restrict AbC123\n\n"+body+"\\unrestrict AbC123\n\n"), head+"\n"+body+"\n"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	if got := StripRestrict(head + body); got != head+body {
+		t.Errorf("without a key: got %q", got)
+	}
 }

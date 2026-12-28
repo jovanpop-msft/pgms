@@ -586,13 +586,25 @@ func passFileLine(password string) string {
 	return "*:*:*:*:" + esc + "\n"
 }
 
-// restrictLine is one of the psql meta-commands pg_dump 17.6 and later
-// writes around a dump (\restrict KEY, \unrestrict KEY).
-var restrictLine = regexp.MustCompile(`(?m)^\\(?:un)?restrict [^\n]*\n?`)
+// restrictLine is the psql meta-command pg_dump 17.6 and later writes ahead of
+// a dump's first statement, after its opening comment: \restrict KEY, a key
+// made for the run. \unrestrict KEY ends the dump.
+var restrictLine = regexp.MustCompile(`\A(?:--[^\n]*\n|\r?\n)*(\\restrict (\S+)\r?\n)`)
 
 // StripRestrict removes pg_dump's \restrict and \unrestrict lines: psql
 // meta-commands guarding a replay through psql, which a query window would
-// send to the server as SQL and fail on. A file keeps them, for psql.
+// send to the server as SQL and fail on. A file keeps them, for psql. Only the
+// two with the dump's own key go: the same words can start a line of a
+// function's body or a comment.
 func StripRestrict(script string) string {
-	return restrictLine.ReplaceAllString(script, "")
+	m := restrictLine.FindStringSubmatchIndex(script)
+	if m == nil {
+		return script
+	}
+	head, key, rest := script[:m[2]], script[m[4]:m[5]], script[m[3]:]
+	if i := strings.LastIndex(rest, "\n\\unrestrict "+key); i >= 0 {
+		_, tail, _ := strings.Cut(rest[i+1:], "\n")
+		rest = rest[:i+1] + tail
+	}
+	return head + rest
 }

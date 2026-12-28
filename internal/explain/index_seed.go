@@ -91,9 +91,10 @@ func appendNew(list []string, name string) []string {
 // read adds the columns of expr, a condition as the server deparses it, that
 // belong to alias. The deparser writes keywords in capitals and quotes a name
 // that has any, so a bare word in lower case is a name; it is a column unless
-// it is a type (after "::"), a function (before "(") or true or false. A
-// column of another relation is always qualified, and so in a join is one of
-// alias (qualified); in a scan it stands bare.
+// it is a type (after "::"), a function (before "("), an EXTRACT's field, an
+// alias (after AS) or true or false. A column of another relation is always
+// qualified, and so in a join is one of alias (qualified); in a scan it stands
+// bare.
 func (c *columnList) read(expr, alias string, qualified bool) {
 	buf := []rune(expr)
 	var toks []sqltext.Token
@@ -144,7 +145,7 @@ func (c *columnList) read(expr, alias string, qualified bool) {
 				}
 				continue
 			}
-			if !isName(i) || text(i-1) == "." {
+			if !isName(i) || text(i-1) == "." || text(i-1) == "AS" || text(i-1) == "(" && text(i-2) == "EXTRACT" {
 				continue
 			}
 			name := i

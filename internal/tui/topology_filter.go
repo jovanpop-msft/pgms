@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/gdamore/tcell/v3"
@@ -95,12 +96,15 @@ func drawFooterFilter(s tcell.Screen, f *widgets.InputField, area core.Rect, gro
 	core.DrawTextClipped(clipped, x, row.Y, max(0, row.Right()-1-x), ground, topologyFilterHint)
 }
 
+// topologyFilterFields are the fields a filter's term may name.
+var topologyFilterFields = []string{"server", "role", "type", "status"}
+
 // topologyRowMatchesFilter reports whether row matches every term of filter:
-// field:value, or a bare value, which is a server's.
+// field:value, or anything else, "host:port" included, which is a server's.
 func topologyRowMatchesFilter(row topologyDisplayRow, filter string) bool {
 	for _, term := range strings.Fields(strings.ToLower(strings.TrimSpace(filter))) {
 		field, value, tagged := strings.Cut(term, ":")
-		if !tagged {
+		if !tagged || !slices.Contains(topologyFilterFields, field) {
 			field, value = "server", term
 		}
 		match := false
@@ -122,8 +126,6 @@ func topologyRowMatchesFilter(row topologyDisplayRow, filter string) bool {
 			}
 		case "status":
 			match = strings.Contains(strings.ToLower(row.status), value)
-		default:
-			match = strings.Contains(strings.ToLower(row.label+" "+row.status), value)
 		}
 		if !match {
 			return false
