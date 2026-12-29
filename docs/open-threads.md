@@ -36,14 +36,16 @@ None recorded.
 
 ## Release
 
-- `APT_REPO_GPG_KEY` (set 2026-12-29) signs with the repository key
-  (`468B0CE5…61497D93`, published as `gossms.asc`); no run has used it yet.
+- v0.1.0 is released (2026-12-29): GitHub release, Homebrew tap and APT all
+  published. `APT_REPO_GPG_KEY` is the repository key (`468B0CE5…61497D93`,
+  published as `gossms.asc`); the `apt` job first failed on an empty secret
+  (`gpg: no valid OpenPGP data found`).
 - The Store job is commented out in `release.yml`; `msstore.yml` and MSIX are not
   ported.
 - gossms and pgms pushing radix29/apt at once: re-run the failed `apt` job.
-- The jobs have never run in Actions (dry-run locally only).
-- Check for Updates has no live success until a release exists; APT detection
-  and real Homebrew are unchecked, as is the Store (`AppxManifest.xml`) check.
+- Unchecked: Check for Updates against the live release, installing through APT
+  and real Homebrew (and detecting each), and the Store (`AppxManifest.xml`)
+  check.
 - `.sql` association: none on macOS or Windows; Linux checked with `gio mime`
   only, usually invisible under Linuxbrew (`XDG_DATA_DIRS`).
 
