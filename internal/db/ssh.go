@@ -495,7 +495,7 @@ func (tn *sshTunnel) openSession(ctx context.Context, retryRefused bool) (*ssh.C
 	}
 	done := make(chan struct{})
 	go func() { _ = c.Wait(); close(done) }()
-	go keepAlive(c, done)
+	go keepAlive(c, done, keepAliveInterval, keepAliveTimeout)
 	tn.client, tn.done, tn.refused = c, done, nil
 	return c, done, nil
 }
@@ -503,15 +503,16 @@ func (tn *sshTunnel) openSession(ctx context.Context, retryRefused bool) (*ssh.C
 // keepAliveInterval and keepAliveTimeout find a session whose network went
 // away without a word (a suspended laptop, a changed VPN), which TCP can take
 // a quarter of an hour to report. The timeout is long, as the reply queues
-// behind whatever the bastion is sending. Vars so a test can shorten them.
-var (
+// behind whatever the bastion is sending.
+const (
 	keepAliveInterval = 30 * time.Second
 	keepAliveTimeout  = 60 * time.Second
 )
 
-// keepAlive closes c when the bastion stops answering; done ends it.
-func keepAlive(c *ssh.Client, done <-chan struct{}) {
-	tick := time.NewTicker(keepAliveInterval)
+// keepAlive asks the bastion for an answer every interval and closes c when one
+// takes longer than timeout; done ends it.
+func keepAlive(c *ssh.Client, done <-chan struct{}, interval, timeout time.Duration) {
+	tick := time.NewTicker(interval)
 	defer tick.Stop()
 	for {
 		select {
@@ -529,7 +530,7 @@ func keepAlive(c *ssh.Client, done <-chan struct{}) {
 		case <-answered:
 		case <-done:
 			return
-		case <-time.After(keepAliveTimeout):
+		case <-time.After(timeout):
 			c.Close()
 			return
 		}

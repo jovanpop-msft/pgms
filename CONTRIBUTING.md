@@ -29,9 +29,10 @@ go build -o pgms ./cmd/pgms
 go run ./cmd/pgms
 ```
 
-It depends on `pgmo`, `tuikit` and `gotuipic`. `go.mod` carries `replace`
-directives to sibling checkouts during development; a pull request must not
-depend on unpushed library code.
+It depends on `pgmo`, `tuikit`, `gokit` and `gotuipic`. To develop against
+sibling checkouts of the first three, uncomment their `replace` directives at
+the bottom of `go.mod`; a pull request must not depend on unpushed library
+code.
 
 ## Checks
 

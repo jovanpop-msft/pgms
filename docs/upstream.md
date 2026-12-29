@@ -52,15 +52,7 @@ tuikit (`github.com/radix29/tuikit`, `~/go/tuikit`) is shared, and gosmo does
 not import it. A change is **announced to the author before it is made** (what,
 why, breaking or not, impact on gossms), then logged here until a tag holds it.
 
-| ID | Change | Why | Breaking? | Impact on gossms |
-|---|---|---|---|---|
-| T22 | `propsheet.ListEditor` refuses a name typed but never added; new `propsheet.NotAdded(noun, button)` is that validator, for a page's own Add field (`4c45ca0`) | OK dropped the name and reported success, in pgms and gossms alike; pgms's own wrapper is gone (W104) | No: additive, but a form with such a name now fails `Validate` | Fixes the same loss there (its plan's C20, done) |
-| T23 | `controls.GridData.Compare`, an optional ascending comparison per column for the native sort; nil is today's order, blanks stay last | A cell alone cannot tell the version `1.13` from the decimal, so Details sorted it before `1.5` | No: additive | None: gossms does not set it |
-| T24 | `controls.HeaderBar.Badge`, a short alert-coloured mark at the right edge that keeps its width (`e3c2935`, made for gossms) | The open-transaction mark | No: additive | gossms's own `TRAN n` |
-| T25 | `dialogs.FileDialog.ShowNative*`, the desktop's own file window, and `NoNative` to turn it off; `ShowNativeFolder` (`cc2ee1d`, `2300dac`, made for gossms) | W125 | Removes the legacy folder picker | In use there |
-
-Changes through T25 are on tuikit `main`; the tag they wait for is W48
-(`open-threads.md` § Open work).
+None pending: T22–T25 are in tuikit v0.3.1.
 
 Stdlib-only helpers belong in `gokit` (`decisions.md` D11), not tuikit.
 
@@ -75,5 +67,5 @@ when the next full review is logged. A partial review says which commits it took
 |---|---|---|---|---|---|
 | 2026-12-28 | gossms | `730c96d..f842eab` (20) | `4243bada` (W121), `02b2c694`, `b5b52e6b`, `1bdbdaea` (W122), `764d120a` (W123), `a2f35da7` (W124), `889034e6`, `fc5ade04` (W125), `67f8949` (W126), `1c013d0b` (W127), `5380d964` (W128), `0b3f3c51` (W129), `82f0aac5`, `5a8c0425` (W130), `d6ec21d5`, `3afd2cfd` (the Connect dialog's [NEW]) | `f842eab4`, `b4545a40`, `86731020` (tests, readability, docs) | Already in pgms: `4f3d4ae3` (Find Object; its all-databases scope declined), `22645b05`, `04012443`. W129 differs: Data is `pg_dump`'s (`decisions.md` § Generate Scripts); Script Data as INSERT is not ported. Next to review: what follows `f842eab` |
 | 2026-12-28 | gosmo | `0428b8c..4366e2c` (8) | `65c16ad`'s object selection (W129, pgmo's `Select` and `ListDatabaseObjects`) | `52b6e50`, `5bf9c9e`, `2367864`, `feed640` (SQL Server catalog reads), `7fc4242`, `2dcb384` | `567de6e`: pgmo addresses a trigger by schema, relation and name. `65c16ad`'s data scripter: `pg_dump` |
-| 2026-12-28 | tuikit | `b5f0588..fd67186` (13) | `cc2ee1d`, `2300dac` (T25) | — | The fixes (`520c81a` to `9746618`, `50575ac`, `e3c2935`) are in use through the `replace` directive |
+| 2026-12-28 | tuikit | `b5f0588..fd67186` (13) | `cc2ee1d`, `2300dac` (T25) | — | The fixes (`520c81a` to `9746618`, `50575ac`, `e3c2935`) are in tuikit v0.3.1 |
 | 2026-12-28 | gotuipic | `f552036`, nothing new | — | — | |

@@ -8,11 +8,11 @@ require (
 	github.com/clipperhouse/displaywidth v0.11.0
 	github.com/gdamore/tcell/v3 v3.6.0
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761
-	github.com/jackc/pgx/v5 v5.14.0
-	github.com/radix29/gokit v0.0.3
+	github.com/jackc/pgx/v5 v5.14.1
+	github.com/radix29/gokit v0.0.4
 	github.com/radix29/gotuipic v0.0.4
-	github.com/radix29/pgmo v0.0.0-20261225232023-1656f69c161f
-	github.com/radix29/tuikit v0.3.0
+	github.com/radix29/pgmo v0.1.0
+	github.com/radix29/tuikit v0.3.1
 	golang.org/x/crypto v0.62.0
 	golang.org/x/image v0.49.0
 	golang.org/x/term v0.49.0
@@ -21,7 +21,7 @@ require (
 
 require (
 	github.com/Azure/azure-sdk-for-go/sdk/internal v1.13.1 // indirect
-	github.com/AzureAD/microsoft-authentication-library-for-go v1.10.1 // indirect
+	github.com/AzureAD/microsoft-authentication-library-for-go v1.11.0 // indirect
 	github.com/clipperhouse/uax29/v2 v2.7.0 // indirect
 	github.com/gdamore/encoding v1.0.1 // indirect
 	github.com/golang-jwt/jwt/v5 v5.4.0 // indirect
@@ -35,8 +35,8 @@ require (
 	golang.org/x/sys v0.51.0 // indirect
 )
 
-replace github.com/radix29/gokit => ../gokit
+//replace github.com/radix29/gokit => ../gokit
 
-replace github.com/radix29/pgmo => ../pgmo
+//replace github.com/radix29/pgmo => ../pgmo
 
-replace github.com/radix29/tuikit => ../tuikit
+//replace github.com/radix29/tuikit => ../tuikit

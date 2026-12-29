@@ -18,3 +18,21 @@ check decision.md for redundant or opossing decisions. let me chose how to solve
 review pgms, pgmo, tuikit and gokit and check for bugs. try to find 3 bugs. you can change pgmmo and break back compatibility if it helps. plan only, ask before implementing to switch models. do not commit to git. create a plan file in docs/ to fix them. add a recommended implementation order list.
 
 in the fix_progress do the ** xxxxxx ** . ask questions if required. can change tuikit if required
+
+
+-------------------------------------------------
+
+
+check for go.mod updates
+commit before both projects
+
+prepare pgmo for release v0.1.0 not pgms. Update readme.md, release.md, changelog.md, and all other documentations and diagramms. the release document should contain only the changes from the last release, delete the old release. they should be summarized as bullet points and splitted in three cantegories. New, Fixes and Changes. The texts should be short an concise, the long explanation is in the changelog.md
+do not commit or tag anything to git. 
+
+fix go.mod before, reference the new :
+
+prepare pgms for release v0.1.0. Update readme.md, release.md, changelog.md, and all other documentations and diagramms. the release document should contain only the changes from the last release, delete the old release information. they should be summarized as bullet points and splitted in three cantegories. New, Fixes and Changes. Show all changes since last release. The texts should be short an concise, the long explanation is in the changelog.md
+do not commit or tag anything to git. 
+update the docs/dicord.md file for this release. it should be below 2000 characters.
+
+prepare pgms for the windows store release.in the dist folder put also the what's new document for the store.

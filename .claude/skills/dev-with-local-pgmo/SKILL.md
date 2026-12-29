@@ -12,8 +12,8 @@ capability there rather than working around its absence in pgms.
 ## The replace directive
 
 `replace github.com/radix29/pgmo => ../pgmo` sits at the bottom of `go.mod`
-and is **active during development**, so builds already use `~/go/pgmo`.
-Nothing to uncomment; just edit both repos.
+and is active during development, so builds use `~/go/pgmo`. After a release
+it is commented out: uncomment it first.
 
 Build and test *inside* `~/go/pgmo` (`go build ./...`, `go test ./...`, and
 the live tests the change touches against `service=pg15` and
@@ -36,7 +36,8 @@ clusters before writing it.
 ## tuikit
 
 `github.com/radix29/tuikit` (`~/go/tuikit`) is **shared with goSSMS and other
-projects**. `replace github.com/radix29/tuikit => ../tuikit` is active, but:
+projects**. Its `replace github.com/radix29/tuikit => ../tuikit` works the same
+way, but:
 
 - **Announce a tuikit change to the author before making it** (2026-12-05):
   what and why, breaking or non-breaking, impact on gossms. Record it in
@@ -54,7 +55,7 @@ projects**. `replace github.com/radix29/tuikit => ../tuikit` is active, but:
 `github.com/radix29/gokit` (`~/go/gokit`, D11) holds the stdlib-only helpers
 extracted from goSSMS: `fileutil`, `textenc`, `textutil`, `slicex`, `export`, and
 `format`'s JSON/XML formatters. `replace github.com/radix29/gokit => ../gokit`
-is active, and `require` carries the zero pseudo-version until gokit is tagged.
+works the same way.
 
 - gokit is the author's library: add what pgms needs there, but keep it
   stdlib-only and free of any SQL dialect or type system (pgms maps

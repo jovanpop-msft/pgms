@@ -13,11 +13,6 @@ Before v0.1.0, in order:
 
 - [ ] W107 Drive the TUI on Windows.
 - [ ] W108 Entra terminal checks T026/T027 (§ Entra sign-in).
-- [ ] W48 Tag tuikit `main` (pgms calls new editor methods: `SelectionText`,
-  `CursorColumn`, `CopyLine`, `SetWordRune`), gokit (`slicex`,
-  `textenc.Windows1252`) and pgmo, then bump `go.mod`. tuikit v0.3.0 and gokit
-  v0.0.3 are too old.
-- [ ] W109 [author] Set `APT_REPO_GPG_KEY` (§ Release).
 - [ ] W110 Tag v0.1.0 and watch the never-run jobs (§ Release).
 - [ ] W111 On real installs, check APT and Homebrew, Check for Updates and the
   Linux `.sql` association.
@@ -41,8 +36,8 @@ None recorded.
 
 ## Release
 
-- `APT_REPO_GPG_KEY`: on radix29/pgms, from the author's repository key
-  (`468B0CE5…61497D93`, published as `gossms.asc`).
+- `APT_REPO_GPG_KEY` (set 2026-12-29) signs with the repository key
+  (`468B0CE5…61497D93`, published as `gossms.asc`); no run has used it yet.
 - The Store job is commented out in `release.yml`; `msstore.yml` and MSIX are not
   ported.
 - gossms and pgms pushing radix29/apt at once: re-run the failed `apt` job.

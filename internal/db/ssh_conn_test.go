@@ -175,7 +175,6 @@ func TestSSHTunnelChannelHoldsSession(t *testing.T) {
 // A session whose bastion stops answering is closed, so the next dial
 // replaces it.
 func TestSSHKeepAliveClosesSilentSession(t *testing.T) {
-	interval, timeout := keepAliveInterval, keepAliveTimeout
 	signer := newBastion(t).hostKey
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -206,10 +205,8 @@ func TestSSHKeepAliveClosesSilentSession(t *testing.T) {
 	c := ssh.NewClient(conn, chans, reqs)
 	done, ended := make(chan struct{}), make(chan struct{})
 	go func() { _ = c.Wait(); close(done) }()
-	keepAliveInterval, keepAliveTimeout = 20*time.Millisecond, 50*time.Millisecond
-	go func() { defer close(ended); keepAlive(c, done) }()
+	go func() { defer close(ended); keepAlive(c, done, 20*time.Millisecond, 50*time.Millisecond) }()
 	within(t, 5*time.Second, "a silent session", func() { <-done; <-ended })
-	keepAliveInterval, keepAliveTimeout = interval, timeout
 }
 
 func ecdsaSigner(t *testing.T) ssh.Signer {

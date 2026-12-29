@@ -8,13 +8,7 @@ PostgreSQL counterpart of [goSSMS](https://github.com/radix29/gossms). It
 builds as a single executable for Linux, macOS and Windows, with no
 installer, client libraries or separate drivers.
 
-> **Status: in development.** No release exists yet. What remains, in pgMS and its
-> library [pgmo](https://github.com/radix29/pgmo), is in
-> [`docs/open-threads.md`](docs/open-threads.md).
-
 ## Installation
-
-Available from the first release.
 
 ```bash
 brew install radix29/tap/pgms          # macOS, Linux
@@ -163,13 +157,14 @@ both. There is also a [command line](#command-line).
 
 ## Building from source
 
-During development pgMS builds against sibling checkouts of `pgmo`, `tuikit`
-and `gokit` (`replace` directives in `go.mod`); see
-[`CONTRIBUTING.md`](CONTRIBUTING.md).
+With Go 1.27:
 
-```powershell
-go build -o pgms.exe ./cmd/pgms
+```sh
+go build -o pgms ./cmd/pgms      # pgms.exe on Windows
 ```
+
+To build against local checkouts of `pgmo`, `tuikit` and `gokit`, see
+[`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Microsoft Entra sign-in
 
@@ -205,7 +200,8 @@ Recover from a lost Entra session with server-root Disconnect/Connect, then open
 and displayed query results but ends workspace sessions; old tabs are not reattached.
 Cancel is available during the five-minute sign-in and separate connection phase:
 two minutes for HorizonDB preview, 30 seconds for Azure PostgreSQL.
-Acceptance against the live services is still pending
+Browser sign-in is tested against Azure PostgreSQL and Fabric HorizonDB; Device
+Code is not yet verified there
 ([`docs/open-threads.md`](docs/open-threads.md)).
 
 ## SSH tunnel
@@ -256,6 +252,8 @@ the safety classes — is [`docs/cli.md`](docs/cli.md).
 
 | Document | |
 | --- | --- |
+| [`RELEASE.md`](RELEASE.md) | What changed in the current release |
+| [`CHANGELOG.md`](CHANGELOG.md) | The full history |
 | [`docs/upstream.md`](docs/upstream.md) | The sibling commits pgMS is modelled on, and the tuikit change log |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Package map, layering, data flow |
 | [`docs/cli.md`](docs/cli.md) | The command line: options, output, exit codes, safety |
@@ -266,6 +264,10 @@ the safety classes — is [`docs/cli.md`](docs/cli.md).
 ## Links
 
 - [Discord server](https://discord.gg/JKdf7NQucR)
+
+## Contributors
+
+- [Claudio Ferrari](https://github.com/cferr72)
 
 ## License
 

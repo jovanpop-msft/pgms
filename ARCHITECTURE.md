@@ -421,7 +421,7 @@ pgms/
 │       ├── viewer_panel.go  # newViewerPanel (gossms's): the containers.GridDetailView the Server Log viewer is built on, its grid wired to the app's copy and cell width
 │       ├── what_if_compare.go # what a What-If Index or Suggest Indexes run adds to a PlanComparePanel: the cost change and a row per index above the properties, an index's CREATE INDEX [CONCURRENTLY] script
 │       └── what_if_dialog.go # WhatIfDialog (a propsheet.FormDialog): the CREATE INDEX statements to plan with and the existing indexes to plan without
-└── docs/                    # testing (lab), verification, ui-rules, db-rules, decisions, open-threads, upstream, cli; ico/, release/
+└── docs/                    # testing (lab), verification, ui-rules, db-rules, decisions, open-threads, upstream, cli; ico/, replication-topology.md and its pictures
 ```
 
 `internal/tui` is a flat package: every file gets a row here when created
@@ -445,8 +445,8 @@ As goSSMS (§ The mouseDragging idiom, § Async result delivery: postAndWake,
 ## Developing against local pgmo, tuikit and gokit checkouts
 
 The `dev-with-local-pgmo` skill and `CLAUDE.md` own this. `go.mod`'s
-`replace` directives for `../pgmo`, `../tuikit` and `../gokit` are **active**
-in development; a clone without the siblings does not build. At release: tag and
+`replace` directives for `../pgmo`, `../tuikit` and `../gokit` are active
+during development, when a clone without the siblings does not build. At release: tag and
 push each library, bump its `require`, comment out its `replace`, build and
 test clean, then tag pgms.
 
